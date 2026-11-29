@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Brand } from '@/components/layout/Brand';
+import { AuthBrand } from '@/components/layout/BusinessMark';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { useTranslation } from '@/i18n';
 import { Typewriter } from './Typewriter';
@@ -29,7 +30,7 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
     <div className="flex min-h-svh bg-ink-50">
       {/* Brand panel — desktop only, deliberately understated */}
       <aside className="relative hidden w-2/5 max-w-lg flex-col justify-between border-e border-ink-200 bg-surface p-10 lg:flex">
-        <Brand />
+        <AuthBrand brand={<Brand />} />
 
         <div className="space-y-3">
           <h2 className="text-3xl font-semibold tracking-tight text-ink-900">
@@ -64,7 +65,7 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between px-5 py-3 sm:px-8">
           <span className="lg:hidden">
-            <Brand />
+            <AuthBrand brand={<Brand />} />
           </span>
           <span className="ms-auto">
             <LanguageSwitcher />

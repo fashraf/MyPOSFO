@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Building2, Globe, Save } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Building2, Globe, ImagePlus, Save, Trash2 } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -15,6 +15,8 @@ import {
 import { useToast } from '@/contexts/ToastContext';
 import { useTranslation } from '@/i18n';
 import { companyService, safeCall } from '@/services';
+import { fileToLogo, logoService } from '@/services/logoService';
+import { BusinessMark } from '@/components/layout/BusinessMark';
 import { activeSocials } from '@/types/company';
 import type { CompanyProfile, CompanySocial } from '@/types/company';
 
@@ -102,6 +104,7 @@ export default function CompanyProfilePage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-3">
+          <LogoCard />
           <Card>
             <CardBody className="space-y-3">
               <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
@@ -361,5 +364,79 @@ export default function CompanyProfilePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Upload the restaurant logo: resized in the browser, saved on the server, shown everywhere at once. */
+function LogoCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [has, setHas] = useState(false);
+
+  useEffect(() => {
+    void logoService.get().then((url) => setHas(!!url));
+    return logoService.subscribe((url) => setHas(!!url));
+  }, []);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const dataUrl = await fileToLogo(file);
+      await logoService.save(dataUrl);
+      toast.success(t('company.logo.saved'));
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      toast.error(
+        t('company.logo.failed'),
+        code === 'type' ? t('company.logo.badType') : code === 'size' ? t('company.logo.tooBig') : error instanceof Error ? error.message : undefined,
+      );
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await logoService.save(null);
+      toast.success(t('company.logo.removed'));
+    } catch (error) {
+      toast.error(t('company.logo.failed'), error instanceof Error ? error.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardBody className="flex flex-wrap items-center gap-4">
+        <BusinessMark size={72} fallback={<ImagePlus className="h-6 w-6 text-ink-300" />} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('company.logo.title')}</h2>
+          <p className="mt-1 text-sm text-ink-500">{t('company.logo.hint')}</p>
+        </div>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => void pick(e.target.files?.[0])}
+        />
+        <div className="flex gap-2">
+          <Button size="sm" leadingIcon={<ImagePlus />} loading={busy} onClick={() => input.current?.click()}>
+            {has ? t('company.logo.change') : t('company.logo.upload')}
+          </Button>
+          {has && (
+            <Button size="sm" variant="secondary" leadingIcon={<Trash2 />} disabled={busy} onClick={() => void remove()}>
+              {t('company.logo.remove')}
+            </Button>
+          )}
+        </div>
+      </CardBody>
+    </Card>
   );
 }

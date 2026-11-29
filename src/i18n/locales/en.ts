@@ -1450,6 +1450,18 @@ export const en = {
     signIn: 'Sign in to your account',
   },
   company: {
+    logo: {
+      title: 'Logo',
+      hint: 'PNG, JPG or WebP. It shows on the sign-in screen, the menu and receipts.',
+      upload: 'Upload logo',
+      change: 'Change',
+      remove: 'Remove',
+      saved: 'Logo saved',
+      removed: 'Logo removed',
+      badType: 'Use a PNG, JPG or WebP image.',
+      tooBig: 'The image is too large (5 MB at most).',
+      failed: 'Could not save the logo',
+    },
     title: 'Company profile',
     description: 'The official details that appear on your invoices and receipts.',
     sections: {
