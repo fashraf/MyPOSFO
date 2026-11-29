@@ -1,4 +1,7 @@
-import { USE_MOCKS } from '@/config/env';
+import { DATA_SOURCE } from '@/config/env';
+
+/* Only the browser-only demo keeps the logo locally; with a server (hybrid or api) it is always saved on the server. */
+const LOCAL_ONLY = DATA_SOURCE === 'mock';
 import { api } from './apiClient';
 import { companyService } from './companyService';
 
@@ -15,7 +18,7 @@ let loading: Promise<string | null> | null = null;
 const MOCK_KEY = 'pos.logo';
 
 async function read(): Promise<string | null> {
-  if (USE_MOCKS) {
+  if (LOCAL_ONLY) {
     try {
       const saved = localStorage.getItem(MOCK_KEY);
       if (saved) return saved;
@@ -56,7 +59,7 @@ export const logoService = {
 
   /** Save a data URL (or null to remove). */
   async save(dataUrl: string | null): Promise<void> {
-    if (USE_MOCKS) {
+    if (LOCAL_ONLY) {
       try {
         if (dataUrl) localStorage.setItem(MOCK_KEY, dataUrl);
         else localStorage.removeItem(MOCK_KEY);
@@ -88,7 +91,7 @@ export async function fileToLogo(file: File): Promise<string> {
 /** The business name, for showing beside the logo before sign-in. */
 export async function businessName(): Promise<{ nameEn: string; nameAr: string } | null> {
   try {
-    if (USE_MOCKS) {
+    if (LOCAL_ONLY) {
       const c = await companyService.get();
       return { nameEn: c.nameEn, nameAr: c.nameAr };
     }
