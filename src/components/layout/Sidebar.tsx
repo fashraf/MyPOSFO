@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { tenantById } from '@/services/mock/tenants';
+import { BusinessMark } from './BusinessMark';
 import { Brand } from './Brand';
 
 export interface SidebarProps {
@@ -59,13 +60,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
           compact && 'justify-center p-1.5',
         )}
       >
-        {tenant ? (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-ink-900 text-2xs font-bold tracking-wide text-ink-50">
-            {tenant.initials}
-          </span>
-        ) : (
-          <Brand compact />
-        )}
+        <BusinessMark initials={tenant?.initials} fallback={tenant ? undefined : <Brand compact />} />
         {!compact && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-ink-900">

@@ -1438,6 +1438,18 @@ export const ar: Dictionary = {
     signIn: 'تسجيل الدخول إلى حسابك',
   },
   company: {
+    logo: {
+      title: 'الشعار',
+      hint: 'PNG أو JPG أو WebP. يظهر في شاشة الدخول والقائمة والإيصالات.',
+      upload: 'رفع الشعار',
+      change: 'تغيير',
+      remove: 'إزالة',
+      saved: 'تم حفظ الشعار',
+      removed: 'تمت إزالة الشعار',
+      badType: 'استخدم صورة PNG أو JPG أو WebP.',
+      tooBig: 'الصورة كبيرة جدًا (5 ميجابايت كحد أقصى).',
+      failed: 'تعذر حفظ الشعار',
+    },
     title: 'ملف المنشأة',
     description: 'البيانات الرسمية التي تظهر على فواتيرك وإيصالاتك.',
     sections: {

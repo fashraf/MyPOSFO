@@ -1,5 +1,6 @@
 import { QrCode } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useBusinessLogo } from '@/components/layout/BusinessMark';
 import { useTranslation } from '@/i18n';
 import { PAPER_WIDTHS } from '@/types/company';
 import type { BillTemplate, CompanyProfile } from '@/types/company';
@@ -37,6 +38,7 @@ export interface BillPreviewProps {
  */
 export function BillPreview({ template, company, className }: BillPreviewProps) {
   const { t } = useTranslation();
+  const logo = useBusinessLogo() ?? company.logoUrl;
 
   const showAr = template.language === 'ar' || template.language === 'both';
   const showEn = template.language === 'en' || template.language === 'both';
@@ -82,8 +84,8 @@ export function BillPreview({ template, company, className }: BillPreviewProps) 
                 LOGO_SIZE[template.logoSize],
               )}
             >
-              {company.logoUrl ? (
-                <img src={company.logoUrl} alt="" className="h-full w-full object-contain" />
+              {logo ? (
+                <img src={logo} alt="" className="h-full w-full object-contain" />
               ) : (
                 <span className="text-[10px] opacity-50">LOGO</span>
               )}
