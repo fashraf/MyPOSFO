@@ -14,7 +14,12 @@ import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { tenantById } from '@/services/mock/tenants';
-import { BusinessMark } from './BusinessMark';
+import { BusinessMark, PoweredBy, twoLetters } from './BusinessMark';
+
+const clipName = (name: string, max: number) => {
+  const chars = Array.from(name.trim());
+  return chars.length > max ? `${chars.slice(0, max).join('').trimEnd()}…` : name.trim();
+};
 import { Brand } from './Brand';
 
 export interface SidebarProps {
@@ -82,18 +87,21 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
           compact && 'justify-center p-1.5',
         )}
       >
-        <BusinessMark initials={tenant?.initials} fallback={tenant ? undefined : <Brand compact />} />
+        <BusinessMark initials={tenant ? twoLetters(tenant.nameEn) ?? tenant.initials : undefined} fallback={tenant ? undefined : <Brand compact />} />
         {!compact && (
           <span className="min-w-0 flex-1">
+            {/* At most 6 characters, then "…"; the full name in both languages on hover. */}
             <span
-              className="line-clamp-2 break-words text-sm font-semibold leading-tight text-ink-900"
-              title={tenant ? (ar ? tenant.nameAr : tenant.nameEn) : undefined}
+              className="block whitespace-nowrap text-sm font-semibold text-ink-900"
+              title={tenant ? [tenant.nameEn, tenant.nameAr].filter((v, i, all) => v && all.indexOf(v) === i).join('\n') : undefined}
             >
-              {tenant ? (ar ? tenant.nameAr : tenant.nameEn) : t('common.appName')}
+              {tenant ? clipName(ar ? tenant.nameAr : tenant.nameEn, 6) : t('common.appName')}
             </span>
-            <span className="block truncate text-2xs text-ink-500">
-              {tenant && (ar ? tenant.planAr : tenant.planEn) ? (ar ? tenant.planAr : tenant.planEn) : `v${APP_VERSION}`}
-            </span>
+            {tenant ? (
+              <PoweredBy />
+            ) : (
+              <span className="block truncate text-2xs text-ink-500">{`v${APP_VERSION}`}</span>
+            )}
           </span>
         )}
         {!compact && permissions.includes('company.view') && (
