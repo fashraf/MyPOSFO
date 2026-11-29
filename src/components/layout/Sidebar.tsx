@@ -85,7 +85,10 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
         <BusinessMark initials={tenant?.initials} fallback={tenant ? undefined : <Brand compact />} />
         {!compact && (
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink-900">
+            <span
+              className="line-clamp-2 break-words text-sm font-semibold leading-tight text-ink-900"
+              title={tenant ? (ar ? tenant.nameAr : tenant.nameEn) : undefined}
+            >
               {tenant ? (ar ? tenant.nameAr : tenant.nameEn) : t('common.appName')}
             </span>
             <span className="block truncate text-2xs text-ink-500">
