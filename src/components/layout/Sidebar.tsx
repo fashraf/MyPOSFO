@@ -11,7 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { tenantById } from '@/services/mock/tenants';
-import { BusinessMark } from './BusinessMark';
+import { BusinessMark, PoweredBy, twoLetters } from './BusinessMark';
 import { Brand } from './Brand';
 
 export interface SidebarProps {
@@ -60,15 +60,17 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
           compact && 'justify-center p-1.5',
         )}
       >
-        <BusinessMark initials={tenant?.initials} fallback={tenant ? undefined : <Brand compact />} />
+        <BusinessMark initials={tenant ? twoLetters(tenant.nameEn) ?? tenant.initials : undefined} fallback={tenant ? undefined : <Brand compact />} />
         {!compact && (
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-ink-900">
               {tenant ? (ar ? tenant.nameAr : tenant.nameEn) : t('common.appName')}
             </span>
-            <span className="block truncate text-2xs text-ink-500">
-              {tenant ? (ar ? tenant.planAr : tenant.planEn) : `v${APP_VERSION}`}
-            </span>
+            {tenant ? (
+              <PoweredBy />
+            ) : (
+              <span className="block truncate text-2xs text-ink-500">{`v${APP_VERSION}`}</span>
+            )}
           </span>
         )}
         {!compact && permissions.includes('company.view') && (

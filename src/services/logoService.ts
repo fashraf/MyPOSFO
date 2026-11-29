@@ -84,3 +84,19 @@ export async function fileToLogo(file: File): Promise<string> {
   const webp = canvas.toDataURL('image/webp', 0.9);
   return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png');
 }
+
+/** The business name, for showing beside the logo before sign-in. */
+export async function businessName(): Promise<{ nameEn: string; nameAr: string } | null> {
+  try {
+    if (USE_MOCKS) {
+      const c = await companyService.get();
+      return { nameEn: c.nameEn, nameAr: c.nameAr };
+    }
+    const res = await fetch('/api/business/brand');
+    if (!res.ok) return null;
+    const d = (await res.json()) as { nameEn?: string; nameAr?: string };
+    return d.nameEn || d.nameAr ? { nameEn: d.nameEn ?? '', nameAr: d.nameAr ?? d.nameEn ?? '' } : null;
+  } catch {
+    return null;
+  }
+}
