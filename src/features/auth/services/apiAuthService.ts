@@ -115,9 +115,18 @@ export const apiAuthService = {
 
     try {
       const user = await api.get<SessionResponse['user']>('/api/auth/me');
-      return toSession(user);
-    } catch {
+      const session = toSession(user);
+      rememberSession(session);
+      return session;
+    } catch (error) {
+      /* No connection (an offline till restarted): carry on with the last session on this device, so selling goes
+         on and orders queue. Only the server refusing the session signs the person out. */
+      if (isUnreachable(error)) {
+        const cached = cachedSession();
+        if (cached) return cached;
+      }
       tokenStore.clear();
+      forgetSession();
       return null;
     }
   },
@@ -238,3 +247,30 @@ export const apiAuthService = {
     tokenStore.clear();
   },
 };
+
+/* ------------------------------------------------------------- offline session */
+
+const SESSION_KEY = 'nazad.lastSession';
+
+/** The server could not be reached (no network, or the server/proxy is down), as opposed to refusing. */
+export function isUnreachable(error: unknown): boolean {
+  const status = (error as { status?: number })?.status;
+  return status === 0 || status === 502 || status === 503 || status === 504;
+}
+
+export function rememberSession(session: AuthSession): void {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* storage blocked */ }
+}
+
+function cachedSession(): AuthSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as AuthSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetSession(): void {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* storage blocked */ }
+}

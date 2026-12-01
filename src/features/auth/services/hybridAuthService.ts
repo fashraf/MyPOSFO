@@ -6,7 +6,8 @@ import { api, refreshSession } from '@/services/apiClient';
 import { tokenStore } from '@/services/tokenStore';
 import { startServerStore, stopServerStore } from '@/services/hybrid/serverStore';
 import type { AuthSession } from '../types/auth.types';
-import { apiAuthService } from './apiAuthService';
+import { apiAuthService, forgetSession, rememberSession } from './apiAuthService';
+import { startOutbox, stopOutbox } from '@/services/hybrid/outbox';
 
 /**
  * Sign-in for hybrid mode: the server signs the person in (email + one-time code), then the browser database of the
@@ -78,7 +79,11 @@ async function attach(session: AuthSession): Promise<AuthSession> {
       users: current.users.map((u) => (u.id === id ? { ...u, lastActiveAt: now } : u)),
     }));
   }
-  return { ...session, tenantId: HYBRID_TENANT };
+  /* Orders taken offline are sent from here on; the session is kept for a restart with no connection. */
+  startOutbox();
+  const out = { ...session, tenantId: HYBRID_TENANT };
+  rememberSession(out);
+  return out;
 }
 
 const isSession = (value: unknown): value is AuthSession =>
@@ -114,6 +119,8 @@ export const hybridAuthService: typeof apiAuthService = {
 
   async signOut() {
     await apiAuthService.signOut();
+    forgetSession();
+    stopOutbox();
     stopServerStore();
     setCurrentMockUser(null);
   },

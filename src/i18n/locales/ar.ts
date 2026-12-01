@@ -787,6 +787,16 @@ export const ar: Dictionary = {
     toast: { created: 'تم إنشاء الدور', updated: 'تم تحديث الدور', deleted: 'تم حذف الدور', failed: 'تعذّر الحفظ' },
   },
   users: {
+    review: {
+      title: 'حفظ هذه التغييرات؟',
+      description: 'راجع التغييرات على {name} ثم احفظ.',
+      confirm: 'تأكيد وحفظ',
+      nothing: 'لا يوجد أي تغيير.',
+      password: 'كلمة المرور',
+      passkey: 'الرمز السري',
+      permissions: 'صلاحيات مضافة / محذوفة',
+      changed: 'تم التغيير',
+    },
     filters: {
       role: 'كل الأدوار',
       branch: 'كل الفروع',
@@ -4513,6 +4523,18 @@ export const ar: Dictionary = {
     who: "من",
     was: "كان",
     id: "المعرّف",
+  },
+  offline: {
+    offline: 'أنت غير متصل. المبيعات تُحفظ على هذا الجهاز وتُرسل عند عودة الاتصال ({count} بانتظار الإرسال).',
+    waiting: '{count} طلب أُخذ دون اتصال بانتظار الإرسال.',
+    failed: '{count} طلب يحتاج إلى مراجعة.',
+    syncNow: 'أرسل الآن',
+    review: 'مراجعة',
+    reviewTitle: 'طلبات لم يقبلها الخادم',
+    reviewBody: 'حُفظ كل طلب على هذا الجهاز مع سبب الرفض. عالج السبب (مثل فتح اليوم) ثم أرسلها مرة أخرى.',
+    retry: 'أرسل مرة أخرى',
+    discard: 'احذف هذا الطلب',
+    pendingSale: 'محفوظ دون اتصال · رقم الفاتورة عند الاتصال',
   },
   brand: {
     poweredBy: 'مقدم من نزاد',

@@ -61,6 +61,7 @@ const LABELS = {
     tendered: 'Cash given', change: 'Change', refund: 'Refunded', buyer: 'Buyer', thanks: 'Thank you for your visit',
     giftNote: 'Prices are not shown. Exchange within 7 days with this receipt.', copy: 'Copy', cancelled: 'CANCELLED',
     replaces: 'Replaces invoice',
+    pending: 'Saved offline · invoice no. and QR when online',
   },
   ar: {
     simplified: 'فاتورة ضريبية مبسطة', gift: 'إيصال هدية', kitchen: 'تذكرة المطبخ', tax: 'فاتورة ضريبية',
@@ -70,6 +71,7 @@ const LABELS = {
     tendered: 'المبلغ المستلم', change: 'الباقي', refund: 'المبلغ المعاد', buyer: 'المشتري', thanks: 'شكرًا لزيارتكم',
     giftNote: 'الأسعار غير ظاهرة. الاستبدال خلال ٧ أيام بهذا الإيصال.', copy: 'نسخة', cancelled: 'ملغاة',
     replaces: 'تحل محل الفاتورة',
+    pending: 'محفوظ دون اتصال · رقم الفاتورة ورمز QR عند الاتصال',
   },
 };
 
@@ -80,7 +82,10 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   const when = new Date(sale.soldAt).toLocaleString(language === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {
     dateStyle: 'medium', timeStyle: 'short',
   });
-  const qr = sale.zatca && (sale.tax?.enabled ?? true) && kind !== 'kitchen' && kind !== 'gift'
+  /* Taken offline: the invoice number and the ZATCA QR come from the server when the order is sent, so this slip
+     says so instead of printing numbers that will change. */
+  const pending = Boolean(sale.pendingSync);
+  const qr = !pending && sale.zatca && (sale.tax?.enabled ?? true) && kind !== 'kitchen' && kind !== 'gift'
     ? await QRCode.toString(sale.zatca.qrBase64, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
     : '';
   const cancelled = sale.status === 'voided' ? `<div class="stamp">${L.cancelled}</div>` : '';
@@ -108,7 +113,7 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
     </div>
     ${cancelled}
     ${sale.orderNo ? `<div class="center big"><b>#${sale.orderNo}</b></div>` : ''}
-    <div class="row"><span>${L.invoice}</span><b>${esc(sale.invoiceNumber)}</b></div>
+    ${pending ? `<div class="stamp">${L.pending}</div>` : `<div class="row"><span>${L.invoice}</span><b>${esc(sale.invoiceNumber)}</b></div>`}
     <div class="row"><span>${L.date}</span><span>${when}</span></div>
     <div class="row"><span>${L.cashier}</span><span>${esc(sale.cashierName)}</span></div>
     ${sale.servedByName ? `<div class="row"><span>${L.servedBy}</span><span>${esc(sale.servedByName)}</span></div>` : ''}

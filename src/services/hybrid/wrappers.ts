@@ -13,6 +13,9 @@ import {
   syncSales,
   syncSessions,
 } from './serverCore';
+import { enqueue, isUnreachable, outboxStatus, setAfterSend } from './outbox';
+import { invalidate } from '@/services/dataVersion';
+import { patchSlice } from '@/services/mock/db';
 
 /* The service types are taken from the objects passed in, so this file never imports the services themselves. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -24,7 +27,12 @@ function refreshingReads<T extends AnyService>(base: T, names: (keyof T)[], refr
     const original = base[name];
     if (typeof original !== 'function') continue;
     out[name] = (async (...args: unknown[]) => {
-      await refresh();
+      /* No connection: show what this device has instead of an error (an offline till still lists its sales). */
+      try {
+        await refresh();
+      } catch (error) {
+        if (!isUnreachable(error)) throw error;
+      }
       return original.apply(base, args);
     }) as T[keyof T];
   }
@@ -113,23 +121,48 @@ export function hybridSessions<T extends AnyService>(base: T): T {
 /* ------------------------------------------------------------------- sales */
 
 export function hybridSales<T extends AnyService>(base: T): T {
+  setAfterSend(async () => { await Promise.all([syncSales(true), syncSessions(true)]); void syncCatalog(true).catch(() => undefined); });
   return {
     ...base,
     ...refreshingReads(base, ['list', 'get', 'recent', 'todaySummary', 'analytics'], () => syncSales()),
 
     async commit(input: any): Promise<Sale> {
-      await syncSessions(true);
       const key = input.idempotencyKey ?? globalThis.crypto?.randomUUID?.() ?? `sal-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      return serverBacked(
-        () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
-        (local) => api.post<Sale>('/api/sales', { sale: local, idempotencyKey: key, stockMovements: stockMoves(local.lines) }),
-        async () => {
-          await Promise.all([syncSales(true), syncSessions(true)]);
-          void syncCatalog(true).catch(() => undefined);
-        },
-        /* The sale is committed: show the done screen now, lists catch up in the background. */
-        false,
-      );
+      /* Offline: keep the sale on this device and send it when the server answers (see outbox.ts). */
+      const offline = async (): Promise<Sale> => {
+        const local = (await base.commit({ ...input, idempotencyKey: key })) as Sale;
+        const pending: Sale = { ...local, pendingSync: true, offlineAt: new Date().toISOString() };
+        patchSlice<{ sales: Sale[] }>('sales', (current) => ({ ...current, sales: (current.sales ?? []).map((x) => (x.id === local.id ? pending : x)) }));
+        enqueue(pending, key, stockMoves(local.lines));
+        invalidate('sales');
+        return pending;
+      };
+      /* Already known to be offline, or older orders still waiting: queue behind them, so orders reach the server in
+         the order they were taken. */
+      if ((typeof navigator !== 'undefined' && navigator.onLine === false) || outboxStatus().waiting > 0 || outboxStatus().blocked) return offline();
+      try {
+        await syncSessions(true);
+      } catch (error) {
+        if (isUnreachable(error)) return offline();
+        throw error;
+      }
+      try {
+        return await serverBacked(
+          () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
+          (local) => api.post<Sale>('/api/sales', { sale: local, idempotencyKey: key, stockMovements: stockMoves(local.lines) }),
+          async () => {
+            await Promise.all([syncSales(true), syncSessions(true)]);
+            void syncCatalog(true).catch(() => undefined);
+          },
+          /* The sale is committed: show the done screen now, lists catch up in the background. */
+          false,
+        );
+      } catch (error) {
+        /* The connection dropped during the sale: the server never saw it (or saw it once: the same key is sent
+           again, and the server returns the first sale instead of a second one). */
+        if (isUnreachable(error)) return offline();
+        throw error;
+      }
     },
 
     async voidSale(id: string, reason: string, actor: string, code?: string, replacedByInvoice?: string): Promise<Sale> {

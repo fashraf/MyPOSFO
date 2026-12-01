@@ -791,6 +791,16 @@ export const en = {
     toast: { created: 'Role created', updated: 'Role updated', deleted: 'Role deleted', failed: 'Could not save' },
   },
   users: {
+    review: {
+      title: 'Save these changes?',
+      description: 'Check the changes to {name}, then save.',
+      confirm: 'Confirm and save',
+      nothing: 'Nothing has changed.',
+      password: 'Password',
+      passkey: 'Passkey',
+      permissions: 'Extra / removed permissions',
+      changed: 'Changed',
+    },
     filters: {
       role: 'All roles',
       branch: 'All branches',
@@ -4544,6 +4554,18 @@ export const en = {
     who: "Who",
     was: "Was",
     id: "Id",
+  },
+  offline: {
+    offline: 'You are offline. Sales are saved on this device and sent when the connection is back ({count} waiting).',
+    waiting: '{count} order(s) taken offline are waiting to be sent.',
+    failed: '{count} order(s) need attention.',
+    syncNow: 'Send now',
+    review: 'Review',
+    reviewTitle: 'Orders the server did not accept',
+    reviewBody: 'Each was kept on this device with the server\'s reason. Fix the reason (for example open the day), then send them again.',
+    retry: 'Send again',
+    discard: 'Remove this order',
+    pendingSale: 'Saved offline · invoice no. when online',
   },
   brand: {
     poweredBy: 'Powered by Nazad',

@@ -85,6 +85,10 @@ export interface SalePayment {
 }
 
 export interface Sale extends Timestamped {
+  /** Taken with no connection: kept on this device and sent when the server answers (it then gets its real numbers). */
+  pendingSync?: boolean;
+  /** When the sale was taken offline (this device's clock). */
+  offlineAt?: string;
   /**
    * The branch this sale happened at.
    *

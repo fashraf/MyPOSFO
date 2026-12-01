@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MadeInKsa, PoweredByNazad } from '@/components/shell/PoweredByNazad';
+import { OfflineBar } from '@/components/shell/OfflineBar';
 import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PrintOnCompletion } from '@/features/printing/PrintOnCompletion';
@@ -60,8 +61,11 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-ink-50 lg:my-2 lg:me-2 lg:rounded-xl lg:border lg:border-ink-200 lg:shadow-xs">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-safe">
           <Header onOpenMobileNav={mobileNav.open} onToggleSidebar={toggleSidebar} />
+          <OfflineBar />
 
-          <main id="main-content" className="min-h-0 flex-1 px-3 py-3 sm:px-5 sm:py-5">
+          {/* The till and the kitchen board fill the height exactly (min-h-0). Every other page grows with its content, so
+              the footer sits after it; with min-h-0 a long page spilled past the footer and the footer floated over it. */}
+          <main id="main-content" className={`${fullHeight ? 'min-h-0' : 'shrink-0'} flex-1 px-3 py-3 sm:px-5 sm:py-5`}>
             <div className="mx-auto h-full w-full max-w-[1600px]">
               <Outlet />
             </div>
