@@ -28,7 +28,13 @@ interface ChallengeResponse {
   challengeId: string;
   expiresAtUtc: string;
   devMode: boolean;
+  /** Where the code really went (the account's own email, masked), and whether the mail server took it. */
+  sentTo?: string | null;
+  delivery?: PendingVerification['delivery'];
 }
+
+/* Kept in memory only, for "Send a new code" (step one checks the password again). */
+let pendingPassword: string | undefined;
 
 type LoginResponse = ChallengeResponse | SessionResponse;
 
@@ -159,13 +165,15 @@ export const apiAuthService = {
     }
 
     pendingChallengeId = response.challengeId;
+    pendingPassword = password;
 
     return {
       purpose,
       destination: trimmed,
-      kind,
-      maskedDestination: mask(trimmed, kind),
+      kind: response.sentTo ? 'email' : kind,
+      maskedDestination: response.sentTo ?? mask(trimmed, kind),
       attemptsRemaining: OTP_MAX_ATTEMPTS,
+      delivery: response.delivery ?? null,
     };
   },
 
@@ -173,7 +181,7 @@ export const apiAuthService = {
     /* Only reachable in two-step mode, where a challenge exists to replace. */
     /* A resend issues a fresh challenge rather than re-sending the old code.
        The previous one stops working, which is the point of it being one-time. */
-    return apiAuthService.requestOtp(pending.destination, pending.purpose) as Promise<PendingVerification>;
+    return apiAuthService.requestOtp(pending.destination, pending.purpose, pendingPassword) as Promise<PendingVerification>;
   },
 
   async verifyOtp(_pending: PendingVerification, code: string): Promise<AuthSession> {
@@ -189,6 +197,7 @@ export const apiAuthService = {
     );
 
     pendingChallengeId = null;
+    pendingPassword = undefined;
     tokenStore.setSession(session.accessToken, session.expiresAtUtc, session.refreshToken);
 
     return toSession(session.user);
@@ -216,8 +225,9 @@ export const apiAuthService = {
       purpose: 'register',
       destination: email,
       kind: 'email',
-      maskedDestination: mask(email, 'email'),
+      maskedDestination: response.sentTo ?? mask(email, 'email'),
       attemptsRemaining: OTP_MAX_ATTEMPTS,
+      delivery: response.delivery ?? null,
     };
   },
 

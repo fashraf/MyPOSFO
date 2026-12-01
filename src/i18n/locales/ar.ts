@@ -1177,6 +1177,8 @@ export const ar: Dictionary = {
     haveAccount: 'لديك حساب بالفعل؟',
     demoHint: 'حسابات تجريبية: owner@demo.com · manager@demo.com · cashier@demo.com',
     otp: {
+      emailSent: 'الرمز في الطريق إليك، وصالح لمدة 10 دقائق. تحقق من البريد غير المرغوب إن لم يصل.',
+      emailFailed: 'تعذّر إرسال الرمز بالبريد. جرّب "إرسال رمز جديد"، أو اطلب من المسؤول فحص حساب البريد في عين.',
       title: 'أدخل رمز التحقق',
       subtitle: 'أرسلنا رمزًا إلى',
       devHint: 'للاختبار، الرمز هو ١٢٣٤.',

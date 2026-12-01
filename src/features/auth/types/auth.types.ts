@@ -35,6 +35,8 @@ export interface PendingVerification {
   /** Masked for display: j***@example.com, or +966 •• ••• •67 */
   maskedDestination: string;
   attemptsRemaining: number;
+  /** The email result if the mail server answered quickly: sent, failed (with why), or still sending. */
+  delivery?: { status: 'sent' | 'failed' | 'sending' | 'skipped'; error: string | null } | null;
 }
 
 export interface RegistrationOwner {
