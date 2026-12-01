@@ -197,10 +197,7 @@ export function hybridCategories<T extends AnyService>(base: T): T {
     ...refreshingReads(base, ['list', 'usage'], () => syncCatalog()),
     async create(input: unknown): Promise<Category> {
       await syncCatalog();
-      return serverBacked(() => base.create(input) as Promise<Category>, async (local) => {
-        await saveCategory(local);
-        return local;
-      }, () => syncCatalog(true));
+      return serverBacked(() => base.create(input) as Promise<Category>, (local) => saveCategory(local), () => syncCatalog(true));
     },
   } as T;
 }
