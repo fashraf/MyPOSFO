@@ -1,7 +1,7 @@
 From 65b9fb0cce9892ed6b00f6b48676041c2694f4c7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 1/2] chore: server addresses by domain, http only where
+Subject: [PATCH 1/3] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,7 +230,7 @@ index bbb437e..b3fd659 100644
 From 2c5f1a48f57b3c85f62edd438aa95a07c07f54cd Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 2/2] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
+Subject: [PATCH 2/3] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
  =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
  =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -507,6 +507,204 @@ index b3fd659..382f0ea 100644
 +    });
 +  });
  }
+-- 
+2.43.0
+
+
+From 89b2b2963e8f267bfcaea6e0b1166b4c759eb88d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 20:06:13 +0300
+Subject: [PATCH 3/3] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
+ =?UTF-8?q?reen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20build?=
+ =?UTF-8?q?s=20(smaller,=20faster)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ README.md                      | 10 +++++++---
+ android/app/build.gradle.kts   |  5 +++++
+ android/app/proguard-rules.pro | 10 ++++++++++
+ lib/app_version.dart           |  2 +-
+ lib/bridge/native_bridge.dart  |  8 +++++++-
+ lib/main.dart                  |  2 ++
+ lib/screens/web_shell.dart     |  6 +++++-
+ pubspec.yaml                   |  2 +-
+ 8 files changed, 38 insertions(+), 7 deletions(-)
+ create mode 100644 android/app/proguard-rules.pro
+
+diff --git a/README.md b/README.md
+index c173ace..0f0a240 100644
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,7 @@ live only in the deploy secrets.
+ | **Back button** | On Android it goes back through the web app's history, and only leaves the app from the first page. |
+ | **Links** | Phone, mail, WhatsApp and other websites open in their own apps. The POS server stays inside. |
+ | **Offline (1.0.5+)** | The WebView opens the till through a small gateway inside the app (`http://127.0.0.1:47231`, `lib/gateway/local_gateway.dart`), which forwards everything to the server. Along the way it keeps the web app's own files on the phone: the page (network first) and every built file under `/assets/` (fetched in full after each deploy). So the till opens and sells with no internet, and queued orders sync when the server answers again. The API is never cached; with no server, a request fails at once as a network error, so the till queues the order instead of waiting. The page's own service worker could not do this, because browsers allow one only on https or localhost. The "Cannot reach the POS" page is now shown only on a phone that has never opened the till online. |
+-| **Screen** | Kept awake while the app is open. |
++| **Screen** | Kept awake while the app is open. Full screen (status and navigation bars hidden; swipe from an edge to see them). The frame around the page follows the till's light/dark theme. |
+ | **SUNMI printer** | On a SUNMI till, receipts print straight to the built-in printer. The app checks for paper out, cover open and overheating first, and reports problems as a message. Other phones use the system print dialog. |
+ | **Fast receipts (1.0.4+)** | On a SUNMI till the web app sends the receipt's measured layout (`layout`: each text with its box, the rules, the logo; POSFO `src/lib/printLayout.ts`) instead of HTML. The app draws it straight onto a picture the width of the print head, so there's no hidden WebView and no PDF. On a SUNMI V2 this cut a print from about 23 s to a couple of seconds. If drawing fails, the app answers `layout_failed` and the page sends the HTML instead. |
+ | **Clear thermal print (1.0.8+)** | The SUNMI service prints every picture with dithering, which turned the grey edges of drawn text into scattered dots, so parts of letters went missing on paper. Receipts are now sent as pure black and white (`SunmiReceiptPrinter.monochrome`). Any pixel darker than 170 (of 255) prints black, while a logo is left grey for the printer to dither. Text is drawn one weight heavier than on screen. This applies to both the layout path and the HTML fallback. |
+@@ -45,7 +45,11 @@ flutter pub get
+ flutter run                                   # a connected phone or emulator
+ 
+ # A build that opens straight into one server:
+-flutter build apk --release --dart-define=POS_URL=https://pos.wateeq.com      # staging
++# Small and fast (what CI builds): one APK per CPU type, code shrunk, debug symbols kept apart.
++flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
++  --obfuscate --split-debug-info=build/symbols --dart-define=POS_URL=https://pos.wateeq.com
++# → app-arm64-v8a-release.apk  (Samsung and every phone/tablet from the last ~8 years)
++# → app-armeabi-v7a-release.apk (SUNMI V2 and older 32-bit tills)
+ # → build/app/outputs/flutter-apk/app-release.apk (signed, ~51 MB, all phones)
+ flutter build apk --release --split-per-abi --dart-define=POS_URL=https://pos1.wateeq.com   # one client; three smaller APKs
+ flutter build appbundle --release --dart-define=POS_URL=https://pos1.wateeq.com   # Play Store
+@@ -67,7 +71,7 @@ after the dot.
+ 
+ | | Where | Now | Moves when |
+ |---|---|---|---|
+-| **App** | `pubspec.yaml` `version:` and `lib/app_version.dart` (keep equal) | 2.0.0 | MAJOR: offline selling, a new bridge message the web app relies on. MINOR/PATCH: fixes, screens. |
++| **App** | `pubspec.yaml` `version:` and `lib/app_version.dart` (keep equal) | 2.1.0 | MAJOR: offline selling, a new bridge message the web app relies on. MINOR/PATCH: fixes, screens. |
+ | **API contract** | MyPosAPI `Common/ApiContract.cs`, POSFO `src/config/apiContract.ts` | 1.1 | MAJOR (2.0): a field removed/renamed, a new required field. MINOR (1.2): a new field or endpoint. |
+ 
+ - Every API response carries `X-Api-Version`. The web app sends `X-Api-Major`; a server that no longer serves that
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 8baaa3b..b8e3097 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -61,6 +61,11 @@ android {
+             } else {
+                 signingConfigs.getByName("debug")
+             }
++            /* Smaller and faster: unused code and resources removed (R8). Plugin classes the SUNMI printer service
++               and the WebView reach by reflection are kept in proguard-rules.pro. */
++            isMinifyEnabled = true
++            isShrinkResources = true
++            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+         }
+     }
+ }
+diff --git a/android/app/proguard-rules.pro b/android/app/proguard-rules.pro
+new file mode 100644
+index 0000000..cab9827
+--- /dev/null
++++ b/android/app/proguard-rules.pro
+@@ -0,0 +1,10 @@
++# Kept for reflection / AIDL: the SUNMI printer service and its plugin, and the plugins' platform channels.
++-keep class woyou.aidlservice.jiuiv5.** { *; }
++-keep class com.sunmi.** { *; }
++-keep class com.sunmi.peripheral.printer.** { *; }
++-keep class io.flutter.plugins.** { *; }
++-keep class net.nfet.flutter.printing.** { *; }
++-keep class dev.fluttercommunity.plus.** { *; }
++-keep class com.it_nomads.fluttersecurestorage.** { *; }
++-dontwarn com.google.android.play.core.**
++-dontwarn woyou.aidlservice.jiuiv5.**
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+index 0732e75..fe571ee 100644
+--- a/lib/app_version.dart
++++ b/lib/app_version.dart
+@@ -8,7 +8,7 @@ import 'dart:io';
+ /// (`minMobileApp` from GET /api/version); an older app is asked to update. The check never blocks selling: with
+ /// no connection it is skipped, and the cashier can always continue.
+ class AppVersion {
+-  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.0.0');
++  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.1.0');
+ 
+   /// -1 when [a] is older than [b], 0 when equal, 1 when newer. Missing parts count as 0.
+   static int compare(String a, String b) {
+diff --git a/lib/bridge/native_bridge.dart b/lib/bridge/native_bridge.dart
+index 8ec606c..a4b06cb 100644
+--- a/lib/bridge/native_bridge.dart
++++ b/lib/bridge/native_bridge.dart
+@@ -26,6 +26,7 @@ import 'sunmi_receipt_printer.dart';
+ ///   { "id": "…", "type": "secureGet", "key": "nazad.refresh" }            → the stored value or null
+ ///   { "id": "…", "type": "secureSet", "key": "nazad.refresh", "value": "…" } (null/empty deletes)
+ ///   { "id": "…", "type": "setLanguage", "lang": "ar" }   the shell's own screens follow the till
++///   { "id": "…", "type": "setTheme", "theme": "dark" }       the frame around the page follows the till's theme
+ ///   { "id": "…", "type": "shellCached" }                 the page's service worker has the app cached
+ ///
+ /// A print the cashier cancelled in the system dialog is answered with
+@@ -35,7 +36,10 @@ import 'sunmi_receipt_printer.dart';
+ /// the page, so the web app can wait for one receipt before sending the next.
+ /// Only deviceInfo answers with data.
+ class NativeBridge {
+-  NativeBridge({required this.reply, this.onOpenSettings, this.onShellCached});
++  NativeBridge({required this.reply, this.onOpenSettings, this.onShellCached, this.onTheme});
++
++  /// The page switched light/dark: the area around the page follows, so no white strip shows in dark mode.
++  final void Function(String theme)? onTheme;
+ 
+   /// Runs JavaScript in the page.
+   final Future<void> Function(String script) reply;
+@@ -76,6 +80,8 @@ class NativeBridge {
+           );
+         case 'setLanguage':
+           await ShellLanguage.save(message['lang']?.toString() ?? '');
++        case 'setTheme':
++          onTheme?.call(message['theme']?.toString() ?? 'light');
+         case 'shellCached':
+           await ShellCache.save(true);
+           onShellCached?.call();
+diff --git a/lib/main.dart b/lib/main.dart
+index 9544eb6..b1b6dd1 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -57,6 +57,8 @@ class _StartScreenState extends State<StartScreen> {
+   @override
+   void initState() {
+     super.initState();
++    /* The till uses the whole screen: status and navigation bars hide, a swipe from the edge shows them briefly. */
++    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
+   }
+ 
+diff --git a/lib/screens/web_shell.dart b/lib/screens/web_shell.dart
+index d522118..dc432df 100644
+--- a/lib/screens/web_shell.dart
++++ b/lib/screens/web_shell.dart
+@@ -54,6 +54,9 @@ class _WebShellState extends State<WebShell> {
+   /// The WebView's Chrome version when it is too old to run the till.
+   int? _outdatedWebView;
+ 
++  /// The till's theme, so the frame around the page (cut-outs, edges) matches it.
++  bool _dark = false;
++
+   /// The oldest app version the server works with, when this app is older (the cashier can still continue).
+   String? _updateTo;
+ 
+@@ -69,6 +72,7 @@ class _WebShellState extends State<WebShell> {
+       /* The web app's own "change server" goes through the PIN too. */
+       onOpenSettings: _askPinThenChangeServer,
+       onShellCached: () => _shellCached = true,
++      onTheme: (theme) { if (mounted) setState(() => _dark = theme == 'dark'); },
+     );
+ 
+     final PlatformWebViewControllerCreationParams params;
+@@ -238,7 +242,7 @@ class _WebShellState extends State<WebShell> {
+         if (!didPop) _onBack();
+       },
+       child: Scaffold(
+-        backgroundColor: Colors.white,
++        backgroundColor: _dark ? const Color(0xFF0E0E10) : Colors.white,
+         body: SafeArea(
+           child: Stack(
+             children: [
+diff --git a/pubspec.yaml b/pubspec.yaml
+index de25078..3628663 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.0.0+10
++version: 2.1.0+11
+ 
+ environment:
+   sdk: ^3.13.5
 -- 
 2.43.0
 
