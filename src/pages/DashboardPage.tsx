@@ -1,3 +1,4 @@
+import { useDataVersion } from '@/services/dataVersion';
 import { CREDIT_SALES } from '@/config/features';
 import { SessionScopeSwitch } from '@/components/shell/SessionScopeSwitch';
 import { useScopeEnabled } from '@/services/sessionScope';
@@ -109,9 +110,10 @@ export default function DashboardPage() {
     setLoading(false);
   }, [period, activeBranch, scopeOn]);
 
+  const dataVersion = useDataVersion('sales', 'sessions');
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, dataVersion]);
 
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
@@ -441,8 +443,8 @@ export default function DashboardPage() {
           {/* Four more, each answering a question the two above cannot. */}
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard
-              title="When the shop is busy"
-              description="Transactions by hour, across the period. Staffing and opening hours are decided on this — a daily total cannot answer it."
+              title={t('dashboardCharts.busyTitle')}
+              description={t('dashboardCharts.busyDesc')}
               height={260}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -466,8 +468,8 @@ export default function DashboardPage() {
             </ChartCard>
 
             <ChartCard
-              title="Margin by category"
-              description="Revenue beside the margin it actually produced. A category can carry the turnover and still lose money."
+              title={t('dashboardCharts.marginTitle')}
+              description={t('dashboardCharts.marginDesc')}
               height={260}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -503,8 +505,8 @@ export default function DashboardPage() {
             </ChartCard>
 
             <ChartCard
-              title="Where the money went"
-              description="Expenses from the ledger. Profit measured from sales alone is turnover wearing a better name."
+              title={t('dashboardCharts.expensesTitle')}
+              description={t('dashboardCharts.expensesDesc')}
               height={260}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -525,8 +527,8 @@ export default function DashboardPage() {
 
             {CREDIT_SALES && (
             <ChartCard
-              title="Money owed, by age"
-              description="Unpaid credit sales grouped by how long they have been outstanding. A single total hides the four-month debt behind yesterday's."
+              title={t('dashboardCharts.agingTitle')}
+              description={t('dashboardCharts.agingDesc')}
               height={260}
             >
               <ResponsiveContainer width="100%" height="100%">
@@ -563,8 +565,8 @@ export default function DashboardPage() {
             )}
 
             <ChartCard
-              title="Card money, settled and waiting"
-              description="Card takings are not in the account until the bank settles. What is still with them, and what the fees have taken."
+              title={t('dashboardCharts.cardTitle')}
+              description={t('dashboardCharts.cardDesc')}
               height={260}
             >
               <ResponsiveContainer width="100%" height="100%">

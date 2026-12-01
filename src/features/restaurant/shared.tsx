@@ -90,7 +90,7 @@ export function isCrossMidnight(s: RestaurantSession | null | undefined): boolea
  */
 export function useBranchSession() {
   const { activeBranch } = useSession();
-  const version = useDataVersion('sales');
+  const version = useDataVersion('sales', 'sessions');
   const [session, setSession] = useState<RestaurantSession | null>(null);
   const [settings, setSettings] = useState<SessionSettings | null>(null);
   const [loading, setLoading] = useState(true);

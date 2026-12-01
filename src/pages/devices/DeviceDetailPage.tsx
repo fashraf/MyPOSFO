@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -19,6 +20,7 @@ import { ROUTES } from '@/routes/paths';
  * combined indicator would show green and a cashier would find out at the till.
  */
 export default function DeviceDetailPage() {
+  const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { error: showError, success } = useToast();
@@ -38,7 +40,7 @@ export default function DeviceDetailPage() {
       setDevice(d);
       setEvents(e);
     } catch (caught) {
-      showError('Could not load the device', (caught as Error).message);
+      showError(t('devicesPage.couldNotLoadTheDevice2'), (caught as Error).message);
     } finally {
       setLoading(false);
     }
@@ -54,7 +56,7 @@ export default function DeviceDetailPage() {
     label: string,
   ) => {
     setRunning(kind);
-    setPhase('Queued');
+    setPhase(t('devicesPage.queued2'));
 
     try {
       const result = await deviceService.runCommand(id, kind, (progress) => {
@@ -62,7 +64,7 @@ export default function DeviceDetailPage() {
           progress.phase === 'queued' ? 'Queued'
             : progress.phase === 'waiting'
               ? `Waiting for device… ${Math.round(progress.elapsedMs / 1000)}s`
-              : 'Done',
+              : t('devicesPage.done'),
         );
       });
 
@@ -70,29 +72,29 @@ export default function DeviceDetailPage() {
         success(
           `${label} succeeded`,
           kind === 'ping'
-            ? `Responded in ${result.roundTripMs} ms. The terminal should have beeped.`
-            : result.resultMessage ?? 'Done.',
+            ? `${t('devicesPage.respondedIn2')} ${result.roundTripMs} ms. The terminal should have beeped.`
+            : result.resultMessage ?? t('devicesPage.done'),
         );
       } else {
         /* A refusal from the device is information, not a failure of the app —
            "paper not detected" is the answer, and it is actionable. */
         showError(
           `${label} failed`,
-          result.resultMessage ?? 'The device did not answer.',
+          result.resultMessage ?? t('devicesPage.theDeviceDidNotAnswer'),
         );
       }
 
       await load();
     } catch (caught) {
-      showError(`Could not send ${label.toLowerCase()}`, (caught as Error).message);
+      showError(`${t('devicesPage.couldNotSend2')} ${label.toLowerCase()}`, (caught as Error).message);
     } finally {
       setRunning(null);
       setPhase('');
     }
   };
 
-  if (loading) return <p className="py-12 text-center text-ink-400">Loading…</p>;
-  if (!device) return <p className="py-12 text-center text-ink-400">No such device.</p>;
+  if (loading) return <p className="py-12 text-center text-ink-400">{t('devicesPage.loading')}</p>;
+  if (!device) return <p className="py-12 text-center text-ink-400">{t('devicesPage.noSuchDevice')}</p>;
 
   const lastSeen = device.secondsSinceHeartbeat === null
     ? 'never'
@@ -109,7 +111,7 @@ export default function DeviceDetailPage() {
         description={`${device.deviceId} · ${device.branchNameEn}${device.location ? ` / ${device.location}` : ''}`}
         actions={
           <Button variant="outline" onClick={() => navigate(ROUTES.devices)}>
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> {t('devicesPage.back2')}
           </Button>
         }
       />
@@ -118,9 +120,9 @@ export default function DeviceDetailPage() {
         <Card>
           <CardBody className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium text-ink-900">Awaiting registration</p>
+              <p className="text-sm font-medium text-ink-900">{t('devicesPage.awaitingRegistration')}</p>
               <p className="text-xs text-ink-500">
-                Enter this code on the terminal. Usable once.
+                {t('devicesPage.enterThisCodeOnTheTerminal2')}
               </p>
             </div>
             <p className="font-mono text-2xl font-semibold tracking-widest text-ink-900">
@@ -134,48 +136,48 @@ export default function DeviceDetailPage() {
         <Card>
           <CardBody className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Status
+              {t('devicesPage.status2')}
             </h2>
-            <Row label="Connection" value={device.connectionStatus} />
-            <Row label="Last heartbeat" value={lastSeen} plain />
-            <Row label="Device" value={device.deviceType} plain />
-            <Row label="Model" value={device.deviceModel ?? '—'} plain />
-            <Row label="Serial" value={device.serialNumber ?? 'not registered'} plain mono />
+            <Row label={t('devicesPage.connection')} value={device.connectionStatus} />
+            <Row label={t('devicesPage.lastHeartbeat')} value={lastSeen} plain />
+            <Row label={t('devicesPage.device')} value={device.deviceType} plain />
+            <Row label={t('devicesPage.model')} value={device.deviceModel ?? '—'} plain />
+            <Row label={t('devicesPage.serial')} value={device.serialNumber ?? 'not registered'} plain mono />
           </CardBody>
         </Card>
 
         <Card>
           <CardBody className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Printer
+              {t('devicesPage.printer')}
             </h2>
-            <Row label="Printer" value={device.printerStatus} />
-            <Row label="Paper" value={device.paperStatus} />
-            <Row label="Paper width" value={`${device.paperWidth} mm`} plain />
-            <Row label="Error" value={device.printerError ?? 'none'} plain />
+            <Row label={t('devicesPage.printer')} value={device.printerStatus} />
+            <Row label={t('devicesPage.paper')} value={device.paperStatus} />
+            <Row label={t('devicesPage.paperWidth')} value={`${device.paperWidth} mm`} plain />
+            <Row label={t('devicesPage.error')} value={device.printerError ?? 'none'} plain />
           </CardBody>
         </Card>
 
         <Card>
           <CardBody className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Device
+              {t('devicesPage.device')}
             </h2>
             <Row
-              label="Battery"
+              label={t('devicesPage.battery')}
               value={device.batteryPercent === null ? 'unknown' : `${device.batteryPercent}%`}
               plain
               icon={<Battery className="h-3.5 w-3.5 text-ink-400" />}
             />
             <Row
-              label="Network"
+              label={t('devicesPage.network')}
               value={device.networkType ?? 'unknown'}
               plain
               icon={<Wifi className="h-3.5 w-3.5 text-ink-400" />}
             />
-            <Row label="App version" value={device.appVersion ?? 'unknown'} plain />
+            <Row label={t('devicesPage.appVersion')} value={device.appVersion ?? 'unknown'} plain />
             <Row
-              label="Registered"
+              label={t('devicesPage.registered')}
               value={device.registeredAtUtc
                 ? new Date(device.registeredAtUtc).toLocaleDateString()
                 : 'not yet'}
@@ -188,7 +190,7 @@ export default function DeviceDetailPage() {
       <Card>
         <CardBody className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-            Actions
+            {t('devicesPage.actions2')}
           </h2>
 
           <div className="flex flex-wrap gap-2">
@@ -196,30 +198,30 @@ export default function DeviceDetailPage() {
               variant="outline"
               disabled={!device.isRegistered || running !== null}
               loading={running === 'ping'}
-              onClick={() => void run('ping', 'Test connection')}
+              onClick={() => void run('ping', t('devicesPage.testConnection'))}
             >
               <Volume2 className="h-4 w-4" />
-              {running === 'ping' ? phase : 'Test connection'}
+              {running === 'ping' ? phase : t('devicesPage.testConnection')}
             </Button>
 
             <Button
               variant="outline"
               disabled={!device.isRegistered || running !== null}
               loading={running === 'test_printer'}
-              onClick={() => void run('test_printer', 'Printer test')}
+              onClick={() => void run('test_printer', t('devicesPage.printerTest'))}
             >
               <Printer className="h-4 w-4" />
-              {running === 'test_printer' ? phase : 'Test printer'}
+              {running === 'test_printer' ? phase : t('devicesPage.testPrinter')}
             </Button>
 
             <Button
               variant="outline"
               disabled={!device.isRegistered || running !== null}
               loading={running === 'refresh_status'}
-              onClick={() => void run('refresh_status', 'Refresh status')}
+              onClick={() => void run('refresh_status', t('devicesPage.refreshStatus'))}
             >
               <RefreshCw className="h-4 w-4" />
-              {running === 'refresh_status' ? phase : 'Refresh status'}
+              {running === 'refresh_status' ? phase : t('devicesPage.refreshStatus')}
             </Button>
           </div>
 
@@ -234,11 +236,11 @@ export default function DeviceDetailPage() {
       <Card>
         <CardBody>
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-500">
-            Activity
+            {t('devicesPage.activity2')}
           </h2>
 
           {events.length === 0 && (
-            <p className="py-4 text-center text-sm text-ink-400">Nothing recorded yet.</p>
+            <p className="py-4 text-center text-sm text-ink-400">{t('devicesPage.nothingRecordedYet')}</p>
           )}
 
           <ul className="space-y-2">
@@ -274,6 +276,7 @@ function Row({
   mono?: boolean;
   icon?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const tone =
     value === 'online' || value === 'ready' || value === 'available' ? 'good'
       : value === 'low' ? 'warn'
@@ -300,8 +303,14 @@ function Row({
             aria-hidden
           />
         )}
-        <span className={cn(!plain && 'capitalize')}>{value}</span>
+        <span className={cn(!plain && 'capitalize')}>{statusText(t, value)}</span>
       </span>
     </div>
   );
+}
+
+/** Device states come from the terminal in English codes; show them in the reader's language. */
+function statusText(t: (k: never) => string, value: string): string {
+  const known = ['online', 'offline', 'ready', 'available', 'low', 'empty', 'error', 'unknown', 'unregistered', 'busy', 'none'];
+  return known.includes(value) ? t(`devicesPage.status.${value}` as never) : value;
 }

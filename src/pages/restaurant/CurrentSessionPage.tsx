@@ -1,3 +1,4 @@
+import { useDataVersion } from '@/services/dataVersion';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LockKeyhole, Store, Wallet } from 'lucide-react';
@@ -16,6 +17,7 @@ export default function CurrentSessionPage() {
   const { open, settings, loading, branchId, reload } = useBranchSession();
   const [dialog, setDialog] = useState<'open' | 'close' | null>(null);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const sessionsVersion = useDataVersion('sessions', 'sales');
   const [movements, setMovements] = useState<CashMovement[]>([]);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function CurrentSessionPage() {
     }
     safeCall(() => restaurantSessionService.summary(open.id)).then((res) => res.ok && setSummary(res.data));
     safeCall(() => restaurantSessionService.movements(open.id)).then((res) => res.ok && setMovements(res.data));
-  }, [open]);
+  }, [open, sessionsVersion]);
 
   return (
     <div className="space-y-4">

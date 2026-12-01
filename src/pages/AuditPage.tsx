@@ -71,7 +71,7 @@ export default function AuditPage() {
       setRows(response.items);
       setTotal(response.totalCount);
     } catch (error) {
-      showError('Could not load the audit trail', (error as Error).message);
+      showError(t('auditPage.couldNotLoadTheAuditTrail2'), (error as Error).message);
     } finally {
       setLoading(false);
     }
@@ -97,30 +97,30 @@ export default function AuditPage() {
     try {
       setDetail(await auditApi.detail(auditId));
     } catch (error) {
-      showError('Could not load that entry', (error as Error).message);
+      showError(t('auditPage.couldNotLoadThatEntry2'), (error as Error).message);
     }
   };
 
   const resultBadge = (value: AuditRow['result']) => {
     if (value === 'success') {
-      return <Badge tone="success"><ShieldCheck className="h-3 w-3" /> Success</Badge>;
+      return <Badge tone="success"><ShieldCheck className="h-3 w-3" /> {t('auditPage.success')}</Badge>;
     }
     if (value === 'denied') {
-      return <Badge tone="warning"><ShieldX className="h-3 w-3" /> Denied</Badge>;
+      return <Badge tone="warning"><ShieldX className="h-3 w-3" /> {t('auditPage.denied')}</Badge>;
     }
-    return <Badge tone="danger"><ShieldAlert className="h-3 w-3" /> Failed</Badge>;
+    return <Badge tone="danger"><ShieldAlert className="h-3 w-3" /> {t('auditPage.failed')}</Badge>;
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Audit trail"
-        description="Every change, who made it, and where they made it from."
+        title={t('auditPage.auditTrail')}
+        description={t('auditPage.everyChangeWhoMadeItAnd')}
         actions={<RefreshButton onRefresh={load} />}
       />
 
       <Tabs
-        aria-label="Audit"
+        aria-label={t('auditPage.audit')}
         value={view}
         onChange={(value) => setView(value as 'trail' | 'timeline')}
         items={[
@@ -138,14 +138,14 @@ export default function AuditPage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onClear={() => setSearch('')}
-          placeholder="User, path, record or page"
+          placeholder={t('auditPage.userPathRecordOrPage')}
           className="min-w-64 flex-1"
         />
 
         <Select
           value={action}
           onChange={setAction}
-          placeholder="All actions"
+          placeholder={t('auditPage.allActions')}
           isClearable
           options={filters.actions.map((value) => ({ value, label: value }))}
         />
@@ -153,7 +153,7 @@ export default function AuditPage() {
         <Select
           value={module}
           onChange={setModule}
-          placeholder="All modules"
+          placeholder={t('auditPage.allModules')}
           isClearable
           options={filters.modules.map((value) => ({ value, label: value }))}
         />
@@ -161,23 +161,23 @@ export default function AuditPage() {
         <Select
           value={result}
           onChange={setResult}
-          placeholder="Any result"
+          placeholder={t('auditPage.anyResult')}
           isClearable
           options={[
-            { value: 'success', label: 'Success' },
-            { value: 'failure', label: 'Failed' },
-            { value: 'denied', label: 'Denied' },
+            { value: 'success', label: t('auditPage.success') },
+            { value: 'failure', label: t('auditPage.failed') },
+            { value: 'denied', label: t('auditPage.denied') },
           ]}
         />
 
         {/* The picker has no placeholder, so the label carries the meaning. */}
         <label className="flex flex-col gap-1 text-xs text-slate-500">
-          From
+          {t('auditPage.from')}
           <DatePicker value={from} onChange={setFrom} max={to || undefined} />
         </label>
 
         <label className="flex flex-col gap-1 text-xs text-slate-500">
-          To
+          {t('auditPage.to2')}
           {/* min = from, so an end date before the start cannot be chosen. */}
           <DatePicker value={to} onChange={setTo} min={from || undefined} />
         </label>
@@ -187,26 +187,26 @@ export default function AuditPage() {
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-start text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-3 py-2 text-start">When</th>
-              <th className="px-3 py-2 text-start">User</th>
-              <th className="px-3 py-2 text-start">Action</th>
-              <th className="px-3 py-2 text-start">Module</th>
-              <th className="px-3 py-2 text-start">Record</th>
-              <th className="px-3 py-2 text-start">Page</th>
-              <th className="px-3 py-2 text-start">Came from</th>
-              <th className="px-3 py-2 text-start">Result</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.when')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.user')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.action')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.module')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.record')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.page')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.cameFrom')}</th>
+              <th className="px-3 py-2 text-start">{t('auditPage.result')}</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-slate-400">Loading…</td></tr>
+              <tr><td colSpan={9} className="px-3 py-8 text-center text-slate-400">{t('auditPage.loading')}</td></tr>
             )}
 
             {!loading && rows.length === 0 && (
               <tr>
                 <td colSpan={9} className="px-3 py-8 text-center text-slate-400">
-                  Nothing matches those filters.
+                  {t('auditPage.nothingMatchesThoseFilters2')}
                 </td>
               </tr>
             )}
@@ -228,7 +228,7 @@ export default function AuditPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => void openDetail(row.auditId)}
-                    aria-label="View details"
+                    aria-label={t('auditPage.viewDetails')}
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
@@ -257,6 +257,7 @@ type AuditDetail = Awaited<ReturnType<typeof serverAudit.detail>>;
 
 /** One audit entry, laid out as cards: what happened, who, where, timing, tables, changes and the queries run. */
 function AuditDetailModal({ detail, onClose }: { detail: AuditDetail; onClose: () => void }) {
+  const { t } = useTranslation();
   const { language } = useI18n();
   const e = detail.entry as Record<string, unknown>;
   const ok = String(e.result) === 'success';
@@ -275,42 +276,42 @@ function AuditDetailModal({ detail, onClose }: { detail: AuditDetail; onClose: (
               {exactTime(String(e.occurredAtUtc), language)} · {relativeTime(String(e.occurredAtUtc), language)}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-ink-500 hover:bg-ink-100"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label={t('auditPage.close')} className="rounded-md p-1.5 text-ink-500 hover:bg-ink-100"><X className="h-4 w-4" /></button>
         </header>
 
         <div className="space-y-4 overflow-y-auto p-4 sm:p-5">
           {detail.timing && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Tile label="Total time" value={`${detail.timing.totalMs} ms`} />
-              <Tile label="Database" value={`${detail.timing.databaseMs} ms`} />
-              <Tile label="Queries" value={String(detail.timing.queryCount)} />
-              <Tile label="Status" value={text(e.statusCode)} tone={ok ? undefined : 'bad'} />
+              <Tile label={t('auditPage.totalTime')} value={`${detail.timing.totalMs} ms`} />
+              <Tile label={t('auditPage.database')} value={`${detail.timing.databaseMs} ms`} />
+              <Tile label={t('auditPage.queries')} value={String(detail.timing.queryCount)} />
+              <Tile label={t('auditPage.status')} value={text(e.statusCode)} tone={ok ? undefined : 'bad'} />
             </div>
           )}
 
           <div className="grid gap-3 md:grid-cols-3">
-            <Card title="Who" icon={<UserRound className="h-4 w-4" />}>
-              <Row label="User" value={text(e.username)} />
-              <Row label="Role" value={text(e.roleId)} />
-              <Row label="Branch" value={text(e.branchId)} />
-              <Row label="From" value={text(e.ipAddress)} mono />
+            <Card title={t('auditPage.who')} icon={<UserRound className="h-4 w-4" />}>
+              <Row label={t('auditPage.user')} value={text(e.username)} />
+              <Row label={t('auditPage.role')} value={text(e.roleId)} />
+              <Row label={t('auditPage.branch')} value={text(e.branchId)} />
+              <Row label={t('auditPage.from')} value={text(e.ipAddress)} mono />
             </Card>
-            <Card title="Where" icon={<MapPin className="h-4 w-4" />}>
+            <Card title={t('auditPage.where')} icon={<MapPin className="h-4 w-4" />}>
               <Row label="API" value={`${text(e.httpMethod)} ${text(e.apiPath)}`} mono />
-              <Row label="Page" value={text(e.currentPage)} mono />
-              <Row label="Came from" value={text(e.previousPage)} mono />
+              <Row label={t('auditPage.page')} value={text(e.currentPage)} mono />
+              <Row label={t('auditPage.cameFrom')} value={text(e.previousPage)} mono />
             </Card>
-            <Card title="Record" icon={<Hash className="h-4 w-4" />}>
-              <Row label="Type" value={text(e.entityType)} />
-              <Row label="Id" value={text(e.entityId)} mono />
-              <Row label="Reference" value={text(e.correlationId)} mono />
+            <Card title={t('auditPage.record')} icon={<Hash className="h-4 w-4" />}>
+              <Row label={t('auditPage.type')} value={text(e.entityType)} />
+              <Row label={t('auditPage.id')} value={text(e.entityId)} mono />
+              <Row label={t('auditPage.reference')} value={text(e.correlationId)} mono />
               {e.errorMessage ? <p className="mt-1 rounded bg-danger-50 px-2 py-1 text-xs text-danger-700">{String(e.errorMessage)}</p> : null}
             </Card>
           </div>
 
           <Card title={`Tables touched (${detail.tables.length})`} icon={<Table2 className="h-4 w-4" />}>
             {detail.tables.length === 0 ? (
-              <p className="text-sm text-ink-500">None: this call only read data.</p>
+              <p className="text-sm text-ink-500">{t('auditPage.noneThisCallOnlyReadData')}</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {detail.tables.map((t) => (
@@ -327,7 +328,7 @@ function AuditDetailModal({ detail, onClose }: { detail: AuditDetail; onClose: (
 
           <Card title={`Changes (${detail.changes.length})`} icon={<GitCompare className="h-4 w-4" />}>
             {detail.changes.length === 0 ? (
-              <p className="text-sm text-ink-500">Nothing recorded: the call changed nothing, or this screen does not report its changes yet.</p>
+              <p className="text-sm text-ink-500">{t('auditPage.nothingRecordedTheCallChangedNothing')}</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {detail.changes.map((c) => (
@@ -337,8 +338,8 @@ function AuditDetailModal({ detail, onClose }: { detail: AuditDetail; onClose: (
                       <Badge tone="info">{c.columnName ?? c.operation}</Badge>
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                      <div className="rounded bg-danger-50/60 px-2 py-1"><p className="text-2xs uppercase text-ink-500">Was</p><p className="break-all text-ink-700">{c.oldValue ?? '—'}</p></div>
-                      <div className="rounded bg-success-50/60 px-2 py-1"><p className="text-2xs uppercase text-ink-500">Became</p><p className="break-all font-medium text-ink-900">{c.newValue ?? '—'}</p></div>
+                      <div className="rounded bg-danger-50/60 px-2 py-1"><p className="text-2xs uppercase text-ink-500">{t('auditPage.was')}</p><p className="break-all text-ink-700">{c.oldValue ?? '—'}</p></div>
+                      <div className="rounded bg-success-50/60 px-2 py-1"><p className="text-2xs uppercase text-ink-500">{t('auditPage.became')}</p><p className="break-all font-medium text-ink-900">{c.newValue ?? '—'}</p></div>
                     </div>
                   </div>
                 ))}
@@ -348,7 +349,7 @@ function AuditDetailModal({ detail, onClose }: { detail: AuditDetail; onClose: (
 
           <Card title={`Queries run (${detail.queries?.length ?? 0})`} icon={<Database className="h-4 w-4" />}>
             {!detail.queries || detail.queries.length === 0 ? (
-              <p className="text-sm text-ink-500">No database statements recorded for this request.</p>
+              <p className="text-sm text-ink-500">{t('auditPage.noDatabaseStatementsRecordedForThis')}</p>
             ) : (
               <ol className="space-y-2">
                 {detail.queries.map((q) => (

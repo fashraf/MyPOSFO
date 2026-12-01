@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -22,6 +23,7 @@ import FindDeviceModal from './FindDeviceModal';
  * device that is online and cannot print.
  */
 export default function DevicesPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { error: showError, success } = useToast();
   const { branches } = useSession();
@@ -47,7 +49,7 @@ export default function DevicesPage() {
       }));
       setReadAt(new Date());
     } catch (caught) {
-      showError('Could not load devices', (caught as Error).message);
+      showError(t('devicesPage.couldNotLoadDevices2'), (caught as Error).message);
     } finally {
       setLoading(false);
     }
@@ -60,7 +62,7 @@ export default function DevicesPage() {
 
   const ping = async (device: DeviceRow) => {
     setPinging(device.deviceId);
-    setPingPhase('Queued');
+    setPingPhase(t('devicesPage.queued2'));
 
     try {
       const result = await deviceService.ping(device.deviceId, (progress) => {
@@ -70,25 +72,25 @@ export default function DevicesPage() {
           progress.phase === 'queued' ? 'Queued'
             : progress.phase === 'waiting'
               ? `Waiting for device… ${Math.round(progress.elapsedMs / 1000)}s`
-              : 'Done',
+              : t('devicesPage.done'),
         );
       });
 
       if (result.succeeded) {
         success(
-          'Device responded',
+          t('devicesPage.deviceResponded'),
           `${device.deviceName} acknowledged the ping in ${result.roundTripMs} ms. The terminal should have beeped.`,
         );
       } else {
         showError(
-          'No response',
-          result.resultMessage ?? 'The device did not answer.',
+          t('devicesPage.noResponse'),
+          result.resultMessage ?? t('devicesPage.theDeviceDidNotAnswer'),
         );
       }
 
       await load();
     } catch (caught) {
-      showError('Could not send the ping', (caught as Error).message);
+      showError(t('devicesPage.couldNotSendThePing2'), (caught as Error).message);
     } finally {
       setPinging(null);
       setPingPhase('');
@@ -106,8 +108,8 @@ export default function DevicesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="POS devices"
-        description="Registered terminals, their connection, and their printers."
+        title={t('devicesPage.posDevices')}
+        description={t('devicesPage.registeredTerminalsTheirConnectionAndTheir')}
         actions={
           <div className="flex items-center gap-2">
             {readAt && (
@@ -115,20 +117,20 @@ export default function DevicesPage() {
                  from the moment they are read. Saying when keeps that honest
                  now that nothing refreshes on its own. */
               <span className="text-xs text-ink-400">
-                Read at {readAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {t('devicesPage.readAt2')} {readAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
             )}
             <Button variant="outline" onClick={() => void load()} loading={loading}>
-              <RefreshCw className="h-4 w-4" /> Refresh
+              <RefreshCw className="h-4 w-4" /> {t('devicesPage.refresh2')}
             </Button>
             {/* Discovery first: it is the path that needs no code typed.
                 Manual registration stays, because discovery needs the terminal
                 switched on and online, and often it is neither. */}
             <Button variant="outline" onClick={() => setFindOpen(true)}>
-              <Radar className="h-4 w-4" /> Find nearby device
+              <Radar className="h-4 w-4" /> {t('devicesPage.findNearbyDevice2')}
             </Button>
             <Button onClick={() => navigate(ROUTES.deviceNew)}>
-              <Plus className="h-4 w-4" /> Add device
+              <Plus className="h-4 w-4" /> {t('devicesPage.addDevice2')}
             </Button>
           </div>
         }
@@ -139,14 +141,14 @@ export default function DevicesPage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           onClear={() => setSearch('')}
-          placeholder="Name, device id, serial or location"
+          placeholder={t('devicesPage.nameDeviceIdSerialOrLocation')}
           className="min-w-64 flex-1"
         />
 
         <Select
           value={branchId}
           onChange={setBranchId}
-          placeholder="All branches"
+          placeholder={t('devicesPage.allBranches')}
           isClearable
           options={branches.map((b) => ({ value: b.id, label: b.nameEn }))}
         />
@@ -154,21 +156,21 @@ export default function DevicesPage() {
         <Select
           value={status}
           onChange={setStatus}
-          placeholder="Any status"
+          placeholder={t('devicesPage.anyStatus')}
           isClearable
           options={[
-            { value: 'online', label: 'Online' },
-            { value: 'offline', label: 'Offline' },
-            { value: 'unregistered', label: 'Not registered' },
+            { value: 'online', label: t('devicesPage.online') },
+            { value: 'offline', label: t('devicesPage.offline') },
+            { value: 'unregistered', label: t('devicesPage.notRegistered') },
           ]}
         />
       </div>
 
-      {loading && <p className="py-8 text-center text-ink-400">Loading…</p>}
+      {loading && <p className="py-8 text-center text-ink-400">{t('devicesPage.loading')}</p>}
 
       {!loading && devices.length === 0 && (
         <div className="rounded-lg border border-dashed border-ink-300 py-12 text-center">
-          <p className="text-ink-500">No devices match those filters.</p>
+          <p className="text-ink-500">{t('devicesPage.noDevicesMatchThoseFilters')}</p>
         </div>
       )}
 
@@ -200,19 +202,19 @@ export default function DevicesPage() {
               </div>
 
               {!device.isRegistered && (
-                <Badge tone="warning">Not registered</Badge>
+                <Badge tone="warning">{t('devicesPage.notRegistered')}</Badge>
               )}
             </div>
 
             {/* Three statuses, never combined. Online does not mean ready. */}
             <dl className="mt-4 space-y-1.5 text-sm">
               <StatusRow
-                label="Connection"
+                label={t('devicesPage.connection')}
                 value={device.connectionStatus}
-                detail={device.isRegistered ? `Last seen ${lastSeen(device)}` : undefined}
+                detail={device.isRegistered ? `${t('devicesPage.lastSeen2')} ${lastSeen(device)}` : undefined}
               />
-              <StatusRow label="Printer" value={device.printerStatus} detail={device.printerError ?? undefined} />
-              <StatusRow label="Paper" value={device.paperStatus} />
+              <StatusRow label={t('devicesPage.printer')} value={device.printerStatus} detail={device.printerError ?? undefined} />
+              <StatusRow label={t('devicesPage.paper')} value={device.paperStatus} />
             </dl>
 
             <div className="mt-4 flex items-center gap-2">
@@ -221,7 +223,7 @@ export default function DevicesPage() {
                 size="sm"
                 onClick={() => navigate(ROUTES.deviceDetail.replace(':id', device.deviceId))}
               >
-                View
+                {t('devicesPage.view2')}
               </Button>
 
               <Button
@@ -232,7 +234,7 @@ export default function DevicesPage() {
                 onClick={() => void ping(device)}
               >
                 <Volume2 className="h-4 w-4" />
-                {pinging === device.deviceId ? pingPhase : 'Test connection'}
+                {pinging === device.deviceId ? pingPhase : t('devicesPage.testConnection')}
               </Button>
             </div>
           </article>
@@ -250,6 +252,7 @@ function StatusRow({
   value: string;
   detail?: string;
 }) {
+  const { t } = useTranslation();
   const tone =
     value === 'online' || value === 'ready' || value === 'available'
       ? 'good'
@@ -277,7 +280,7 @@ function StatusRow({
           )}
           aria-hidden
         />
-        <span className="capitalize text-ink-800">{value}</span>
+        <span className="capitalize text-ink-800">{statusText(t, value)}</span>
         {detail && <span className="text-xs text-ink-400">· {detail}</span>}
       </dd>
     </div>
@@ -285,3 +288,9 @@ function StatusRow({
 }
 
 export { Printer };
+
+/** Device states come from the terminal in English codes; show them in the reader's language. */
+function statusText(t: (k: never) => string, value: string): string {
+  const known = ['online', 'offline', 'ready', 'available', 'low', 'empty', 'error', 'unknown', 'unregistered', 'busy', 'none'];
+  return known.includes(value) ? t(`devicesPage.status.${value}` as never) : value;
+}

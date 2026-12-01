@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDataVersion } from '@/services/dataVersion';
 import { Lock, LockOpen, Wallet } from 'lucide-react';
 import {
   Alert,
@@ -84,9 +85,11 @@ export default function CashPage() {
     setLoading(false);
   }, [activeBranch]);
 
+  /* Re-read whenever a sale, refund, cash movement or the day itself changes, so no total stays stale until a reload. */
+  const dataVersion = useDataVersion('cash', 'sales', 'sessions', 'ledger');
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, dataVersion]);
 
   async function open() {
     setBusy(true);

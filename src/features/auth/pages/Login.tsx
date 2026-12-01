@@ -183,6 +183,10 @@ export default function Login() {
                 />
               </FormField>
 
+              <div className="-mt-2 text-end">
+                <Link to="/forgot-password" className="text-xs text-ink-500 underline-offset-4 hover:underline">{t('forgot.link')}</Link>
+              </div>
+
               {/* Remember me: stay signed in on this device until signing out (on by default). */}
               <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-ink-700">
                 <input

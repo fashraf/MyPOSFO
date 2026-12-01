@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -26,6 +27,7 @@ export default function FindDeviceModal({
   onClose: () => void;
   onConnected: () => void;
 }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { error: showError, success } = useToast();
   const { branches } = useSession();
@@ -72,7 +74,7 @@ export default function FindDeviceModal({
     if (!selected) return;
 
     setVerifying(true);
-    setVerifyPhase('Asking the terminal…');
+    setVerifyPhase(t('devicesPage.askingTheTerminal2'));
 
     try {
       const outcome = await discoveryService.verify(selected.serialNumber, (progress) => {
@@ -80,13 +82,13 @@ export default function FindDeviceModal({
           progress.phase === 'issued' ? 'Asking the terminal…'
             : progress.phase === 'waiting'
               ? `Waiting for a reply… ${Math.round(progress.elapsedMs / 1000)}s`
-              : 'Done',
+              : t('devicesPage.done'),
         );
       });
 
       setVerified({ ok: outcome.verified, message: outcome.message });
     } catch (caught) {
-      showError('Verification failed', (caught as Error).message);
+      showError(t('devicesPage.verificationFailed2'), (caught as Error).message);
     } finally {
       setVerifying(false);
       setVerifyPhase('');
@@ -97,7 +99,7 @@ export default function FindDeviceModal({
     if (!selected) return;
 
     if (!deviceId.trim() || !branchId) {
-      showError('Missing details', 'A device id and a branch are required.');
+      showError(t('devicesPage.missingDetails2'), t('devicesPage.aDeviceIdAndABranch'));
       return;
     }
 
@@ -113,14 +115,14 @@ export default function FindDeviceModal({
       });
 
       success(
-        'Device connected',
-        'The terminal will finish registering itself within a few seconds.',
+        t('devicesPage.deviceConnected'),
+        t('devicesPage.theTerminalWillFinishRegisteringItself'),
       );
 
       onConnected();
       onClose();
     } catch (caught) {
-      showError('Could not connect the device', (caught as Error).message);
+      showError(t('devicesPage.couldNotConnectTheDevice2'), (caught as Error).message);
     } finally {
       setConnecting(false);
     }
@@ -135,7 +137,7 @@ export default function FindDeviceModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Find a POS device"
+      title={t('devicesPage.findAPosDevice')}
       /* Roughly three-quarters of the viewport, as asked. */
       className="h-[75vh] w-[75vw] max-w-none"
       dismissible={!connecting}
@@ -149,7 +151,7 @@ export default function FindDeviceModal({
         <div className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-ink-50 px-3 py-2">
           <span className="flex items-center gap-2 text-sm text-ink-700">
             <Wifi className="h-4 w-4 text-ink-400" aria-hidden />
-            Listening for announcements
+            {t('devicesPage.listeningForAnnouncements2')}
           </span>
 
           <Button
@@ -159,7 +161,7 @@ export default function FindDeviceModal({
             loading={phase === 'looking'}
           >
             <RefreshCw className="h-4 w-4" />
-            {phase === 'idle' ? 'Start listening' : 'Look again'}
+            {phase === 'idle' ? 'Start listening' : t('devicesPage.lookAgain')}
           </Button>
         </div>
 
@@ -167,43 +169,43 @@ export default function FindDeviceModal({
           {phase === 'idle' && (
             <Empty
               icon={<Radar className="h-8 w-8 text-ink-300" />}
-              title="Nothing looked for yet"
-              body="Press Start listening to see which terminals have announced themselves."
+              title={t('devicesPage.nothingLookedForYet')}
+              body={t('devicesPage.pressStartListeningToSeeWhich')}
             />
           )}
 
           {phase === 'looking' && (
             <Empty
               icon={<Radar className="h-8 w-8 animate-pulse text-brand-500" />}
-              title="Listening…"
+              title={t('devicesPage.listening')}
               /* No bar. Nothing here has a percentage, and implying one would
                  be inventing progress the server cannot report. */
-              body="Reading announcements from the last two minutes."
+              body={t('devicesPage.readingAnnouncementsFromTheLastTwo')}
             />
           )}
 
           {phase === 'error' && (
             <Empty
               icon={<AlertTriangle className="h-8 w-8 text-amber-500" />}
-              title="Could not read announcements"
-              body={failure || 'The request failed.'}
-              action={<Button variant="outline" onClick={() => void look()}>Try again</Button>}
+              title={t('devicesPage.couldNotReadAnnouncements')}
+              body={failure || t('devicesPage.theRequestFailed')}
+              action={<Button variant="outline" onClick={() => void look()}>{t('devicesPage.tryAgain')}</Button>}
             />
           )}
 
           {phase === 'results' && devices.length === 0 && (
             <Empty
               icon={<Radar className="h-8 w-8 text-ink-300" />}
-              title="No terminals heard from"
+              title={t('devicesPage.noTerminalsHeardFrom')}
               body={
                 <ul className="mx-auto mt-2 max-w-md list-disc space-y-1 ps-5 text-start text-sm text-ink-500">
-                  <li>The terminal is switched on</li>
-                  <li>The Nazad POS app is open</li>
-                  <li>The terminal has internet access</li>
-                  <li>It is not already registered — registered terminals stop announcing</li>
+                  <li>{t('devicesPage.theTerminalIsSwitchedOn')}</li>
+                  <li>{t('devicesPage.theNazadPosAppIsOpen')}</li>
+                  <li>{t('devicesPage.theTerminalHasInternetAccess')}</li>
+                  <li>{t('devicesPage.itIsNotAlreadyRegisteredRegistered')}</li>
                 </ul>
               }
-              action={<Button variant="outline" onClick={() => void look()}>Look again</Button>}
+              action={<Button variant="outline" onClick={() => void look()}>{t('devicesPage.lookAgain')}</Button>}
             />
           )}
 
@@ -222,7 +224,7 @@ export default function FindDeviceModal({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-medium text-ink-900">
-                          {device.deviceName ?? 'SUNMI terminal'}
+                          {device.deviceName ?? t('devicesPage.sunmiTerminal')}
                         </p>
                         <p className="font-mono text-xs text-ink-500">
                           {device.serialNumber}
@@ -232,13 +234,13 @@ export default function FindDeviceModal({
                     </div>
 
                     <dl className="mt-3 space-y-1 text-xs text-ink-600">
-                      <Line label="Model" value={`${device.manufacturer ?? '—'} ${device.deviceModel ?? ''}`} />
-                      <Line label="App" value={device.appVersion ?? '—'} />
-                      <Line label="Network" value={device.networkName ?? '—'} />
+                      <Line label={t('devicesPage.model')} value={`${device.manufacturer ?? '—'} ${device.deviceModel ?? ''}`} />
+                      <Line label={t('devicesPage.app')} value={device.appVersion ?? '—'} />
+                      <Line label={t('devicesPage.network')} value={device.networkName ?? '—'} />
                       {/* Shown to help recognise the terminal, never used as
                           identity — an address changes with every lease. */}
-                      <Line label="Local address" value={device.localIpAddress ?? '—'} />
-                      <Line label="Last heard" value={seen(device)} />
+                      <Line label={t('devicesPage.localAddress')} value={device.localIpAddress ?? '—'} />
+                      <Line label={t('devicesPage.lastHeard')} value={seen(device)} />
                     </dl>
 
                     <div className="mt-3 flex justify-end gap-2">
@@ -253,11 +255,11 @@ export default function FindDeviceModal({
                             );
                           }}
                         >
-                          Open device
+                          {t('devicesPage.openDevice2')}
                         </Button>
                       ) : (
                         <Button size="sm" onClick={() => choose(device)}>
-                          Connect
+                          {t('devicesPage.connect2')}
                         </Button>
                       )}
                     </div>
@@ -279,14 +281,14 @@ export default function FindDeviceModal({
 
               <div className="rounded-lg border border-ink-200 p-4">
                 <p className="font-medium text-ink-900">
-                  {selected.deviceName ?? 'SUNMI terminal'}
+                  {selected.deviceName ?? t('devicesPage.sunmiTerminal')}
                 </p>
                 <p className="font-mono text-xs text-ink-500">{selected.serialNumber}</p>
 
                 <dl className="mt-3 space-y-1 text-xs text-ink-600">
-                  <Line label="Model" value={`${selected.manufacturer ?? '—'} ${selected.deviceModel ?? ''}`} />
-                  <Line label="Local address" value={selected.localIpAddress ?? '—'} />
-                  <Line label="Network" value={selected.networkName ?? '—'} />
+                  <Line label={t('devicesPage.model')} value={`${selected.manufacturer ?? '—'} ${selected.deviceModel ?? ''}`} />
+                  <Line label={t('devicesPage.localAddress')} value={selected.localIpAddress ?? '—'} />
+                  <Line label={t('devicesPage.network')} value={selected.networkName ?? '—'} />
                 </dl>
               </div>
 
@@ -296,7 +298,7 @@ export default function FindDeviceModal({
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-sm font-medium text-ink-800">
                     <ShieldCheck className="h-4 w-4 text-ink-400" aria-hidden />
-                    Verify the terminal
+                    {t('devicesPage.verifyTheTerminal2')}
                   </span>
 
                   <Button
@@ -305,7 +307,7 @@ export default function FindDeviceModal({
                     onClick={() => void verify()}
                     loading={verifying}
                   >
-                    {verifying ? verifyPhase : 'Verify'}
+                    {verifying ? verifyPhase : t('devicesPage.verify')}
                   </Button>
                 </div>
 
@@ -325,8 +327,8 @@ export default function FindDeviceModal({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label="Device id" required
-                           hint="Read aloud and typed on terminals, so keep it short.">
+                <FormField label={t('devicesPage.deviceId')} required
+                           hint={t('devicesPage.readAloudAndTypedOnTerminals')}>
                   <Input
                     dir="ltr"
                     value={deviceId}
@@ -335,27 +337,27 @@ export default function FindDeviceModal({
                   />
                 </FormField>
 
-                <FormField label="Device name" required>
+                <FormField label={t('devicesPage.deviceName')} required>
                   <Input
                     value={deviceName}
                     onChange={(event) => setDeviceName(event.target.value)}
                   />
                 </FormField>
 
-                <FormField label="Branch" required>
+                <FormField label={t('devicesPage.branch')} required>
                   <Select
                     value={branchId}
                     onChange={setBranchId}
-                    placeholder="Choose a branch"
+                    placeholder={t('devicesPage.chooseABranch')}
                     options={branches.map((b) => ({ value: b.id, label: b.nameEn }))}
                   />
                 </FormField>
 
-                <FormField label="Location" showOptional>
+                <FormField label={t('devicesPage.location')} showOptional>
                   <Input
                     value={location}
                     onChange={(event) => setLocation(event.target.value)}
-                    placeholder="Counter 01"
+                    placeholder={t('devicesPage.counter01')}
                   />
                 </FormField>
               </div>
@@ -365,12 +367,12 @@ export default function FindDeviceModal({
 
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-ink-200 pt-3">
           <p className="text-xs text-ink-500">
-            A terminal only appears while it is unregistered and has internet access.
+            {t('devicesPage.aTerminalOnlyAppearsWhileIt2')}
           </p>
 
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose} disabled={connecting}>
-              Close
+              {t('devicesPage.close2')}
             </Button>
 
             {selected && (
@@ -381,7 +383,7 @@ export default function FindDeviceModal({
                    the terminal has answered, whichever way it answered. */
                 disabled={!verified}
               >
-                Connect and register
+                {t('devicesPage.connectAndRegister2')}
               </Button>
             )}
           </div>
@@ -392,13 +394,14 @@ export default function FindDeviceModal({
 }
 
 function StatusBadge({ status }: { status: DiscoveredDevice['discoveryStatus'] }) {
+  const { t } = useTranslation();
   if (status === 'already_registered') {
-    return <Badge tone="success"><CheckCircle2 className="h-3 w-3" /> Registered</Badge>;
+    return <Badge tone="success"><CheckCircle2 className="h-3 w-3" /> {t('devicesPage.registered2')}</Badge>;
   }
   if (status === 'awaiting_registration') {
-    return <Badge tone="warning">Awaiting registration</Badge>;
+    return <Badge tone="warning">{t('devicesPage.awaitingRegistration')}</Badge>;
   }
-  return <Badge tone="info">Available</Badge>;
+  return <Badge tone="info">{t('devicesPage.available')}</Badge>;
 }
 
 function Line({ label, value }: { label: string; value: string }) {

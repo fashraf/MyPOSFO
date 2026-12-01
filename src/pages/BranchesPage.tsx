@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, Pencil, Plus, Smartphone, Users } from 'lucide-react';
 import {
@@ -17,6 +18,7 @@ import type { BranchRow, SaveBranchBody } from '@/services/api';
  * and that should be visible rather than discovered.
  */
 export default function BranchesPage() {
+  const { t } = useTranslation();
   const { error: showError, success } = useToast();
   const version = useDataVersion('branches');
 
@@ -28,7 +30,7 @@ export default function BranchesPage() {
     try {
       setBranches(await branchService.manage());
     } catch (caught) {
-      showError('Could not load branches', (caught as Error).message);
+      showError(t('branchesPage.couldNotLoadBranches2'), (caught as Error).message);
     } finally {
       setLoading(false);
     }
@@ -41,16 +43,16 @@ export default function BranchesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Branches"
-        description="Each branch carries its own VAT rate and stock rules."
+        title={t('branchesPage.branches')}
+        description={t('branchesPage.eachBranchCarriesItsOwnVat')}
         actions={
           <Button onClick={() => setEditing('new')}>
-            <Plus className="h-4 w-4" /> Add branch
+            <Plus className="h-4 w-4" /> {t('branchesPage.addBranch2')}
           </Button>
         }
       />
 
-      {loading && <p className="py-8 text-center text-ink-400">Loading…</p>}
+      {loading && <p className="py-8 text-center text-ink-400">{t('branchesPage.loading')}</p>}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {branches.map((branch) => (
@@ -62,12 +64,12 @@ export default function BranchesPage() {
                   <p className="truncate text-sm text-ink-500" dir="rtl">{branch.nameAr}</p>
                 </div>
                 <Badge tone={branch.isActive ? 'success' : 'neutral'}>
-                  {branch.isActive ? 'Active' : 'Inactive'}
+                  {branch.isActive ? 'Active' : t('branchesPage.inactive')}
                 </Badge>
               </div>
 
               <dl className="space-y-1 text-sm">
-                <Row label="Code" value={branch.code} mono />
+                <Row label={t('branchesPage.code')} value={branch.code} mono />
                 <Row
                   label="VAT"
                   value={branch.vatRatePercent === null
@@ -75,8 +77,8 @@ export default function BranchesPage() {
                     : `${branch.vatRatePercent}%${branch.pricesIncludeVat ? ' · included' : ' · added'}`}
                 />
                 <Row
-                  label="Negative stock"
-                  value={branch.allowNegativeStock ? 'Allowed' : 'Blocked'}
+                  label={t('branchesPage.negativeStock')}
+                  value={branch.allowNegativeStock ? 'Allowed' : t('branchesPage.blocked')}
                 />
               </dl>
 
@@ -92,12 +94,12 @@ export default function BranchesPage() {
                 {/* Nobody can select this branch. Worth saying rather than
                     leaving someone to wonder why it never appears. */}
                 {branch.staffCount === 0 && (
-                  <Badge tone="warning">No one assigned</Badge>
+                  <Badge tone="warning">{t('branchesPage.noOneAssigned')}</Badge>
                 )}
               </div>
 
               <Button variant="outline" size="sm" onClick={() => setEditing(branch)}>
-                <Pencil className="h-3.5 w-3.5" /> Edit
+                <Pencil className="h-3.5 w-3.5" /> {t('branchesPage.edit2')}
               </Button>
             </CardBody>
           </Card>
@@ -112,7 +114,7 @@ export default function BranchesPage() {
             success(message);
             setEditing(null);
           }}
-          onError={(message) => showError('Could not save the branch', message)}
+          onError={(message) => showError(t('branchesPage.couldNotSaveTheBranch2'), message)}
         />
       )}
     </div>
@@ -127,6 +129,7 @@ function BranchEditor({
   onSaved: (message: string) => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useTranslation();
   const [form, setForm] = useState<SaveBranchBody>({
     code: branch?.code ?? '',
     nameAr: branch?.nameAr ?? '',
@@ -152,10 +155,10 @@ function BranchEditor({
     try {
       if (branch) {
         await branchService.update(branch.branchId, form);
-        onSaved('Branch updated');
+        onSaved(t('branchesPage.branchUpdated2'));
       } else {
         await branchService.create(form);
-        onSaved('Branch created. Owners can select it now.');
+        onSaved(t('branchesPage.branchCreatedOwnersCanSelectIt2'));
       }
     } catch (caught) {
       onError((caught as Error).message);
@@ -177,14 +180,14 @@ function BranchEditor({
         <div className="flex items-center gap-2 border-b border-ink-200 px-6 py-4">
           <Building2 className="h-5 w-5 text-ink-400" aria-hidden />
           <h2 className="text-lg font-semibold">
-            {branch ? `Edit ${branch.nameEn}` : 'New branch'}
+            {branch ? `${t('branchesPage.edit2')} ${branch.nameEn}` : t('branchesPage.newBranch')}
           </h2>
         </div>
 
         {!confirming ? (
           <div className="grid flex-1 gap-4 overflow-auto p-6 sm:grid-cols-2">
-            <FormField label="Code" required
-                       hint="Prints on invoices and prefixes device ids. Keep it short.">
+            <FormField label={t('branchesPage.code')} required
+                       hint={t('branchesPage.printsOnInvoicesAndPrefixesDevice')}>
               <Input
                 dir="ltr"
                 value={form.code}
@@ -193,37 +196,37 @@ function BranchEditor({
               />
             </FormField>
 
-            <FormField label="Phone" showOptional>
+            <FormField label={t('branchesPage.phone')} showOptional>
               <Input dir="ltr" value={form.phone ?? ''}
                      onChange={(e) => set('phone', e.target.value)} />
             </FormField>
 
-            <FormField label="Name (English)" required>
+            <FormField label={t('branchesPage.nameEnglish')} required>
               <Input value={form.nameEn} onChange={(e) => set('nameEn', e.target.value)} />
             </FormField>
 
-            <FormField label="Name (Arabic)" required>
+            <FormField label={t('branchesPage.nameArabic')} required>
               <Input dir="rtl" value={form.nameAr}
                      onChange={(e) => set('nameAr', e.target.value)} />
             </FormField>
 
-            <FormField label="Address (English)" showOptional>
+            <FormField label={t('branchesPage.addressEnglish')} showOptional>
               <Input value={form.addressEn ?? ''}
                      onChange={(e) => set('addressEn', e.target.value)} />
             </FormField>
 
-            <FormField label="Address (Arabic)" showOptional>
+            <FormField label={t('branchesPage.addressArabic')} showOptional>
               <Input dir="rtl" value={form.addressAr ?? ''}
                      onChange={(e) => set('addressAr', e.target.value)} />
             </FormField>
 
             <div className="sm:col-span-2 border-t border-ink-100 pt-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-                Settings
+                {t('branchesPage.settings2')}
               </p>
             </div>
 
-            <FormField label="VAT rate (%)"
+            <FormField label={t('branchesPage.vatRate')}
                        hint="Saudi Arabia's standard rate is 15%.">
               <Input
                 type="number" min="0" max="100" step="0.01" dir="ltr"
@@ -236,18 +239,18 @@ function BranchEditor({
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.pricesIncludeVat ?? true}
                        onChange={(e) => set('pricesIncludeVat', e.target.checked)} />
-                Prices include VAT
+                {t('branchesPage.pricesIncludeVat2')}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.allowNegativeStock ?? false}
                        onChange={(e) => set('allowNegativeStock', e.target.checked)} />
-                Allow selling below zero stock
+                {t('branchesPage.allowSellingBelowZeroStock2')}
               </label>
               {branch && (
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={form.isActive ?? true}
                          onChange={(e) => set('isActive', e.target.checked)} />
-                  Active
+                  {t('branchesPage.active')}
                 </label>
               )}
             </div>
@@ -257,21 +260,21 @@ function BranchEditor({
              rows a person would not think to expect. */
           <div className="flex-1 space-y-4 overflow-auto p-6">
             <p className="text-sm text-ink-700">
-              {branch ? 'These changes will be saved:' : 'Creating this branch will:'}
+              {branch ? 'These changes will be saved:' : t('branchesPage.creatingThisBranchWill')}
             </p>
 
             <dl className="space-y-1 rounded-lg bg-ink-50 p-4 text-sm">
-              <Row label="Code" value={form.code} mono />
-              <Row label="Name" value={`${form.nameEn} / ${form.nameAr}`} />
+              <Row label={t('branchesPage.code')} value={form.code} mono />
+              <Row label={t('branchesPage.name')} value={`${form.nameEn} / ${form.nameAr}`} />
               <Row label="VAT" value={`${form.vatRatePercent}% ${form.pricesIncludeVat ? 'included' : 'added'}`} />
-              <Row label="Negative stock" value={form.allowNegativeStock ? 'Allowed' : 'Blocked'} />
+              <Row label={t('branchesPage.negativeStock')} value={form.allowNegativeStock ? 'Allowed' : t('branchesPage.blocked')} />
             </dl>
 
             {!branch && (
               <ul className="list-disc space-y-1 ps-5 text-sm text-ink-600">
-                <li>Create the branch and its settings together</li>
-                <li>Give every active owner access, so it appears in their picker</li>
-                <li>Give you access as well, whatever your role</li>
+                <li>{t('branchesPage.createTheBranchAndItsSettings')}</li>
+                <li>{t('branchesPage.giveEveryActiveOwnerAccessSo')}</li>
+                <li>{t('branchesPage.giveYouAccessAsWellWhatever')}</li>
               </ul>
             )}
           </div>
@@ -281,17 +284,17 @@ function BranchEditor({
           {confirming ? (
             <>
               <Button variant="outline" onClick={() => setConfirming(false)} disabled={saving}>
-                Back
+                {t('branchesPage.back2')}
               </Button>
               <Button onClick={() => void save()} loading={saving}>
-                {branch ? 'Save changes' : 'Create branch'}
+                {branch ? 'Save changes' : t('branchesPage.createBranch')}
               </Button>
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onClick={onClose}>{t('branchesPage.cancel')}</Button>
               <Button onClick={() => setConfirming(true)} disabled={!valid}>
-                Review
+                {t('branchesPage.review2')}
               </Button>
             </>
           )}

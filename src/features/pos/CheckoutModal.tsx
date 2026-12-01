@@ -35,6 +35,8 @@ export interface CheckoutResult {
   mode: PaymentMode;
   /** Who performed the work, when the branch records it. */
   servedByUserId: string | null;
+  /** Their name, printed on the receipt as "Served by". */
+  servedByName?: string | null;
   cashH: number;
   cardH: number;
   creditH: number;
@@ -203,6 +205,10 @@ export function CheckoutModal({
     const base = {
       settleH,
       servedByUserId: servedById,
+      servedByName: (() => {
+        const member = staff.find((m) => m.id === servedById);
+        return member ? (language === 'ar' ? member.nameAr : member.nameEn) : null;
+      })(),
       tenderedH: null as number | null,
       changeH: 0,
     };

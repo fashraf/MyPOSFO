@@ -4,7 +4,7 @@ import { Activity, AlertTriangle, Clock3, Database, Gauge, Repeat, X } from 'luc
 import { Badge, KpiCard, PageHeader, RefreshButton, Tabs } from '@/components/ui';
 import { SERVER_CORE, USE_MOCKS } from '@/config/env';
 import { useToast } from '@/contexts/ToastContext';
-import { useI18n } from '@/i18n';
+import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { exactTime, relativeTime, useNow } from '@/lib/relativeTime';
 import { auditApi as serverAudit, type EndpointPerformance, type QueryRun, type RequestRun } from '@/services/api';
@@ -31,6 +31,7 @@ const METHOD_TONE: Record<string, string> = {
 const serverReadable = !USE_MOCKS || SERVER_CORE;
 
 export default function ApiPerformancePage() {
+  const { t } = useTranslation();
   const { error: showError } = useToast();
   const { language } = useI18n();
   const now = useNow(5000);
@@ -59,7 +60,7 @@ export default function ApiPerformancePage() {
       setNPlusOne(repeated);
       setRecent(latest);
     } catch (caught) {
-      showError('Could not load performance data', (caught as Error).message);
+      showError(t('apiPerfPage.couldNotLoadPerformanceData2'), (caught as Error).message);
     } finally {
       setLoading(false);
     }
@@ -73,7 +74,7 @@ export default function ApiPerformancePage() {
     try {
       setOpen(await serverAudit.request(correlationId));
     } catch (caught) {
-      showError('Could not open that request', (caught as Error).message);
+      showError(t('apiPerfPage.couldNotOpenThatRequest2'), (caught as Error).message);
     }
   }
 
@@ -85,31 +86,31 @@ export default function ApiPerformancePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="API performance"
-        description="Measured from real requests: when they ran, how long they took, and the queries behind them."
+        title={t('apiPerfPage.apiPerformance')}
+        description={t('apiPerfPage.measuredFromRealRequestsWhenThey')}
         actions={<RefreshButton onRefresh={load} />}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Calls recorded" value={(summary?.totalCalls ?? 0).toLocaleString()} icon={<Activity />} />
-        <KpiCard label="Average" value={`${Math.round(summary?.avgMs ?? 0)} ms`} icon={<Gauge />} />
-        <KpiCard label="Worst" value={`${summary?.worstMs ?? 0} ms`} icon={<AlertTriangle />} />
-        <KpiCard label="Failures" value={`${summary?.failures ?? 0}`} hint={`${failurePct}% of calls`} icon={<AlertTriangle />} />
+        <KpiCard label={t('apiPerfPage.callsRecorded')} value={(summary?.totalCalls ?? 0).toLocaleString()} icon={<Activity />} />
+        <KpiCard label={t('apiPerfPage.average')} value={`${Math.round(summary?.avgMs ?? 0)} ms`} icon={<Gauge />} />
+        <KpiCard label={t('apiPerfPage.worst')} value={`${summary?.worstMs ?? 0} ms`} icon={<AlertTriangle />} />
+        <KpiCard label={t('apiPerfPage.failures')} value={`${summary?.failures ?? 0}`} hint={`${failurePct}% of calls`} icon={<AlertTriangle />} />
       </div>
 
       <Tabs
         value={tab}
         onChange={(value) => setTab(value as Tab)}
         items={[
-          { value: 'recent', label: 'Recent requests' },
-          { value: 'endpoints', label: 'By endpoint' },
-          { value: 'slow', label: 'Slowest queries' },
-          { value: 'nplusone', label: 'Repeated queries' },
+          { value: 'recent', label: t('apiPerfPage.recentRequests') },
+          { value: 'endpoints', label: t('apiPerfPage.byEndpoint') },
+          { value: 'slow', label: t('apiPerfPage.slowestQueries') },
+          { value: 'nplusone', label: t('apiPerfPage.repeatedQueries') },
         ]}
       />
 
       {tab === 'recent' && (
-        <Panel empty={!loading && recent.length === 0} emptyText="No requests recorded yet.">
+        <Panel empty={!loading && recent.length === 0} emptyText={t('apiPerfPage.noRequestsRecordedYet')}>
           <ul className="divide-y divide-ink-100">
             {recent.map((r) => (
               <li key={r.correlationId}>
@@ -146,18 +147,18 @@ export default function ApiPerformancePage() {
       )}
 
       {tab === 'endpoints' && (
-        <Panel empty={!loading && endpoints.length === 0} emptyText="No calls recorded yet.">
+        <Panel empty={!loading && endpoints.length === 0} emptyText={t('apiPerfPage.noCallsRecordedYet')}>
           <table className="w-full text-sm">
             <thead className="bg-ink-50 text-2xs uppercase tracking-wide text-ink-500">
               <tr>
-                <th className="px-4 py-2.5 text-start">Endpoint</th>
-                <th className="px-4 py-2.5 text-end">Calls</th>
-                <th className="px-4 py-2.5 text-end">Average</th>
-                <th className="px-4 py-2.5 text-end">Worst</th>
-                <th className="px-4 py-2.5 text-end">Database</th>
-                <th className="px-4 py-2.5 text-end">Failures</th>
-                <th className="px-4 py-2.5 text-start">Last called</th>
-                <th className="px-4 py-2.5 text-start">Rating</th>
+                <th className="px-4 py-2.5 text-start">{t('apiPerfPage.endpoint')}</th>
+                <th className="px-4 py-2.5 text-end">{t('apiPerfPage.calls')}</th>
+                <th className="px-4 py-2.5 text-end">{t('apiPerfPage.average')}</th>
+                <th className="px-4 py-2.5 text-end">{t('apiPerfPage.worst')}</th>
+                <th className="px-4 py-2.5 text-end">{t('apiPerfPage.database')}</th>
+                <th className="px-4 py-2.5 text-end">{t('apiPerfPage.failures')}</th>
+                <th className="px-4 py-2.5 text-start">{t('apiPerfPage.lastCalled')}</th>
+                <th className="px-4 py-2.5 text-start">{t('apiPerfPage.rating')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
@@ -185,7 +186,7 @@ export default function ApiPerformancePage() {
       )}
 
       {tab === 'slow' && (
-        <Panel empty={!loading && slowQueries.length === 0} emptyText="No queries recorded yet.">
+        <Panel empty={!loading && slowQueries.length === 0} emptyText={t('apiPerfPage.noQueriesRecordedYet')}>
           <ul className="divide-y divide-ink-100">
             {slowQueries.map((q, index) => (
               <li key={index} className="space-y-1.5 px-4 py-3">
@@ -195,7 +196,7 @@ export default function ApiPerformancePage() {
                     <span>{String(q.rowsAffected ?? 0) === '-1' ? '' : `${q.rowsAffected} rows · `}</span>
                     <Ms value={Number(q.durationMs)} />
                     <button type="button" className="text-brand-700 hover:underline" onClick={() => void openRequest(String(q.correlationId))}>
-                      Open request
+                      {t('apiPerfPage.openRequest2')}
                     </button>
                   </span>
                 </div>
@@ -207,7 +208,7 @@ export default function ApiPerformancePage() {
       )}
 
       {tab === 'nplusone' && (
-        <Panel empty={!loading && nPlusOne.length === 0} emptyText="No statement ran 5 or more times in one request. Good.">
+        <Panel empty={!loading && nPlusOne.length === 0} emptyText={t('apiPerfPage.noStatementRan5OrMore')}>
           <ul className="divide-y divide-ink-100">
             {nPlusOne.map((row, index) => (
               <li key={index} className="space-y-1.5 px-4 py-3">
@@ -265,6 +266,7 @@ function Sql({ text }: { text: string }) {
 }
 
 function RequestModal({ data, language, onClose }: { data: { request: RequestRun; queries: QueryRun[] }; language: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const r = data.request;
   const dbShare = r.totalMs > 0 ? Math.min(100, Math.round((r.databaseMs / r.totalMs) * 100)) : 0;
   return createPortal(
@@ -277,19 +279,19 @@ function RequestModal({ data, language, onClose }: { data: { request: RequestRun
               {exactTime(r.occurredAtUtc, language)} · {relativeTime(r.occurredAtUtc, language)} · {r.username ?? 'anonymous'}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-ink-500 hover:bg-ink-100"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label={t('apiPerfPage.close')} className="rounded-md p-1.5 text-ink-500 hover:bg-ink-100"><X className="h-4 w-4" /></button>
         </header>
 
         <div className="space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Total" value={`${r.totalMs} ms`} />
-            <Stat label="Database" value={`${r.databaseMs} ms`} hint={`${dbShare}% of the request`} />
-            <Stat label="Queries" value={String(r.queryCount)} />
-            <Stat label="Result" value={String(r.statusCode)} hint={r.succeeded ? 'Succeeded' : r.errorMessage ?? 'Failed'} tone={r.succeeded ? 'ok' : 'bad'} />
+            <Stat label={t('apiPerfPage.total')} value={`${r.totalMs} ms`} />
+            <Stat label={t('apiPerfPage.database')} value={`${r.databaseMs} ms`} hint={`${dbShare}% of the request`} />
+            <Stat label={t('apiPerfPage.queries')} value={String(r.queryCount)} />
+            <Stat label={t('apiPerfPage.result')} value={String(r.statusCode)} hint={r.succeeded ? 'Succeeded' : r.errorMessage ?? t('apiPerfPage.failed')} tone={r.succeeded ? 'ok' : 'bad'} />
           </div>
           {(r.currentPage || r.previousPage) && (
             <div className="rounded-lg border border-ink-200 px-4 py-3 text-xs text-ink-600">
-              Page <span className="font-mono text-ink-900">{r.currentPage ?? '—'}</span>
+              {t('apiPerfPage.page2')} <span className="font-mono text-ink-900">{r.currentPage ?? '—'}</span>
               {r.previousPage && <> · came from <span className="font-mono text-ink-900">{r.previousPage}</span></>}
             </div>
           )}
@@ -297,7 +299,7 @@ function RequestModal({ data, language, onClose }: { data: { request: RequestRun
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Queries run ({data.queries.length})</h3>
             {data.queries.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-ink-300 px-4 py-6 text-center text-sm text-ink-500">This request did not touch the database.</p>
+              <p className="rounded-lg border border-dashed border-ink-300 px-4 py-6 text-center text-sm text-ink-500">{t('apiPerfPage.thisRequestDidNotTouchThe')}</p>
             ) : (
               <ol className="space-y-2">
                 {data.queries.map((q) => (

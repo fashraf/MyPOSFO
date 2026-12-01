@@ -70,7 +70,7 @@ export function formatCurrency(
 
   /* Settings → Currency decides the label and which side it sits on. */
   const setting = currencySymbol();
-  const label = symbolText(currency, setting);
+  const label = symbolText(currency, setting, language === 'ar' ? 'ar' : 'en');
   const sign = value < 0 ? '-' : '';
   return setting.position === 'after' ? `${sign}${number} ${label}` : `${sign}${label} ${number}`;
 }

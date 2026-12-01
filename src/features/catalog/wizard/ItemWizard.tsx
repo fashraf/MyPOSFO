@@ -452,6 +452,9 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
   /* Combos: name, price and contents on one screen, no separate options step —
      three steps in all. Parts keep their own options (Large fries) anyway. */
   const flow: WizardStep[] = (() => {
+    /* Services: no "Service details" (duration, provider) and no "Options" step — a service is name, price and
+       where it shows. */
+    if (state.type === 'service') return steps.filter((x) => x.id !== 'service' && x.id !== 'options');
     if (state.type !== 'combo') return steps;
     const details = steps.find((x) => x.id === 'details')!;
     const contents = steps.find((x) => x.id === 'contents')!;

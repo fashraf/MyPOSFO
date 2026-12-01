@@ -55,7 +55,7 @@ function lineDetails(line: SaleLine, language: 'ar' | 'en'): string {
 const LABELS = {
   en: {
     simplified: 'Simplified Tax Invoice', gift: 'Gift Receipt', kitchen: 'Kitchen Ticket', tax: 'Tax Invoice',
-    invoice: 'Invoice', date: 'Date', cashier: 'Cashier', branch: 'Branch', vat: 'VAT No.', cr: 'CR No.',
+    invoice: 'Invoice', date: 'Date', cashier: 'Cashier', servedBy: 'Served by', customer: 'Customer', branch: 'Branch', vat: 'VAT No.', cr: 'CR No.',
     item: 'Item', qty: 'Qty', price: 'Price', total: 'Total', subtotal: 'Subtotal (excl. tax)', vatAmount: 'VAT 15%', receipt: 'Receipt', inclTax: 'Total (incl. tax)', noTax: 'Total',
     discount: 'Discount', grand: 'Total (incl. VAT)', taxNote: 'Prices include tax', addedNote: 'Tax added to prices', hsn: 'Tax summary', paid: 'Paid', cash: 'Cash', card: 'Card', credit: 'On account',
     tendered: 'Cash given', change: 'Change', refund: 'Refunded', buyer: 'Buyer', thanks: 'Thank you for your visit',
@@ -64,7 +64,7 @@ const LABELS = {
   },
   ar: {
     simplified: 'فاتورة ضريبية مبسطة', gift: 'إيصال هدية', kitchen: 'تذكرة المطبخ', tax: 'فاتورة ضريبية',
-    invoice: 'رقم الفاتورة', date: 'التاريخ', cashier: 'الكاشير', branch: 'الفرع', vat: 'الرقم الضريبي', cr: 'السجل التجاري',
+    invoice: 'رقم الفاتورة', date: 'التاريخ', cashier: 'الكاشير', servedBy: 'قدّم الخدمة', customer: 'العميل', branch: 'الفرع', vat: 'الرقم الضريبي', cr: 'السجل التجاري',
     item: 'الصنف', qty: 'الكمية', price: 'السعر', total: 'الإجمالي', subtotal: 'المجموع قبل الضريبة', vatAmount: 'ضريبة ١٥٪', receipt: 'إيصال', inclTax: 'الإجمالي شامل الضريبة', noTax: 'الإجمالي',
     discount: 'الخصم', grand: 'الإجمالي شامل الضريبة', taxNote: 'الأسعار شاملة الضريبة', addedNote: 'الضريبة مضافة على الأسعار', hsn: 'ملخص الضريبة', paid: 'المدفوع', cash: 'نقدًا', card: 'شبكة', credit: 'آجل',
     tendered: 'المبلغ المستلم', change: 'الباقي', refund: 'المبلغ المعاد', buyer: 'المشتري', thanks: 'شكرًا لزيارتكم',
@@ -111,6 +111,8 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
     <div class="row"><span>${L.invoice}</span><b>${esc(sale.invoiceNumber)}</b></div>
     <div class="row"><span>${L.date}</span><span>${when}</span></div>
     <div class="row"><span>${L.cashier}</span><span>${esc(sale.cashierName)}</span></div>
+    ${sale.servedByName ? `<div class="row"><span>${L.servedBy}</span><span>${esc(sale.servedByName)}</span></div>` : ''}
+    ${kind !== 'a4' && ctx.customer ? `<div class="row"><span>${L.customer}</span><span>${name(ctx.customer)}</span></div>` : ''}
     ${sale.replacesInvoice ? `<div class="row"><span>${L.replaces}</span><span>${esc(sale.replacesInvoice)}</span></div>` : ''}
     ${kind === 'a4' && ctx.customer ? `<div class="row"><span>${L.buyer}</span><span>${name(ctx.customer)}</span></div>` : ''}`;
 

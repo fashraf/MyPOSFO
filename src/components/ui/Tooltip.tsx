@@ -1,3 +1,4 @@
+import { useI18n } from '@/i18n';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { HelpCircle } from 'lucide-react';
@@ -157,12 +158,13 @@ export interface InfoHintProps {
  * of question marks explains nothing.
  */
 export function InfoHint({ content, side = 'top', className, label }: InfoHintProps) {
+  const { language } = useI18n();
   return (
     <Tooltip content={content} side={side} wide className={className}>
       <button
         type="button"
         tabIndex={0}
-        aria-label={label ?? 'More information'}
+        aria-label={label ?? (language === 'ar' ? 'مزيد من المعلومات' : 'More information')}
         onClick={(event) => event.preventDefault()}
         className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
       >

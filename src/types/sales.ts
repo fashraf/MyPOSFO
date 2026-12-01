@@ -100,6 +100,8 @@ export interface Sale extends Timestamped {
   payments: SalePayment[];
   customerId: ID | null;
   cashierName: string;
+  /** The staff member chosen as "Served by" at checkout, when there was one. */
+  servedByName?: string | null;
   /** Invoice-level discount in halalas. */
   discountH: number;
   /** Net of VAT. */

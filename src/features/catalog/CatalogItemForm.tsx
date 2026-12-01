@@ -183,7 +183,7 @@ export function CatalogItemForm({
   printGroups,
   categories,
   vendors,
-  staff,
+  staff: _staff,
   onSubmit,
 }: CatalogItemFormProps) {
   const { t } = useTranslation();
@@ -470,47 +470,7 @@ export function CatalogItemForm({
               )}
             </div>
           </Fieldset>
-        ) : (
-          <Fieldset legend={t('catalog.form.serviceDetails')}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                label={t('catalog.form.duration')}
-                hint={t('catalog.form.durationHint')}
-                showOptional
-              >
-                <Input
-                  type="number"
-                  min="0"
-                  step="5"
-                  dir="ltr"
-                  className="tabular text-start"
-                  value={form.duration}
-                  onChange={(event) => set('duration', event.target.value)}
-                  placeholder="30"
-                  trailingAddon={
-                    <span className="text-xs font-medium text-ink-500">
-                      {t('catalog.form.minutesSuffix')}
-                    </span>
-                  }
-                />
-              </FormField>
-
-              <FormField label={t('catalog.form.provider')} showOptional>
-                <Select
-                  value={form.providerId}
-                  onChange={(value) => set('providerId', value)}
-                  options={[
-                    { value: '', label: t('catalog.form.noProvider') },
-                    ...staff.map((member) => ({
-                      value: member.id,
-                      label: `${nameOf(member)} — ${member.role}`,
-                    })),
-                  ]}
-                />
-              </FormField>
-            </div>
-          </Fieldset>
-        )}
+        ) : null}
 
         <Fieldset legend={t('catalog.form.availability')}>
           <Checkbox

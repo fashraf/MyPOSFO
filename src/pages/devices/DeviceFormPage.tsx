@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Copy, KeyRound } from 'lucide-react';
@@ -18,6 +19,7 @@ import { ROUTES } from '@/routes/paths';
  * arriving and announcing where it thinks it is.
  */
 export default function DeviceFormPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { error: showError } = useToast();
   const { branches } = useSession();
@@ -38,15 +40,15 @@ export default function DeviceFormPage() {
   const validate = () => {
     const found: Record<string, string> = {};
 
-    if (!deviceId.trim()) found.deviceId = 'A device id is required.';
+    if (!deviceId.trim()) found.deviceId = t('devicesPage.aDeviceIdIsRequired');
     else if (!/^[A-Z0-9-]+$/.test(deviceId.trim())) {
       /* It gets read aloud across a shop floor and typed on a terminal, so it
          stays to characters that survive that. */
-      found.deviceId = 'Use capitals, digits and hyphens only, e.g. POS-RYD-001.';
+      found.deviceId = t('devicesPage.useCapitalsDigitsAndHyphensOnly');
     }
 
-    if (!deviceName.trim()) found.deviceName = 'A name is required.';
-    if (!branchId) found.branchId = 'Choose a branch.';
+    if (!deviceName.trim()) found.deviceName = t('devicesPage.aNameIsRequired');
+    if (!branchId) found.branchId = t('devicesPage.chooseABranch');
 
     setErrors(found);
     return Object.keys(found).length === 0;
@@ -72,7 +74,7 @@ export default function DeviceFormPage() {
          shown once, and navigating away would lose it. */
       setCreated({ deviceId: result.deviceId, code: result.registrationCode });
     } catch (caught) {
-      showError('Could not create the device', (caught as Error).message);
+      showError(t('devicesPage.couldNotCreateTheDevice2'), (caught as Error).message);
     } finally {
       setSaving(false);
     }
@@ -81,19 +83,19 @@ export default function DeviceFormPage() {
   if (created) {
     return (
       <div className="mx-auto max-w-xl space-y-6">
-        <PageHeader title="Device created" description="Register the terminal with this code." />
+        <PageHeader title={t('devicesPage.deviceCreated')} description={t('devicesPage.registerTheTerminalWithThisCode')} />
 
         <Card>
           <CardBody className="space-y-4 text-center">
             <KeyRound className="mx-auto h-8 w-8 text-brand-600" aria-hidden />
 
             <div>
-              <p className="text-sm text-ink-500">Registration code</p>
+              <p className="text-sm text-ink-500">{t('devicesPage.registrationCode')}</p>
               <p className="mt-1 font-mono text-3xl font-semibold tracking-widest text-ink-900">
                 {created.code}
               </p>
               <p className="mt-2 text-xs text-ink-500">
-                Valid for 24 hours, and usable once.
+                {t('devicesPage.validFor24HoursAndUsable2')}
               </p>
             </div>
 
@@ -106,15 +108,15 @@ export default function DeviceFormPage() {
               }}
             >
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? 'Copied' : 'Copy code'}
+              {copied ? 'Copied' : t('devicesPage.copyCode')}
             </Button>
 
             <div className="rounded-lg bg-ink-50 p-4 text-start text-sm text-ink-700">
-              <p className="font-medium">On the terminal</p>
+              <p className="font-medium">{t('devicesPage.onTheTerminal')}</p>
               <ol className="mt-2 list-decimal space-y-1 ps-5 text-ink-600">
-                <li>Open the Nazad POS app</li>
-                <li>Choose Register device</li>
-                <li>Enter this code</li>
+                <li>{t('devicesPage.openTheNazadPosApp')}</li>
+                <li>{t('devicesPage.chooseRegisterDevice')}</li>
+                <li>{t('devicesPage.enterThisCode')}</li>
               </ol>
               <p className="mt-3 text-xs text-ink-500">
                 The terminal sends its serial number, which binds it to this
@@ -124,12 +126,12 @@ export default function DeviceFormPage() {
 
             <div className="flex justify-center gap-2">
               <Button variant="outline" onClick={() => navigate(ROUTES.devices)}>
-                Back to devices
+                {t('devicesPage.backToDevices2')}
               </Button>
               <Button
                 onClick={() => navigate(ROUTES.deviceDetail.replace(':id', created.deviceId))}
               >
-                View device
+                {t('devicesPage.viewDevice2')}
               </Button>
             </div>
           </CardBody>
@@ -141,20 +143,20 @@ export default function DeviceFormPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader
-        title="Add POS device"
-        description="Create the record first; the terminal registers against it."
+        title={t('devicesPage.addPosDevice')}
+        description={t('devicesPage.createTheRecordFirstTheTerminal')}
       />
 
       <Card>
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Device information
+              {t('devicesPage.deviceInformation2')}
             </p>
           </div>
 
-          <FormField label="Device id" required error={errors.deviceId}
-                     hint="Read aloud and typed on the terminal, so keep it short.">
+          <FormField label={t('devicesPage.deviceId')} required error={errors.deviceId}
+                     hint={t('devicesPage.readAloudAndTypedOnThe')}>
             <Input
               dir="ltr"
               value={deviceId}
@@ -163,7 +165,7 @@ export default function DeviceFormPage() {
             />
           </FormField>
 
-          <FormField label="Device name" required error={errors.deviceName}>
+          <FormField label={t('devicesPage.deviceName')} required error={errors.deviceName}>
             <Input
               value={deviceName}
               onChange={(event) => setDeviceName(event.target.value)}
@@ -171,7 +173,7 @@ export default function DeviceFormPage() {
             />
           </FormField>
 
-          <FormField label="Device model" showOptional>
+          <FormField label={t('devicesPage.deviceModel')} showOptional>
             <Input
               dir="ltr"
               value={deviceModel}
@@ -180,24 +182,24 @@ export default function DeviceFormPage() {
             />
           </FormField>
 
-          <FormField label="Branch" required error={errors.branchId}>
+          <FormField label={t('devicesPage.branch')} required error={errors.branchId}>
             <Select
               value={branchId}
               onChange={setBranchId}
-              placeholder="Choose a branch"
+              placeholder={t('devicesPage.chooseABranch')}
               options={branches.map((b) => ({ value: b.id, label: b.nameEn }))}
             />
           </FormField>
 
-          <FormField label="Location" showOptional>
+          <FormField label={t('devicesPage.location')} showOptional>
             <Input
               value={location}
               onChange={(event) => setLocation(event.target.value)}
-              placeholder="Counter 01"
+              placeholder={t('devicesPage.counter01')}
             />
           </FormField>
 
-          <FormField label="Description" showOptional>
+          <FormField label={t('devicesPage.description')} showOptional>
             <Input
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -206,16 +208,16 @@ export default function DeviceFormPage() {
 
           <div className="mt-2 sm:col-span-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Configuration
+              {t('devicesPage.configuration2')}
             </p>
           </div>
 
-          <FormField label="Printer">
-            <Input value="Built-in SUNMI printer" disabled readOnly />
+          <FormField label={t('devicesPage.printer')}>
+            <Input value={t('devicesPage.builtinSunmiPrinter')} disabled readOnly />
           </FormField>
 
-          <FormField label="Paper width"
-                     hint="The receipt formatter uses this to set its column count.">
+          <FormField label={t('devicesPage.paperWidth')}
+                     hint={t('devicesPage.theReceiptFormatterUsesThisTo')}>
             <Select
               value={paperWidth}
               onChange={setPaperWidth}
@@ -230,10 +232,10 @@ export default function DeviceFormPage() {
 
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => navigate(ROUTES.devices)} disabled={saving}>
-          Cancel
+          {t('devicesPage.cancel2')}
         </Button>
         <Button onClick={() => void submit()} loading={saving}>
-          Create device
+          {t('devicesPage.createDevice2')}
         </Button>
       </div>
     </div>
