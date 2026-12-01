@@ -222,21 +222,22 @@ export default function UsersPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 bg-surface p-2.5">
+      {/* One row on a wide screen (search takes the spare width), two columns on a tablet, one on a phone. */}
+      <div className="grid grid-cols-1 items-center gap-2 rounded-xl border border-ink-200 bg-surface p-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.6fr)_repeat(4,minmax(9rem,1fr))_auto]">
         <SearchInput
-          className="sm:max-w-xs"
+          className="w-full sm:col-span-2 xl:col-span-1"
           value={search}
           placeholder={t('staff.searchPlaceholder')}
           onChange={(event) => setSearch(event.target.value)}
           onClear={() => setSearch('')}
         />
-        <Select className="w-full sm:w-44" value={roleFilter} onChange={setRoleFilter} placeholder={t('users.filters.role')} isClearable
+        <Select className="w-full" value={roleFilter} onChange={setRoleFilter} placeholder={t('users.filters.role')} isClearable
           options={roles.map((r) => ({ value: r.id, label: nameOf(r) }))} />
-        <Select className="w-full sm:w-48" value={branchFilter} onChange={setBranchFilter} placeholder={t('users.filters.branch')} isClearable
+        <Select className="w-full" value={branchFilter} onChange={setBranchFilter} placeholder={t('users.filters.branch')} isClearable
           options={branches.map((b) => ({ value: b.id, label: nameOf(b) }))} />
-        <Select className="w-full sm:w-44" value={natFilter} onChange={setNatFilter} placeholder={t('users.filters.nationality')} isClearable
+        <Select className="w-full" value={natFilter} onChange={setNatFilter} placeholder={t('users.filters.nationality')} isClearable
           options={[...new Set(users.map((u) => u.nationality).filter(Boolean) as string[])].map((code) => ({ value: code, label: `${flagOf(code)}  ${nationalityName(code, language)}` }))} />
-        <Select className="w-full sm:w-36" value={statusFilter} onChange={setStatusFilter} placeholder={t('users.filters.status')} isClearable
+        <Select className="w-full" value={statusFilter} onChange={setStatusFilter} placeholder={t('users.filters.status')} isClearable
           options={(['active', 'invited', 'suspended'] as const).map((st) => ({ value: st, label: t(`users.status.${st}`) }))} />
         {(roleFilter || branchFilter || natFilter || statusFilter) && (
           <button type="button" onClick={() => { setRoleFilter(''); setBranchFilter(''); setNatFilter(''); setStatusFilter(''); }}

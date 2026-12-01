@@ -1,3 +1,4 @@
+import { API_MAJOR } from '@/config/apiContract';
 import { API_BASE_URL } from '@/config/env';
 import { tokenStore } from './tokenStore';
 import { HttpError } from './http';
@@ -100,7 +101,7 @@ export async function refreshSession(): Promise<boolean> {
       tokenStore.setSession(session.accessToken, session.expiresAtUtc, session.refreshToken);
       return true;
     } catch {
-      tokenStore.clear();
+      /* No network (an offline till): keep the session. Only the server saying no (above) signs the person out. */
       return false;
     } finally {
       refreshInFlight = null;
@@ -116,6 +117,8 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': currentLanguage,
+    /* The API contract major this build speaks; a server that no longer serves it answers 426 (see ApiContract). */
+    'X-Api-Major': String(API_MAJOR),
   };
 
   /* Where the user is, and where they came from.
@@ -186,6 +189,11 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
 
   if (!response.ok) {
     const error = payload as ApiErrorBody | null;
+
+    /* The server and this app no longer speak the same API major: say so everywhere, keep local data. */
+    if (response.status === 426 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('nazad:api-mismatch', { detail: { code: error?.code, message: currentLanguage === 'ar' ? error?.messageAr : error?.messageEn } }));
+    }
 
     /* The rate limiter answers with an empty body: say what happened instead of "something went wrong". */
     if (response.status === 429 && !error?.code) {

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { lockViewport } from '@/lib/lockViewport';
+import { reloadForNewVersion } from '@/lib/lazyPage';
 
 /* Self-hosted fonts. Nothing is fetched from a CDN, so the app looks right
    offline, on a LAN-only Sunmi terminal, and behind a corporate firewall. */
@@ -23,6 +24,11 @@ if (!container) {
 }
 
 lockViewport();
+
+/* A preloaded file of an older deploy is gone: load the new version once (see lazyPage). */
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForNewVersion()) event.preventDefault();
+});
 
 createRoot(container).render(
   <StrictMode>

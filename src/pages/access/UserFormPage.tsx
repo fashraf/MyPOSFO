@@ -19,6 +19,7 @@ import {
   Select,
   RecordMeta,
   Tooltip,
+  ConfirmModal,
 } from '@/components/ui';
 import { MenuPreview } from '@/features/access/MenuPreview';
 import { PasswordSection, StaffFileSection, type StaffFileValue } from '@/features/access/StaffFile';
@@ -135,6 +136,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -294,15 +296,67 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
     setErrors({});
   }
 
-  async function save() {
-    if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) {
-      setErrors({ passkey: t('users.fields.passkeyRequired') });
+  /* Put the cursor on the first field that needs attention, scrolled into view, so the problem is never hidden in a
+     long form behind a toast that only says "some fields need attention". */
+  function focusFirstError() {
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>('main [aria-invalid="true"], main [role="alert"]');
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const control = el.matches('input,select,textarea,button') ? el : el.closest('div')?.querySelector<HTMLElement>('input,select,textarea,button');
+      control?.focus({ preventScroll: true });
+    });
+  }
+
+  function failLocal(field: string, message: string) {
+    setErrors({ [field]: message });
+    toast.error(t('users.toast.failed'), message);
+    focusFirstError();
+  }
+
+  /* Save: check the form here first, then (when editing) show every change for confirmation. */
+  function save() {
+    if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) return failLocal('passkey', t('users.fields.passkeyRequired'));
+    if (form.password && form.password !== form.confirmPassword) return failLocal('confirmPassword', t('users.passwordMismatch'));
+    if (mode === 'edit' && existing) {
+      if (changeRows().length === 0) {
+        toast.info(t('users.review.nothing'));
+        return;
+      }
+      setReviewing(true);
       return;
     }
-    if (form.password && form.password !== form.confirmPassword) {
-      setErrors({ confirmPassword: t('users.passwordMismatch') });
-      return;
-    }
+    void commitSave();
+  }
+
+  /** What Save will change on an existing person: label, from, to. Passwords and the passkey show only "changed". */
+  function changeRows(): [string, string, string][] {
+    if (!existing) return [];
+    const roleName = (rid: string) => { const r = roles.find((x) => x.id === rid); return r ? (language === 'ar' ? r.nameAr : r.nameEn) : rid; };
+    const branchNames = (ids: string[]) => ids.map((b) => { const x = branches.find((y) => y.id === b); return x ? (language === 'ar' ? x.nameAr : x.nameEn) : b; }).join(', ');
+    const rows: [string, string, string][] = [
+      [t('users.fields.firstName'), existing.firstName, form.firstName],
+      [t('users.fields.lastName'), existing.lastName, form.lastName],
+      [t('users.fields.nameAr'), existing.nameAr, form.nameAr],
+      [t('users.fields.nameEn'), existing.nameEn, form.nameEn],
+      [t('users.fields.username'), existing.username, form.username],
+      [t('users.fields.email'), existing.email, form.email],
+      [t('users.fields.phone'), existing.phone, form.phone],
+      [t('users.fields.employeeId'), existing.employeeId, form.employeeId],
+      [t('users.fields.role'), roleName(existing.roleId), roleName(form.roleId)],
+      [t('users.fields.branch'), branchNames(existing.branchIds), branchNames(form.branchIds)],
+      [t('users.fields.status'), t(`users.status.${existing.status}`), t(`users.status.${form.status}`)],
+    ];
+    const out = rows.filter(([, a, b]) => (a ?? '').trim() !== (b ?? '').trim());
+    if (form.password) out.push([t('users.review.password'), '••••', t('users.review.changed')]);
+    if (form.passkey) out.push([t('users.review.passkey'), '••••', t('users.review.changed')]);
+    if (JSON.stringify(existing.extraPermissions) !== JSON.stringify(form.extraPermissions) || JSON.stringify(existing.deniedPermissions) !== JSON.stringify(form.deniedPermissions))
+      out.push([t('users.review.permissions'), '', t('users.review.changed')]);
+    return out;
+  }
+
+  async function commitSave() {
+    setReviewing(false);
 
     setSaving(true);
     setErrors({});
@@ -356,8 +410,11 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
             .map(([field, messages]) => [field, messages[0]]),
         ),
       );
+      focusFirstError();
     }
-    toast.error(t('users.toast.failed'), result.error.message);
+    /* Name the problem, not only "some fields need attention". */
+    const first = Object.values(result.error.fieldErrors ?? {}).find((m) => m.length > 0)?.[0];
+    toast.error(t('users.toast.failed'), first ?? result.error.message);
   }
 
   if (loading) return <LoadingState className="py-24" />;
@@ -368,6 +425,28 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="space-y-4">
+      <ConfirmModal
+        open={reviewing}
+        title={t('users.review.title')}
+        description={t('users.review.description', { name: displayName })}
+        confirmLabel={t('users.review.confirm')}
+        variant="primary"
+        loading={saving}
+        onCancel={() => setReviewing(false)}
+        onConfirm={() => void commitSave()}
+      >
+        <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+          {changeRows().map(([label, from, to]) => (
+            <li key={label} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 px-3 py-2 text-sm">
+              <span className="text-ink-500">{label}</span>
+              <span className="min-w-0">
+                {from && <span className="block truncate text-ink-400 line-through">{from}</span>}
+                <span className="block truncate font-medium text-ink-900">{to || '—'}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ConfirmModal>
       <div>
         <Button
           variant="ghost"

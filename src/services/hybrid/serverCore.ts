@@ -1,3 +1,4 @@
+import { pendingSales } from './outbox';
 import { HYBRID_TENANT } from '@/config/env';
 import { api } from '@/services/apiClient';
 import { HttpError } from '@/services/http';
@@ -138,7 +139,9 @@ export function syncSales(force = false): Promise<void> {
     const sales = page.items.filter((x) => x && typeof x === 'object' && (x as Partial<Sale>).id).map((x) => ({
       ...x, lines: x.lines ?? [], payments: x.payments ?? [],
     }));
-    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => ({ ...current, sales, creditNotes: notes }));
+    /* Orders still waiting on this device stay in the list (marked pending) until the server has them. */
+    const waiting = pendingSales().filter((p) => !sales.some((x) => (x as Sale & { idempotencyKey?: string }).idempotencyKey === (p as Sale & { idempotencyKey?: string }).idempotencyKey));
+    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => ({ ...current, sales: [...waiting, ...sales], creditNotes: notes }));
   });
 }
 
