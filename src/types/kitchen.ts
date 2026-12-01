@@ -131,9 +131,11 @@ export function nextStatus(status: KitchenOrderStatus): KitchenOrderStatus | nul
  */
 export type FulfilmentStage = 'received' | 'preparing' | 'ready' | 'collected' | 'completed' | 'cancelled';
 
-export function stageOf(order: KitchenOrder | null, cancelled: boolean): FulfilmentStage {
+export function stageOf(order: KitchenOrder | null, cancelled: boolean, expectsKitchen = false): FulfilmentStage {
   if (cancelled || order?.status === 'cancelled') return 'cancelled';
-  if (!order) return 'completed';
+  /* No ticket yet for an order the kitchen must prepare means it is still waiting — never "completed"
+     (QA: invoice 70 said Completed / Handed over while the kitchen still showed it as New). */
+  if (!order) return expectsKitchen ? 'received' : 'completed';
   switch (order.status) {
     case 'open':
       return order.items.some((item) => item.completedQuantity > 0) ? 'preparing' : 'received';

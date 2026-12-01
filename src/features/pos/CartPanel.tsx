@@ -170,7 +170,9 @@ export function CartPanel({
 
       {/* Totals */}
       <footer className="shrink-0 border-t border-ink-200 bg-ink-50/60 px-3 py-2.5 max-lg:rounded-b-lg">
-        {/* Thumb-height discount trigger and options on touch screens. */}
+        {/* Thumb-height discount trigger and options on touch screens. Hidden entirely when the business has no
+            active discounts, or before anything is in the cart — an empty "Discount" dropdown is just noise. */}
+        {discounts.length > 0 && !cart.isEmpty && (
         <div className="mb-2 touch:[&_button]:min-h-[2.75rem] max-sm:[&_button]:min-h-[2.75rem]">
           <DiscountPicker
             inline
@@ -184,6 +186,7 @@ export function CartPanel({
             disabled={cart.isEmpty}
           />
         </div>
+        )}
 
         <dl className="space-y-1 border-t border-dashed border-ink-200 pt-2 text-xs">
           <div className="flex items-center justify-between">

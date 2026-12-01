@@ -34,11 +34,31 @@ export function onCurrencySymbolChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+let glyphKnown: boolean | null = null;
+/**
+ * Whether this device's fonts can draw the new Riyal sign. Most fonts do not have it yet and show an empty box
+ * (QA: "fallback marker next to 14.00"); then a readable label is used instead.
+ */
+export function riyalGlyphSupported(): boolean {
+  if (glyphKnown !== null) return glyphKnown;
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return (glyphKnown = false);
+    ctx.font = '32px sans-serif';
+    const sign = ctx.measureText(RIYAL_SIGN).width;
+    const missing = ctx.measureText('\uFFFF').width;
+    glyphKnown = sign > 0 && Math.abs(sign - missing) > 0.5;
+  } catch {
+    glyphKnown = false;
+  }
+  return glyphKnown;
+}
+
 /** The label as text. An image cannot be text, so text-only places (receipts, messages) fall back to the code. */
-export function symbolText(code: string, setting = current): string {
+export function symbolText(code: string, setting = current, language: 'ar' | 'en' = 'en'): string {
   switch (setting.mode) {
     case 'arabic': return 'ر.س';
-    case 'unicode': return RIYAL_SIGN;
+    case 'unicode': return riyalGlyphSupported() ? RIYAL_SIGN : language === 'ar' ? 'ر.س' : code;
     case 'text': return setting.text.trim() || code;
     default: return code;
   }

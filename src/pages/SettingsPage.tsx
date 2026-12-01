@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CurrencyPanel } from '@/features/settings/CurrencyPanel';
+import { NotificationsPanel } from '@/features/settings/NotificationsPanel';
 import { Copy, Save } from 'lucide-react';
 import {
   Alert,
@@ -167,12 +168,14 @@ export default function SettingsPage() {
           { value: 'orders', label: t('settings.tabs.orders') },
           { value: 'printers', label: t('settings.tabs.printers') },
           { value: 'currency', label: t('currencySymbol.tab') },
+          { value: 'notifications', label: t('notifySettings.tab') },
         ]}
       />
 
       {tab === 'tax' && <TaxSettingsPanel />}
       {tab === 'printers' && <PrintersPanel />}
       {tab === 'currency' && <CurrencyPanel />}
+      {tab === 'notifications' && <NotificationsPanel />}
 
       {tab === 'orders' && (
         <>

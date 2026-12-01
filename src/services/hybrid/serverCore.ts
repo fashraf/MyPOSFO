@@ -178,8 +178,16 @@ export async function serverBacked<L, S>(
   }
   try {
     const result = await server(localResult);
-    if (awaitRefresh) await refresh();
-    else void refresh().catch(() => undefined);
+    /* Once the server has the real record (its numbers, its id), tell every screen to redraw from it. Without this a
+       freshly opened day kept showing the closed day's totals until a page reload. */
+    if (awaitRefresh) {
+      await refresh();
+      invalidate('sessions', 'sales');
+    } else {
+      void refresh()
+        .then(() => invalidate('sessions', 'sales'))
+        .catch(() => undefined);
+    }
     return result;
   } catch (error) {
     restoreSlices(before);

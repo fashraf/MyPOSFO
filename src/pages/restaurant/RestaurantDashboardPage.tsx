@@ -1,3 +1,4 @@
+import { useDataVersion } from '@/services/dataVersion';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Coins, History, LockKeyhole, Receipt, Store, Timer, Wallet } from 'lucide-react';
@@ -31,6 +32,7 @@ export default function RestaurantDashboardPage() {
   const { session, open, settings, loading, branchId, reload } = useBranchSession();
   const [dialog, setDialog] = useState<'open' | 'close' | null>(null);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const sessionsVersion = useDataVersion('sessions', 'sales');
   const [, setNow] = useState(0);
 
   useEffect(() => {
@@ -43,8 +45,9 @@ export default function RestaurantDashboardPage() {
       setSummary(null);
       return;
     }
+    setSummary(null);
     safeCall(() => restaurantSessionService.summary(session.id)).then((res) => res.ok && setSummary(res.data));
-  }, [session]);
+  }, [session, sessionsVersion]);
 
   const isOpen = !!open;
   const diffState = differenceState(session?.status === 'closed' ? session.differenceH : undefined);

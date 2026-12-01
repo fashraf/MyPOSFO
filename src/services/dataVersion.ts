@@ -24,7 +24,9 @@ export type DataSubject =
   | 'expenses'
   | 'users'
   | 'devices'
-  | 'branches';
+  | 'branches'
+  | 'cash'
+  | 'sessions';
 
 /** Subjects that also change when another does. */
 const CASCADES: Partial<Record<DataSubject, DataSubject[]>> = {
@@ -33,7 +35,9 @@ const CASCADES: Partial<Record<DataSubject, DataSubject[]>> = {
      list showing yesterday's cost. */
   inventory: ['catalog', 'ledger'],
   /* A sale moves stock, may take credit, and always posts. */
-  sales: ['inventory', 'catalog', 'customers', 'ledger'],
+  sales: ['inventory', 'catalog', 'customers', 'ledger', 'cash'],
+  /* Opening or closing the day resets every running total on screen. */
+  sessions: ['cash', 'sales', 'ledger'],
   expenses: ['ledger'],
 };
 

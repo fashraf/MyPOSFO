@@ -1,4 +1,4 @@
-import { USE_MOCKS } from '@/config/env';
+import { HYBRID_TENANT, USE_MOCKS } from '@/config/env';
 import { branchApi, userApi, userWriteApi, type BranchRow, type SaveBranchBody } from './api';
 import { toUser } from './mappers/adminMappers';
 import { invalidate } from './dataVersion';
@@ -13,10 +13,12 @@ import type {
 import { EXTERNAL_FORBIDDEN } from '@/types/permissions';
 import { HttpError } from './http';
 import { seedFor } from './mock/seed';
-import { registerSlice } from './mock/db';
+import { currentTenantId, registerSlice } from './mock/db';
 import { toLatinDigits, validateNumber } from '@/lib/staffDocs';
 import { currentMockUserId } from './mock/sessionRef';
 import { compareBy, delay, nextId, notFound, timestamp, validationFailed } from './mock/store';
+
+const currentTenant = (): string => currentTenantId() ?? HYBRID_TENANT;
 
 let roles: Role[] = [];
 let users: User[] = [];
@@ -358,6 +360,30 @@ function staffFile(input: UserInput, previous?: User): Partial<User> {
   };
 }
 
+/**
+ * A passkey is stored as a hash salted with this business's id, so the same 4 digits in another business never
+ * match, and two people in one business can be told apart (the digits must be unique within the business).
+ */
+export async function hashPasskey(pin: string, business: string = currentTenant()): Promise<string> {
+  const data = new TextEncoder().encode(`${business}:passkey:${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function passkeyFor(input: UserInput, currentId?: string): Promise<string | null | undefined> {
+  const pin = (input.passkey ?? '').trim();
+  if (!pin) return undefined;
+  if (!/^\d{4}$/.test(pin)) throw validationFailed({ passkey: ['The passkey is exactly 4 digits.'] });
+  if (/^(\d)\1{3}$/.test(pin) || ['0123', '1234', '2345', '3456', '4567', '5678', '6789', '9876', '4321'].includes(pin)) {
+    throw validationFailed({ passkey: ['Too easy to guess. Avoid repeated or running digits.'] });
+  }
+  const hash = await hashPasskey(pin);
+  if (users.some((user) => user.passkeyHash === hash && user.id !== currentId)) {
+    throw validationFailed({ passkey: ['Another person in this business already uses this passkey.'] });
+  }
+  return hash;
+}
+
 function validateUser(input: UserInput, currentId?: string): void {
   const errors: Record<string, string[]> = {};
 
@@ -481,10 +507,12 @@ export const userService = {
 
     await delay(380);
     validateUser(input);
+    const passkeyHash = await passkeyFor(input);
 
     const now = timestamp();
     const created: User = {
       id: nextId('usr'),
+      passkeyHash: passkeyHash ?? null,
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
       nameAr: input.nameAr.trim(),
@@ -526,6 +554,7 @@ export const userService = {
     if (!existing) throw notFound('User', id);
 
     validateUser(input, id);
+    const passkeyHash = await passkeyFor(input, id);
 
     /* The last active owner must stay an owner, or nobody can administer the
        business and the only route back is a support call. */
@@ -546,6 +575,7 @@ export const userService = {
 
     const updated: User = {
       ...existing,
+      ...(passkeyHash !== undefined ? { passkeyHash } : {}),
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
       nameAr: input.nameAr.trim(),

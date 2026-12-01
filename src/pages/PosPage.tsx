@@ -414,6 +414,7 @@ export default function PosPage() {
       lines: cart.lines,
       customerId: cart.customerId,
       servedByUserId: result.servedByUserId,
+      servedByName: result.servedByName ?? null,
       discountH: cart.discountH,
       tenderedH: result.tenderedH,
       cashierName: sellerName,

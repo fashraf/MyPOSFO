@@ -591,7 +591,7 @@ const baseRestaurantSessionService = {
       description: `Restaurant opened for business date ${session.businessDate}`,
       newValue: String(session.openingBalanceH), userName: actor.name,
     });
-    invalidate('sales');
+    invalidate('sessions', 'sales');
     return clone(session);
   },
 
@@ -695,7 +695,7 @@ const baseRestaurantSessionService = {
       description: `Closed. Expected ${expected}, counted ${input.actualClosingH}, difference ${difference}.`,
       previousValue: String(expected), newValue: String(input.actualClosingH), userName: actor.name, at: now,
     });
-    invalidate('sales');
+    invalidate('sessions', 'sales');
     return clone(s);
   },
 
@@ -728,7 +728,7 @@ const baseRestaurantSessionService = {
     s.reopenCount = (s.reopenCount ?? 0) + 1;
     s.updatedAt = timestamp();
     logAudit({ sessionId: s.id, action: 'reopened', description: `Reopened: ${reason.trim()}`, previousValue: previous, userName: actor.name });
-    invalidate('sales');
+    invalidate('sessions', 'sales');
     return clone(s);
   },
 

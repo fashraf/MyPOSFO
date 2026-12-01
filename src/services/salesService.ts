@@ -134,6 +134,7 @@ export interface CommitSaleInput {
   branchId?: string | null;
   /** Who performed the work, when the branch records it. Earns commission. */
   servedByUserId?: string | null;
+  servedByName?: string | null;
   lines: SaleLine[];
   payments: SalePayment[];
   customerId: string | null;
@@ -323,6 +324,7 @@ const baseSalesService = {
       payments: input.payments,
       customerId: input.customerId,
       cashierName: input.cashierName,
+      servedByName: input.servedByName ?? null,
       branchId: input.branchId ?? null,
       discountH: totals.discountH,
       subtotalH: totals.subtotalH,
@@ -1078,21 +1080,31 @@ const baseReturnsService = {
 
     creditNotes = [note, ...creditNotes];
 
-    /* Returned goods go back on the shelf, and into the movement history. */
+    /* Returned goods go back on the shelf, and into the movement history — except damaged goods: they come back in
+       and are written off straight away, so they never become sellable again (QA: invoice 69 / credit note 500001). */
     await Promise.all(
-      lines.map((line) => {
+      lines.map(async (line) => {
         const saleLine = sale.lines.find((candidate) => candidate.id === line.saleLineId);
-        return saleLine?.kind === 'product'
-          ? inventoryService.record({
-              itemId: line.itemId,
-              kind: 'return',
-              quantity: line.quantity,
-              reference: note.noteNumber,
-              actor: input.issuedBy,
-            })
-          : Promise.resolve(null);
+        if (saleLine?.kind !== 'product') return null;
+        const back = await inventoryService.record({
+          itemId: line.itemId,
+          kind: 'return',
+          quantity: line.quantity,
+          reference: note.noteNumber,
+          actor: input.issuedBy,
+        });
+        if (input.reason !== 'damaged') return back;
+        return inventoryService.record({
+          itemId: line.itemId,
+          kind: 'adjustment',
+          quantity: -line.quantity,
+          reference: note.noteNumber,
+          note: 'Damaged return written off (not returned to sellable stock)',
+          actor: input.issuedBy,
+        });
       }),
     );
+    invalidate('sales', 'inventory', 'cash', 'sessions');
 
     /* A refund on a credit sale reduces what the customer owes. */
     if (input.refundMethod === 'credit' && sale.customerId) {

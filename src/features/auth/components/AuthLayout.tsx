@@ -86,6 +86,12 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             </div>
 
             {footer && <div className="mt-5 text-center text-sm text-ink-500">{footer}</div>}
+
+            {/* The platform's own mark — always Nazad, separate from the restaurant's logo above. */}
+            <span dir="ltr" className="mx-auto mt-6 flex w-fit items-center gap-1.5 text-2xs text-ink-400">
+              <img src="/nazad-mark.svg" alt="" className="h-4 w-4 rounded-[4px]" />
+              <span>Powered by Nazad</span>
+            </span>
           </div>
         </div>
       </main>

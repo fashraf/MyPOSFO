@@ -73,6 +73,7 @@ const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 const Login = lazy(() => import('@/features/auth/pages/Login'));
 const Register = lazy(() => import('@/features/auth/pages/Register'));
+const ForgotPassword = lazy(() => import('@/features/auth/pages/ForgotPassword'));
 const OtpPage = lazy(() => import('@/features/auth/pages/OtpPage'));
 const RegistrationSuccess = lazy(() => import('@/features/auth/pages/RegistrationSuccess'));
 
@@ -100,6 +101,7 @@ export const router = createBrowserRouter([
       { path: 'login', element: <Page><Login /></Page> },
       { path: 'login/otp', element: <Page><OtpPage purpose="login" /></Page> },
       { path: 'register', element: <Page><Register /></Page> },
+      { path: 'forgot-password', element: <Page><ForgotPassword /></Page> },
       { path: 'register/verify', element: <Page><OtpPage purpose="register" /></Page> },
       { path: 'register/success', element: <Page><RegistrationSuccess /></Page> },
     ],

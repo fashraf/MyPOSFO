@@ -353,6 +353,8 @@ export type UserStatus = 'active' | 'suspended' | 'invited';
 
 export interface User extends Timestamped {
   id: ID;
+  /** Hash of the person's 4-digit passkey (never the digits). Unique within this business only. */
+  passkeyHash?: string | null;
   firstName: string;
   lastName: string;
   nameAr: string;
@@ -431,6 +433,8 @@ export interface UserInput {
   joinedAt?: string | null;
   documents?: StaffDocument[];
   mustChangePassword?: boolean;
+  /** Four digits. Empty on edit keeps the current passkey. Hashed before it is stored. */
+  passkey?: string;
 }
 
 /** Where a permission came from, so the UI can show it honestly. */

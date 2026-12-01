@@ -54,6 +54,7 @@ interface FormState {
   username: string;
   password: string;
   confirmPassword: string;
+  passkey: string;
   employeeId: string;
   status: UserStatus;
   roleId: string;
@@ -78,6 +79,7 @@ const EMPTY: FormState = {
   username: '',
   password: '',
   confirmPassword: '',
+  passkey: '',
   employeeId: '',
   status: 'invited',
   roleId: '',
@@ -293,6 +295,10 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   }
 
   async function save() {
+    if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) {
+      setErrors({ passkey: t('users.fields.passkeyRequired') });
+      return;
+    }
     if (form.password && form.password !== form.confirmPassword) {
       setErrors({ confirmPassword: t('users.passwordMismatch') });
       return;
@@ -322,6 +328,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
         : null,
       ticketReference: form.ticketReference.trim() || null,
       password: form.password || undefined,
+      passkey: form.passkey || undefined,
       mustChangePassword: form.mustChangePassword,
       nationality: form.staff.nationality || undefined,
       jobTitle: form.staff.jobTitle,
@@ -479,6 +486,24 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                     }))
                   }
                 />
+
+                <FormField
+                  label={t('users.fields.passkey')}
+                  required={mode === 'create'}
+                  error={errors.passkey}
+                  help={mode === 'create' ? t('users.fields.passkeyHint') : existing?.passkeyHash ? t('users.fields.passkeyKeep') : t('users.fields.passkeyHint')}
+                >
+                  <Input
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={4}
+                    className="tabular tracking-[0.5em]"
+                    value={form.passkey}
+                    placeholder="••••"
+                    onChange={(e) => set('passkey', e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </FormField>
 
                 <FormField label={t('users.fields.status')}>
                   <Select
