@@ -1,4 +1,4 @@
-From 98ae088252445608c96656101cb90a7f774762c0 Mon Sep 17 00:00:00 2001
+From 65b9fb0cce9892ed6b00f6b48676041c2694f4c7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
 Subject: [PATCH] chore: server addresses by domain, http only where needed,
@@ -18,12 +18,13 @@ Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
  README.md                                     | 35 ++++++++++++++-----
  android/app/src/main/AndroidManifest.xml      |  2 +-
  .../main/res/xml/network_security_config.xml  | 17 +++++++++
+ android/settings.gradle.kts                   |  2 +-
  ios/Runner/Info.plist                         | 18 +++++++---
  lib/app_config.dart                           |  2 +-
  lib/gateway/local_gateway.dart                |  2 +-
  pubspec.yaml                                  |  2 +-
  test/widget_test.dart                         |  4 +--
- 8 files changed, 63 insertions(+), 19 deletions(-)
+ 9 files changed, 64 insertions(+), 20 deletions(-)
  create mode 100644 android/app/src/main/res/xml/network_security_config.xml
 
 diff --git a/README.md b/README.md
@@ -125,6 +126,19 @@ index 0000000..5dcf276
 +        <domain includeSubdomains="true">wateeq.com</domain>
 +    </domain-config>
 +</network-security-config>
+diff --git a/android/settings.gradle.kts b/android/settings.gradle.kts
+index b28021a..b88c625 100644
+--- a/android/settings.gradle.kts
++++ b/android/settings.gradle.kts
+@@ -19,7 +19,7 @@ pluginManagement {
+ 
+ plugins {
+     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+-    id("com.android.application") version "9.1.0" apply false
++    id("com.android.application") version "9.1.1" apply false
+     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+ }
+ 
 diff --git a/ios/Runner/Info.plist b/ios/Runner/Info.plist
 index 34d3cea..e009784 100644
 --- a/ios/Runner/Info.plist
