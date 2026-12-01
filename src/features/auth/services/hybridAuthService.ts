@@ -42,8 +42,11 @@ async function adoptServerBusiness(email: string): Promise<void> {
         const [firstName, ...rest] = (u.nameEn ?? u.nameAr ?? '').split(' ');
         return {
           ...userTemplate, id: u.id, username: u.username ?? u.email ?? u.id, nameAr: u.nameAr ?? u.nameEn ?? '', nameEn: u.nameEn ?? u.nameAr ?? '',
-          firstName: firstName ?? '', lastName: rest.join(' '), email: u.email ?? '', mobile: u.phone ?? '', roleId: u.roleId ?? 'rol_owner',
+          firstName: firstName ?? '', lastName: rest.join(' '), email: u.email ?? '', phone: u.phone ?? '', roleId: u.roleId ?? 'rol_owner',
           status: u.status === 'active' || !u.status ? 'active' : u.status, branchIds, defaultBranchId: branchIds[0] ?? null,
+          /* Nothing personal from the starter person (the demo owner) may carry over: mobile, staff number, job, files. */
+          address: '', employeeId: '', jobTitle: '', joinedAt: null, avatarUrl: null, passkeyHash: null,
+          extraPermissions: [], deniedPermissions: [], accessExpiresAt: null, ticketReference: null,
           documents: [], nationality: undefined, lastActiveAt: null,
         };
       }),

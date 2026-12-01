@@ -30,7 +30,7 @@ import { zatcaService } from '@/services/salesService';
 import { useDataVersion } from '@/services/dataVersion';
 import type { ZatcaLogEntry, ZatcaReportingStatus } from '@/types/zatca';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 25;
 
 const TONES: Record<ZatcaReportingStatus, BadgeTone> = {
   reported: 'success',

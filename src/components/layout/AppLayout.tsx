@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MadeInKsa, PoweredByNazad } from '@/components/shell/PoweredByNazad';
 import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PrintOnCompletion } from '@/features/printing/PrintOnCompletion';
@@ -24,6 +25,7 @@ export function AppLayout() {
   /* The till needs every pixel on a laptop or landscape tablet: the menu
      folds to icons there (it can still be opened), and stays as set elsewhere. */
   const location = useLocation();
+  const fullHeight = ['/pos', '/kitchen'].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
   const roomy = useMediaQuery('(min-width: 1440px)');
   const tightTill = location.pathname.startsWith('/pos') && !roomy;
   /* On a tight till the menu starts folded; the burger at the top unfolds it for this visit. */
@@ -64,6 +66,15 @@ export function AppLayout() {
               <Outlet />
             </div>
           </main>
+
+          {/* Platform credit: Nazad (a link) on the start side, made in KSA on the end side. Not on the till or the
+              kitchen board, which use the whole height. */}
+          {!fullHeight && (
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 px-3 py-2 sm:px-5">
+              <PoweredByNazad variant="inline" />
+              <MadeInKsa />
+            </footer>
+          )}
         </div>
 
         <MobileNav />

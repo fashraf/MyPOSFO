@@ -42,7 +42,7 @@ import type {
 import type { RecordStatus } from '@/types';
 import type { StockLevel } from '@/types/catalog';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 
 type TabValue = 'all' | 'products' | 'services' | 'categories';
 

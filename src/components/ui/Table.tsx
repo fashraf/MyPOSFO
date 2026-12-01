@@ -1,4 +1,5 @@
-import type { HTMLAttributes, ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
+import { Children, useEffect, useState, type HTMLAttributes, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes } from 'react';
+import { Pagination } from './Pagination';
 import { cn } from '@/lib/cn';
 
 /**
@@ -29,8 +30,39 @@ export function TableHead({ className, ...props }: HTMLAttributes<HTMLTableSecti
   return <thead className={cn('bg-ink-50/70', className)} {...props} />;
 }
 
-export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn('divide-y divide-ink-200', className)} {...props} />;
+/** Every grid shows at most this many rows at a time. */
+export const TABLE_PAGE_SIZE = 25;
+
+export interface TableBodyProps extends HTMLAttributes<HTMLTableSectionElement> {
+  /**
+   * Rows past 25 go on further pages, with the pager as the last row. On by default, so every grid is paged; a
+   * screen that already pages on the server (25 rows at a time) is unaffected, and `paged={false}` turns it off.
+   */
+  paged?: boolean;
+  pageSize?: number;
+}
+
+export function TableBody({ className, children, paged = true, pageSize = TABLE_PAGE_SIZE, ...props }: TableBodyProps) {
+  const rows = Children.toArray(children);
+  const total = rows.length;
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  /* A new filter or search: back to the first page. */
+  useEffect(() => setPage(1), [total]);
+  const current = Math.min(page, pages);
+  const needsPager = paged && total > pageSize;
+  return (
+    <tbody className={cn('divide-y divide-ink-200', className)} {...props}>
+      {needsPager ? rows.slice((current - 1) * pageSize, current * pageSize) : children}
+      {needsPager && (
+        <tr>
+          <td colSpan={100} className="p-0">
+            <Pagination page={current} pageSize={pageSize} total={total} onPageChange={setPage} />
+          </td>
+        </tr>
+      )}
+    </tbody>
+  );
 }
 
 export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
