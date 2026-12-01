@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -57,3 +57,11 @@ jobs:
           name: NazadPOS-android-test
           path: NazadPOS-test-*.apk
           retention-days: 14
+      - name: Publish the APK on the android-apk branch (direct download link for test phones)
+        run: |
+          mkdir pub && cp NazadPOS-test-*.apk pub/NazadPOS-test.apk && cd pub
+          printf 'Nazad POS test build (debug-signed). Server: %s. Built from MyPOSAPP %s at %s.\n' \
+            "${{ steps.url.outputs.pos_url }}" "$(git -C ../app rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > README.txt
+          git init -q -b android-apk && git config user.email ci@example.invalid && git config user.name ci
+          git add . && git commit -qm "Nazad POS test APK"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-apk
