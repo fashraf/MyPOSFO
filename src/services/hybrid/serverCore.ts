@@ -80,15 +80,26 @@ export function syncCatalog(force = false): Promise<void> {
   });
 }
 
+/** A record the server already has: its id is the server's number. A new one still has this device's text id. */
+const onServer = (id: string) => /^\d+$/.test(id);
+
+/* New items and categories are created with POST (the server gives the number); only existing ones are PUT. Every new
+   product used to be PUT to /items/itm_… and the server, whose ids are numbers, answered 404: no product could be
+   added from POS main in hybrid mode. */
 export async function saveCatalogItem(item: CatalogItem): Promise<CatalogItem> {
-  const saved = await api.put<CatalogItem>(`/api/catalog/items/${encodeURIComponent(item.id)}`, item);
+  const saved = onServer(item.id)
+    ? await api.put<CatalogItem>(`/api/catalog/items/${encodeURIComponent(item.id)}`, item)
+    : await api.post<CatalogItem>('/api/catalog/items', item);
   await syncCatalog(true);
   return saved;
 }
 
-export async function saveCategory(category: Category): Promise<void> {
-  await api.put(`/api/catalog/categories/${encodeURIComponent(category.id)}`, category);
+export async function saveCategory(category: Category): Promise<Category> {
+  const saved = onServer(category.id)
+    ? await api.put<Category>(`/api/catalog/categories/${encodeURIComponent(category.id)}`, category)
+    : await api.post<Category>('/api/catalog/categories', category);
   await syncCatalog(true);
+  return saved ?? category;
 }
 
 /* -------------------------------------------------------------- sessions */
@@ -122,7 +133,12 @@ export function syncSales(force = false): Promise<void> {
       api.get<Page<Sale>>('/api/sales', { query: { pageSize: 2000, from: since } }),
       api.get<unknown[]>('/api/sales/credit-notes', { query: { from: since } }),
     ]);
-    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => ({ ...current, sales: page.items, creditNotes: notes }));
+    /* A sale whose stored document is incomplete (an imported or hand-made row) must not take a whole screen down:
+       every screen reads lines, payments and totals, so those always exist. */
+    const sales = page.items.filter((x) => x && typeof x === 'object' && (x as Partial<Sale>).id).map((x) => ({
+      ...x, lines: x.lines ?? [], payments: x.payments ?? [],
+    }));
+    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => ({ ...current, sales, creditNotes: notes }));
   });
 }
 
