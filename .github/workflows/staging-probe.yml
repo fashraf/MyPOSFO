@@ -17,3 +17,7 @@ jobs:
         run: |
           curl -s -m 20 -X POST https://pos.wateeq.com/api/auth/login -H 'Content-Type: application/json' \
             -d '{"identifier":"probe-nobody@example.invalid","password":"x"}'; echo
+      - name: Forgot password, unknown address (same answer shape, no email)
+        run: |
+          curl -s -m 20 -X POST https://pos.wateeq.com/api/auth/forgot-password -H 'Content-Type: application/json' \
+            -d '{"identifier":"probe-nobody@example.invalid"}'; echo
