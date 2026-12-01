@@ -1,0 +1,19 @@
+# Temporary diagnostics: how staging answers sign-in (no real account is used, no email is sent).
+name: Staging probe
+on:
+  push:
+    branches: [ci/staging-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Version and health
+        run: |
+          curl -s -m 20 https://pos.wateeq.com/api/version; echo
+          curl -s -m 20 https://pos.wateeq.com/health; echo
+      - name: Sign-in mode (unknown address, so nobody gets an email)
+        run: |
+          curl -s -m 20 -X POST https://pos.wateeq.com/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"identifier":"probe-nobody@example.invalid","password":"x"}'; echo
