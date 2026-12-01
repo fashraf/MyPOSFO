@@ -274,6 +274,25 @@ export function SaleDetail({
                 <dt className="text-ink-500">{t('sales.detail.soldBy')}</dt>
                 <dd className="font-medium text-ink-900">{sale.cashierName}</dd>
               </div>
+              {/* Where it was taken: the app on which phone or till, or a browser, with versions. */}
+              {(sale.source || sale.pendingSync) && (
+                <div className="flex items-start justify-between gap-3 px-4 py-1.5">
+                  <dt className="text-ink-500">{t('sales.detail.takenOn')}</dt>
+                  <dd className="text-end text-ink-900" data-testid="taken-on">
+                    <span className="block font-medium">
+                      {sale.source?.channel === 'app' ? t('sales.detail.app', { device: sale.source.model ?? sale.source.deviceName ?? '' }) : t('sales.detail.web', { browser: sale.source?.browser ?? '', os: sale.source?.os ?? '' })}
+                    </span>
+                    <span className="block text-xs text-ink-500">
+                      {[sale.source?.appVersion && `app ${sale.source.appVersion}`, sale.source?.webVersion && `web ${sale.source.webVersion}`].filter(Boolean).join(' · ')}
+                    </span>
+                    {sale.offlineAt && (
+                      <span className="block text-xs text-warning-700">
+                        {sale.pendingSync ? t('sales.detail.offlineWaiting') : t('sales.detail.offlineSynced', { at: new Date(sale.offlineAt).toLocaleString() })}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3 px-4 py-1.5">
                 <dt className="text-ink-500">{t('payBreakdown.paidBy')}</dt>
                 <dd className="text-end font-medium text-ink-900" data-testid="paid-by">

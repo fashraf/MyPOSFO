@@ -103,8 +103,14 @@ export async function flushOutbox(): Promise<void> {
     for (const item of [...items]) {
       if (item.status !== 'waiting') continue;
       try {
-        await api.post('/api/sales', { sale: item.sale, idempotencyKey: item.key, stockMovements: item.stockMovements });
+        /* The pending marker and the temporary number stay on this device; the server gives the real ones. */
+        const { pendingSync: _p, ...sale } = item.sale;
+        void _p;
+        const saved = await api.post<Sale>('/api/sales', { sale, idempotencyKey: item.key, stockMovements: item.stockMovements });
         save(items.filter((i) => i.key !== item.key));
+        /* The kitchen ticket was made under the temporary number: give it the server's number and send it, so the
+           kitchen and the order's status follow the real order (not "completed" by default). */
+        await moveTicket(item.sale.invoiceNumber, saved?.invoiceNumber, saved?.orderNo).catch(() => undefined);
         sent++;
         lastSentAt = new Date().toISOString();
       } catch (error) {
@@ -122,6 +128,17 @@ export async function flushOutbox(): Promise<void> {
     await afterSend?.().catch(() => undefined);
     invalidate('sales', 'sessions', 'catalog');
   }
+}
+
+async function moveTicket(temp: string, real: string | undefined, orderNo: number | undefined): Promise<void> {
+  if (!real || !temp.startsWith('P-')) return;
+  type T = { orderNumber: string; ticketNo?: number | null };
+  const kitchen = captureSlice('kitchen') as { orders?: T[] } | undefined;
+  const ticket = kitchen?.orders?.find((t) => t.orderNumber === temp);
+  if (!ticket) return;
+  const moved = { ...ticket, orderNumber: real, ticketNo: orderNo ?? ticket.ticketNo };
+  patchSlice<{ orders: T[] }>('kitchen', (current) => ({ ...current, orders: (current.orders ?? []).map((t) => (t.orderNumber === temp ? moved : t)) }));
+  await api.put(`/api/kitchen/tickets/${encodeURIComponent(real)}`, moved);
 }
 
 /** Try a refused sale again (after the reason was fixed, e.g. the day was reopened). */

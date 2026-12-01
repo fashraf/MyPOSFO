@@ -1,4 +1,6 @@
 import { API_MAJOR } from '@/config/apiContract';
+import { deviceId } from '@/lib/deviceInfo';
+import { recordApiCall } from '@/services/telemetry/apiStats';
 import { API_BASE_URL } from '@/config/env';
 import { tokenStore } from './tokenStore';
 import { HttpError } from './http';
@@ -119,6 +121,8 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
     'Accept-Language': currentLanguage,
     /* The API contract major this build speaks; a server that no longer serves it answers 426 (see ApiContract). */
     'X-Api-Major': String(API_MAJOR),
+    /* Which device: orders and health reports are told apart by it. */
+    'X-Device-Id': deviceId(),
   };
 
   /* Where the user is, and where they came from.
@@ -141,6 +145,8 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
   }
 
   let response: Response;
+  const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const elapsed = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started;
 
   try {
     response = await fetch(buildUrl(path, options.query), {
@@ -155,6 +161,7 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
             : JSON.stringify(options.body),
     });
   } catch (caught) {
+    recordApiCall(options.method ?? 'GET', path, 0, elapsed());
     /* A failed fetch is the network, not the server. Saying so is more useful
        than a generic error, because the fix is different. */
     throw new HttpError({
@@ -166,6 +173,8 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
           : 'Could not reach the server. Check your connection.',
     });
   }
+
+  recordApiCall(options.method ?? 'GET', path, response.status, elapsed());
 
   /* An expired token is worth one silent retry. A second 401 after a fresh
      token means the session is genuinely gone. */

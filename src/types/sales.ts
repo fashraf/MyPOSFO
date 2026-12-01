@@ -89,6 +89,10 @@ export interface Sale extends Timestamped {
   pendingSync?: boolean;
   /** When the sale was taken offline (this device's clock). */
   offlineAt?: string;
+  /** Where it was taken: web or the app, which device, which versions (stamped by the server too). */
+  source?: import('@/lib/deviceInfo').DeviceSource & { ip?: string; userAgent?: string };
+  /** When a sale taken offline reached the server. */
+  syncedAt?: string;
   /**
    * The branch this sale happened at.
    *

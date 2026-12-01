@@ -233,9 +233,16 @@ export function syncKitchen(force = false): Promise<void> {
   if (fresh('kitchen', force)) return Promise.resolve();
   return once('kitchen', async () => {
     const tickets = await api.get<Ticket[]>('/api/kitchen/tickets', { query: { hours: 48 } });
-    patchSlice<{ orders: Ticket[] }>('kitchen', (current) => ({ ...current, orders: tickets }));
+    /* Tickets of orders taken offline (number P-…) are not on the server yet: keep them until the order is sent. */
+    patchSlice<{ orders: Ticket[] }>('kitchen', (current) => ({
+      ...current,
+      orders: [...(current.orders ?? []).filter((t) => isPendingNumber(t.orderNumber)), ...tickets],
+    }));
   });
 }
+
+/** The temporary number of an order taken offline (the server gives the real one when it is sent). */
+export const isPendingNumber = (n: string | null | undefined) => typeof n === 'string' && n.startsWith('P-');
 
 /** Send every ticket the local operation created or changed. */
 export async function pushChangedTickets(before: Ticket[], after: Ticket[]): Promise<void> {

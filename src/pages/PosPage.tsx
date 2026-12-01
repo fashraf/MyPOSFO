@@ -184,8 +184,11 @@ export default function PosPage() {
 
   /* Keep focus in the scan field: a hardware scanner is a keyboard, and it types
      wherever the caret happens to be. */
+  /* Only with a mouse/keyboard (a desktop till with a scanner). On a phone or tablet, focusing the field opened the
+     keyboard over the products every time POS opened: search is focused only when the cashier taps it. */
   useEffect(() => {
     if (payment.isOpen) return;
+    if (typeof window !== 'undefined' && !window.matchMedia('(pointer: fine)').matches) return;
     scanRef.current?.focus();
   }, [payment.isOpen, items.length]);
 

@@ -8,6 +8,7 @@ import { startServerStore, stopServerStore } from '@/services/hybrid/serverStore
 import type { AuthSession } from '../types/auth.types';
 import { apiAuthService, forgetSession, rememberSession } from './apiAuthService';
 import { startOutbox, stopOutbox } from '@/services/hybrid/outbox';
+import { startDeviceHealth, stopDeviceHealth } from '@/services/telemetry/deviceHealth';
 
 /**
  * Sign-in for hybrid mode: the server signs the person in (email + one-time code), then the browser database of the
@@ -81,6 +82,7 @@ async function attach(session: AuthSession): Promise<AuthSession> {
   }
   /* Orders taken offline are sent from here on; the session is kept for a restart with no connection. */
   startOutbox();
+  startDeviceHealth();
   const out = { ...session, tenantId: HYBRID_TENANT };
   rememberSession(out);
   return out;
@@ -121,6 +123,7 @@ export const hybridAuthService: typeof apiAuthService = {
     await apiAuthService.signOut();
     forgetSession();
     stopOutbox();
+    stopDeviceHealth();
     stopServerStore();
     setCurrentMockUser(null);
   },

@@ -369,6 +369,11 @@ export const ar: Dictionary = {
       goToPos: 'فتح نقطة البيع',
     },
     detail: {
+      takenOn: 'مكان الطلب',
+      app: 'تطبيق نزاد · {device}',
+      web: 'الويب · {browser} {os}',
+      offlineWaiting: 'أُخذ دون اتصال · بانتظار الإرسال',
+      offlineSynced: 'أُخذ دون اتصال في {at} وأُرسل لاحقًا',
       title: 'الفاتورة {invoice}',
       soldBy: 'البائع',
       soldAt: 'وقت البيع',
@@ -3376,6 +3381,7 @@ export const ar: Dictionary = {
     tooLarge: 'الصورة كبيرة جدًا (الحد 60 كيلوبايت).',
   },
   orderStatus: {
+    pending: 'بانتظار المزامنة',
     new: 'جديد',
     preparing: 'قيد التحضير',
     ready: 'جاهز',

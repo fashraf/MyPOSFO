@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/lib/saveFile';
 import { useDataVersion } from '@/services/dataVersion';
 import { CREDIT_SALES } from '@/config/features';
 import { SessionScopeSwitch } from '@/components/shell/SessionScopeSwitch';
@@ -170,13 +171,7 @@ export default function DashboardPage() {
   function downloadReport() {
     const rows = (analytics?.daily ?? []).map((entry) => ({ date: entry.date, sales_sar: (entry.salesH / 100).toFixed(2) }));
     const csv = toCsv(rows, ['date', 'sales_sar']);
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `sales-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    void saveTextFile(`sales-${period}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8', `\uFEFF${csv}`);
   }
 
   if (loading && !analytics) {
