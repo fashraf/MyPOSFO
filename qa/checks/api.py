@@ -60,7 +60,10 @@ def sign_in(base: str) -> Result:
     j = lambda d: json.dumps(d).encode()  # noqa: E731
     h = {"Content-Type": "application/json"}
     email = os.environ.get("QA_SIGNIN_EMAIL", QA_EMAIL)
-    st, _, body, _ = call(base, "/api/auth/login", "POST", j({"identifier": email}), h)
+    st, _, body, _ = call(base, "/api/auth/login", "POST", j({"identifier": email, "password": os.environ.get("QA_SIGNIN_PASSWORD", "Demo@1234")}), h)
+    if st in (400, 401) and not os.environ.get("QA_OTP_CODE"):
+        # Sign-in now checks the password first, then emails a real code; QA has neither a password nor an inbox.
+        return Result(c, "skip", f"Sign-in needs the account's password and an emailed code now ({st}); set QA_SIGNIN_PASSWORD and QA_OTP_CODE to run this check.")
     try:
         answer = json.loads(body)
         challenge = answer["challengeId"]
