@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { usePaged } from '@/hooks/usePaged';
 import { Lock, Mail, MessageSquare, RefreshCw, Save } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardBody, Checkbox, FormField, Textarea } from '@/components/ui';
 import { useToast } from '@/contexts/ToastContext';
@@ -46,6 +47,7 @@ export function NotificationsPanel() {
   const [s, setS] = useState<NotificationSettings | null>(null);
   const [ready, setReady] = useState({ email: false, sms: false });
   const [log, setLog] = useState<LogRow[]>([]);
+  const logPage = usePaged(log);
   const [filter, setFilter] = useState<'' | 'failed'>('');
   const [saving, setSaving] = useState(false);
 
@@ -165,7 +167,7 @@ export function NotificationsPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {log.map((r) => (
+                  {logPage.rows.map((r) => (
                     <tr key={r.id} className="border-t border-ink-100 align-top">
                       <td className="whitespace-nowrap px-2 py-1.5 text-ink-500">{r.at ? formatDate(r.at, { language, withTime: true }) : '—'}</td>
                       <td className="px-2 py-1.5">{r.channel === 'email' ? '✉' : '💬'} {tk(`event_${r.event}`)}{r.reference ? <span className="text-ink-400"> · {r.reference}</span> : null}</td>
@@ -176,6 +178,7 @@ export function NotificationsPanel() {
                   ))}
                 </tbody>
               </table>
+              {logPage.pager}
             </div>
           )}
         </CardBody>

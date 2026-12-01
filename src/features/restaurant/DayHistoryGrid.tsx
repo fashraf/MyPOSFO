@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { usePaged } from '@/hooks/usePaged';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -77,10 +78,12 @@ export function DayHistoryGrid({ rows, branchName }: { rows: RestaurantSession[]
 
   if (days.length === 0) return <p className="py-10 text-center text-sm text-ink-500">{r('history.empty')}</p>;
 
+  const { rows: pagedDays, pager: dayPager } = usePaged(days);
   const th = 'whitespace-nowrap px-3 py-2 text-start text-2xs font-semibold uppercase tracking-wider text-ink-500';
   const td = 'whitespace-nowrap px-3 py-2.5';
 
   return (
+    <>
     <div className="overflow-x-auto" data-testid="day-history">
       <table className="w-full min-w-[1100px] text-sm">
         <thead className="bg-ink-50">
@@ -100,7 +103,7 @@ export function DayHistoryGrid({ rows, branchName }: { rows: RestaurantSession[]
           </tr>
         </thead>
         <tbody className="divide-y divide-ink-100">
-          {days.map((d) => {
+          {pagedDays.map((d) => {
             const expanded = openDays.has(d.date);
             return (
               <Fragment key={d.date}>
@@ -186,5 +189,7 @@ export function DayHistoryGrid({ rows, branchName }: { rows: RestaurantSession[]
         </tbody>
       </table>
     </div>
+    {dayPager}
+    </>
   );
 }

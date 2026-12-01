@@ -77,9 +77,18 @@ export default function ProfilePage() {
         accessExpiresAt: u.accessExpiresAt ?? null, ticketReference: u.ticketReference ?? null,
       }),
     );
-    setSavingPersonal(false);
     if (!result.ok) {
-      toast.error(t('profile.saveFailed'), result.error.message);
+      setSavingPersonal(false);
+      /* Say which field, not only "some fields need attention". */
+      const firstField = Object.values(result.error.fieldErrors ?? {})[0]?.[0];
+      toast.error(t('profile.saveFailed'), firstField ?? result.error.message);
+      return;
+    }
+    /* The server sign-in record too, so the new name is what emails, other devices and the next sign-in show. */
+    const server = await safeCall(() => userService.saveOwnProfileOnServer(personal));
+    setSavingPersonal(false);
+    if (!server.ok) {
+      toast.error(t('profile.saveFailed'), Object.values(server.error.fieldErrors ?? {})[0]?.[0] ?? server.error.message);
       return;
     }
     setReviewing(false);
@@ -156,8 +165,9 @@ export default function ProfilePage() {
                 <FormField label={t('profile.fields.nameEn')}>
                   <Input inputSize="sm" dir="ltr" value={personal.nameEn} onChange={(e) => setPersonal((p) => ({ ...p, nameEn: e.target.value }))} />
                 </FormField>
-                <FormField label={t('profile.fields.email')}>
-                  <Input inputSize="sm" dir="ltr" value={personal.email} onChange={(e) => setPersonal((p) => ({ ...p, email: e.target.value }))} />
+                <FormField label={t('profile.fields.email')} hint={t('profile.emailLocked')}>
+                  {/* The email is the sign-in identity: changed only through a verified change, never typed here. */}
+                  <Input inputSize="sm" dir="ltr" value={personal.email} readOnly disabled />
                 </FormField>
                 <FormField label={t('profile.fields.mobile')}>
                   <Input inputSize="sm" dir="ltr" value={personal.phone} onChange={(e) => setPersonal((p) => ({ ...p, phone: e.target.value }))} />

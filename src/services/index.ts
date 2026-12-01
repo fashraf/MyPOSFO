@@ -90,7 +90,8 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     import('./discountService'),
     import('./expenseService'),
     import('./ledgerService'),
-  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger]) => {
+    import('./userService'),
+  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users]) => {
     (window as unknown as Record<string, unknown>).__pos = {
       restaurantSessionService: rs.restaurantSessionService,
       salesService: sales.salesService,
@@ -104,6 +105,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       returnsService: sales.returnsService,
       expenseService: expenses.expenseService,
       ledgerService: ledger.ledgerService,
+      userService: users.userService,
     };
   });
 }

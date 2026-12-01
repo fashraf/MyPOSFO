@@ -1,4 +1,5 @@
-import { HYBRID_TENANT, USE_MOCKS } from '@/config/env';
+import { DATA_SOURCE, HYBRID_TENANT, USE_MOCKS } from '@/config/env';
+import { api } from './apiClient';
 import { branchApi, userApi, userWriteApi, type BranchRow, type SaveBranchBody } from './api';
 import { toUser } from './mappers/adminMappers';
 import { invalidate } from './dataVersion';
@@ -394,8 +395,9 @@ function validateUser(input: UserInput, currentId?: string): void {
   const username = input.username.trim().toLowerCase();
   if (!username) {
     errors.username = ['A username is required to sign in.'];
-  } else if (!/^[a-z0-9._-]{3,}$/.test(username)) {
-    errors.username = ['At least 3 characters: letters, numbers, dot, dash, or underscore.'];
+  } else if (!/^[a-z0-9._@+-]{3,}$/.test(username)) {
+    /* Accounts made by Ayn or by sign-up use the email as the username, so @ and + are allowed. */
+    errors.username = ['At least 3 characters: letters, numbers, dot, dash, underscore or an email address.'];
   } else if (users.some((user) => user.username.toLowerCase() === username && user.id !== currentId)) {
     errors.username = ['Another user already has this username.'];
   }
@@ -539,6 +541,15 @@ export const userService = {
 
     users = [created, ...users];
     return created;
+  },
+
+  /**
+   * The signed-in person's own name and mobile on the server sign-in record (hybrid and api modes). Without it a name
+   * changed on the Profile page lived only in the users list, and the server's name came back on the next sign-in.
+   */
+  async saveOwnProfileOnServer(input: { nameEn: string; nameAr: string; phone: string }): Promise<void> {
+    if (DATA_SOURCE === 'mock') return;
+    await api.put('/api/business/me', { nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim(), phone: input.phone.trim() });
   },
 
   async update(id: string, input: UserInput): Promise<User> {

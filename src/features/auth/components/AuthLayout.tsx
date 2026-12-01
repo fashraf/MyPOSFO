@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PoweredByNazad } from '@/components/shell/PoweredByNazad';
 import { Brand } from '@/components/layout/Brand';
 import { AuthBrand } from '@/components/layout/BusinessMark';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
@@ -56,11 +57,6 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
 
           <p className="max-w-sm text-md text-ink-500">{t('auth.brandBody')}</p>
 
-          {/* The platform's mark (always Nazad, separate from the restaurant's logo), large on desktop. */}
-          <div className="pt-4" dir="ltr">
-            <img src="/nazad-mark.svg" alt="Nazad" className="h-auto w-[200px] rounded-[36px]" />
-            <p className="mt-2 text-xs text-ink-400">Powered by Nazad</p>
-          </div>
         </div>
 
         <p className="text-xs text-ink-400">
@@ -93,12 +89,14 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
 
             {footer && <div className="mt-5 text-center text-sm text-ink-500">{footer}</div>}
 
-            {/* Phones and tablets: the Nazad mark under "Create a business account", sized to the screen. */}
-            <div className="mx-auto mt-6 flex w-fit flex-col items-center lg:hidden" dir="ltr">
-              <img src="/nazad-mark.svg" alt="Nazad" className="h-auto w-[96px] rounded-[18px] sm:w-[140px] sm:rounded-[26px]" />
-              <span className="mt-1.5 text-2xs text-ink-400">Powered by Nazad</span>
-            </div>
+            {/* Phones and tablets: the small Nazad mark under "Create a business account". */}
+            <PoweredByNazad variant="small" className="mx-auto mt-6 mb-4 lg:hidden" />
           </div>
+        </div>
+
+        {/* Desktop: the platform's mark (always Nazad, separate from the business's logo) in the bottom corner. */}
+        <div className="hidden justify-end px-8 pb-6 lg:flex">
+          <PoweredByNazad variant="large" />
         </div>
       </main>
     </div>

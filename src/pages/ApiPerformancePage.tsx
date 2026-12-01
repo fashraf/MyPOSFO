@@ -9,6 +9,8 @@ import { cn } from '@/lib/cn';
 import { exactTime, relativeTime, useNow } from '@/lib/relativeTime';
 import { auditApi as serverAudit, type EndpointPerformance, type QueryRun, type RequestRun } from '@/services/api';
 import { auditService as auditApi } from '@/services/auditService';
+import { usePaged } from '@/hooks/usePaged';
+import { areaOf, delayReasons, queryPurpose, sliceOf, verbOf } from '@/features/apiPerf/explain';
 
 /**
  * API performance and query monitor.
@@ -78,6 +80,11 @@ export default function ApiPerformancePage() {
     }
   }
 
+  const recentPage = usePaged(recent);
+  const endpointPage = usePaged(endpoints);
+  const slowPage = usePaged(slowQueries);
+  const repeatPage = usePaged(nPlusOne);
+
   const failurePct = useMemo(
     () => (summary && summary.totalCalls > 0 ? Math.round((summary.failures / summary.totalCalls) * 1000) / 10 : 0),
     [summary],
@@ -112,7 +119,7 @@ export default function ApiPerformancePage() {
       {tab === 'recent' && (
         <Panel empty={!loading && recent.length === 0} emptyText={t('apiPerfPage.noRequestsRecordedYet')}>
           <ul className="divide-y divide-ink-100">
-            {recent.map((r) => (
+            {recentPage.rows.map((r) => (
               <li key={r.correlationId}>
                 <button
                   type="button"
@@ -143,6 +150,7 @@ export default function ApiPerformancePage() {
               </li>
             ))}
           </ul>
+          {recentPage.pager}
         </Panel>
       )}
 
@@ -162,7 +170,7 @@ export default function ApiPerformancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
-              {endpoints.map((e) => (
+              {endpointPage.rows.map((e) => (
                 <tr key={`${e.httpMethod} ${e.apiPath}`} className="hover:bg-ink-50">
                   <td className="px-4 py-2.5">
                     <span className="flex items-center gap-2"><Method method={e.httpMethod} /><span className="font-mono text-xs">{e.apiPath}</span></span>
@@ -182,13 +190,14 @@ export default function ApiPerformancePage() {
               ))}
             </tbody>
           </table>
+          {endpointPage.pager}
         </Panel>
       )}
 
       {tab === 'slow' && (
         <Panel empty={!loading && slowQueries.length === 0} emptyText={t('apiPerfPage.noQueriesRecordedYet')}>
           <ul className="divide-y divide-ink-100">
-            {slowQueries.map((q, index) => (
+            {slowPage.rows.map((q, index) => (
               <li key={index} className="space-y-1.5 px-4 py-3">
                 <div className="flex items-center justify-between gap-3 text-xs text-ink-500">
                   <span title={exactTime(String(q.occurredAtUtc), language)}>{relativeTime(String(q.occurredAtUtc), language, now)}</span>
@@ -204,13 +213,14 @@ export default function ApiPerformancePage() {
               </li>
             ))}
           </ul>
+          {slowPage.pager}
         </Panel>
       )}
 
       {tab === 'nplusone' && (
         <Panel empty={!loading && nPlusOne.length === 0} emptyText={t('apiPerfPage.noStatementRan5OrMore')}>
           <ul className="divide-y divide-ink-100">
-            {nPlusOne.map((row, index) => (
+            {repeatPage.rows.map((row, index) => (
               <li key={index} className="space-y-1.5 px-4 py-3">
                 <div className="flex items-center justify-between gap-3 text-xs">
                   <span className="flex items-center gap-2"><Method method={String(row.httpMethod)} /><span className="font-mono">{String(row.apiPath)}</span></span>
@@ -222,6 +232,7 @@ export default function ApiPerformancePage() {
               </li>
             ))}
           </ul>
+          {repeatPage.pager}
         </Panel>
       )}
 
@@ -269,52 +280,95 @@ function RequestModal({ data, language, onClose }: { data: { request: RequestRun
   const { t } = useTranslation();
   const r = data.request;
   const dbShare = r.totalMs > 0 ? Math.min(100, Math.round((r.databaseMs / r.totalMs) * 100)) : 0;
+  const area = areaOf(r.apiPath);
+  const slice = sliceOf(r.apiPath);
+  const sliceKey = slice && (`apiPerfPage.detail.slices.${slice}` as const);
+  const slicePages = sliceKey ? t(sliceKey as never) : '';
+  const sliceText = slicePages && slicePages !== sliceKey ? slicePages : t('apiPerfPage.detail.slices.unknown');
+  const why = t(`apiPerfPage.detail.areas.${area}.why` as never, {
+    slice: slice ?? '—', verb: t(`apiPerfPage.detail.verb.${verbOf(r.httpMethod)}` as never), path: r.apiPath,
+  });
+  const pages = t(`apiPerfPage.detail.areas.${area}.pages` as never, { slicePages: sliceText });
+  const reasons = delayReasons(r, data.queries);
+  const slow = r.totalMs >= 300;
+
   return createPortal(
-    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-3 sm:p-6" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-3 sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="req-detail-title">
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-start justify-between gap-3 border-b border-ink-200 px-5 py-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><Method method={r.httpMethod} /><span className="truncate font-mono text-sm text-ink-900">{r.apiPath}</span></div>
-            <p className="mt-1 text-xs text-ink-500">
-              {exactTime(r.occurredAtUtc, language)} · {relativeTime(r.occurredAtUtc, language)} · {r.username ?? 'anonymous'}
-            </p>
+            <h2 id="req-detail-title" className="text-base font-semibold text-ink-900">{t('apiPerfPage.detail.heading')}</h2>
+            <div className="mt-1.5 flex min-w-0 items-center gap-2"><Method method={r.httpMethod} /><span className="truncate font-mono text-xs text-ink-700">{r.apiPath}</span></div>
           </div>
           <button type="button" onClick={onClose} aria-label={t('apiPerfPage.close')} className="rounded-md p-1.5 text-ink-500 hover:bg-ink-100"><X className="h-4 w-4" /></button>
         </header>
 
         <div className="space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label={t('apiPerfPage.total')} value={`${r.totalMs} ms`} />
-            <Stat label={t('apiPerfPage.database')} value={`${r.databaseMs} ms`} hint={`${dbShare}% of the request`} />
+            <Stat label={t('apiPerfPage.total')} value={`${r.totalMs} ms`} tone={slow ? 'bad' : undefined} />
+            <Stat label={t('apiPerfPage.database')} value={`${r.databaseMs} ms`} hint={`${dbShare}%`} />
             <Stat label={t('apiPerfPage.queries')} value={String(r.queryCount)} />
-            <Stat label={t('apiPerfPage.result')} value={String(r.statusCode)} hint={r.succeeded ? 'Succeeded' : r.errorMessage ?? t('apiPerfPage.failed')} tone={r.succeeded ? 'ok' : 'bad'} />
+            <Stat label={t('apiPerfPage.result')} value={String(r.statusCode)} hint={r.succeeded ? 'OK' : r.errorMessage ?? t('apiPerfPage.failed')} tone={r.succeeded ? 'ok' : 'bad'} />
           </div>
-          {(r.currentPage || r.previousPage) && (
-            <div className="rounded-lg border border-ink-200 px-4 py-3 text-xs text-ink-600">
-              {t('apiPerfPage.page2')} <span className="font-mono text-ink-900">{r.currentPage ?? '—'}</span>
-              {r.previousPage && <> · came from <span className="font-mono text-ink-900">{r.previousPage}</span></>}
-            </div>
-          )}
+
+          <dl className="grid gap-x-6 gap-y-3 rounded-lg border border-ink-200 px-4 py-3 text-sm sm:grid-cols-2">
+            <Fact label={t('apiPerfPage.detail.when')}>
+              <span className="tabular-nums">{exactTime(r.occurredAtUtc, language)}</span>
+              <span className="text-ink-500"> · {relativeTime(r.occurredAtUtc, language)}</span>
+            </Fact>
+            <Fact label={t('apiPerfPage.detail.who')}>{r.username ?? '—'}</Fact>
+            <Fact label={t('apiPerfPage.detail.page')}>
+              {r.currentPage ? <span className="font-mono text-xs">{r.currentPage}</span> : <span className="text-ink-500">{t('apiPerfPage.detail.noPage')}</span>}
+            </Fact>
+            <Fact label={t('apiPerfPage.detail.cameFrom')}>
+              {r.previousPage ? <span className="font-mono text-xs">{r.previousPage}</span> : '—'}
+            </Fact>
+          </dl>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Block title={t('apiPerfPage.detail.whyCalled')}>{why}</Block>
+            <Block title={t('apiPerfPage.detail.pagesAffected')}>{pages}</Block>
+          </div>
+
+          <Block title={t('apiPerfPage.detail.delay')} tone={reasons.some((x) => x.key !== 'fast') ? 'warn' : 'ok'}>
+            <ul className="space-y-1">
+              {reasons.map((x) => (
+                <li key={x.key} className="flex gap-2">
+                  <span aria-hidden>•</span>
+                  <span>{t(`apiPerfPage.detail.reasons.${x.key}` as never, x.params)}</span>
+                </li>
+              ))}
+            </ul>
+          </Block>
 
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Queries run ({data.queries.length})</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">{t('apiPerfPage.detail.queries', { count: data.queries.length })}</h3>
             {data.queries.length === 0 ? (
               <p className="rounded-lg border border-dashed border-ink-300 px-4 py-6 text-center text-sm text-ink-500">{t('apiPerfPage.thisRequestDidNotTouchThe')}</p>
             ) : (
               <ol className="space-y-2">
-                {data.queries.map((q) => (
-                  <li key={q.seq} className="rounded-lg border border-ink-200 p-3">
-                    <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-ink-700">#{q.seq}</span>
-                      <span className="flex items-center gap-3 text-ink-500">
-                        {q.rowsAffected >= 0 && <span>{q.rowsAffected} rows</span>}
-                        {q.parameterNames && <span className="hidden font-mono sm:inline">{q.parameterNames}</span>}
-                        <Ms value={q.durationMs} />
-                      </span>
-                    </div>
-                    <Sql text={q.commandText} />
-                  </li>
-                ))}
+                {data.queries.map((q) => {
+                  const purpose = queryPurpose(q.commandText);
+                  return (
+                    <li key={q.seq} className="rounded-lg border border-ink-200 p-3">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="font-semibold text-ink-700">#{q.seq}</span>
+                          <span className="truncate text-ink-700">
+                            <span className="text-ink-500">{t('apiPerfPage.detail.queryWhy')}: </span>
+                            {t(`apiPerfPage.detail.query.${purpose.key}` as never, { table: purpose.table || '—' })}
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-3 text-ink-500">
+                          {q.rowsAffected >= 0 && <span>{t('apiPerfPage.detail.rows', { count: q.rowsAffected })}</span>}
+                          {q.parameterNames && <span className="hidden font-mono sm:inline">{q.parameterNames}</span>}
+                          <Ms value={q.durationMs} />
+                        </span>
+                      </div>
+                      <Sql text={q.commandText} />
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>
@@ -322,6 +376,24 @@ function RequestModal({ data, language, onClose }: { data: { request: RequestRun
       </div>
     </div>,
     document.body,
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-2xs uppercase tracking-wide text-ink-500">{label}</dt>
+      <dd className="mt-0.5 truncate text-ink-900">{children}</dd>
+    </div>
+  );
+}
+
+function Block({ title, children, tone }: { title: string; children: React.ReactNode; tone?: 'ok' | 'warn' }) {
+  return (
+    <section className={cn('rounded-lg border px-4 py-3 text-sm', tone === 'warn' ? 'border-warning-200 bg-warning-50/60' : tone === 'ok' ? 'border-success-200 bg-success-50/50' : 'border-ink-200')}>
+      <h3 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-ink-500">{title}</h3>
+      <div className="text-ink-800">{children}</div>
+    </section>
   );
 }
 
