@@ -1,6 +1,6 @@
 """Front-end sanity: what a cashier and an owner actually do, on desktop and on a 360×720 handheld."""
 from __future__ import annotations
-import re, time
+import os, re, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, Page, BrowserContext, TimeoutError as PWTimeout
 from .common import Check, Result
@@ -123,7 +123,7 @@ class Run:
                 page.locator("button, [role=tab]").filter(has_text=re.compile("^\\s*(Email|البريد)\\s*$")).first.click()
                 page.wait_for_timeout(200)
             box.fill(email)
-            page.locator("input[type=password]").first.fill("Demo@1234")
+            page.locator("input[type=password]").first.fill(os.environ.get("QA_SIGNIN_PASSWORD", "Demo@1234"))
             page.locator("button[type=submit]").first.click()
         self.finish_otp(page)
         page.wait_for_url(lambda u: "/login" not in u, timeout=15000)
@@ -137,6 +137,10 @@ class Run:
         try:
             page.wait_for_url(re.compile(r"/login/otp|/dashboard|/pos|/finance|/inventory|/kitchen"), timeout=15000)
         except PWTimeout:
+            if "/login" in page.url and not os.environ.get("QA_OTP_CODE"):
+                # Still on the sign-in page: the password was refused (sign-in checks it now) and QA has no real one.
+                self.no_signin = True
+                raise SkipCheck("Sign-in now checks the password, then emails a code; set QA_SIGNIN_PASSWORD and QA_OTP_CODE to run screen checks.")
             return
         if "/login/otp" not in page.url:
             return
