@@ -62,9 +62,13 @@ def sign_in(base: str) -> Result:
     email = os.environ.get("QA_SIGNIN_EMAIL", QA_EMAIL)
     st, _, body, _ = call(base, "/api/auth/login", "POST", j({"identifier": email}), h)
     try:
-        challenge = json.loads(body)["challengeId"]
+        answer = json.loads(body)
+        challenge = answer["challengeId"]
     except (ValueError, KeyError):
         return Result(c, "fail", f"Requesting a code returned {st}: {body[:120]}")
+    # Real sign-in codes are emailed now (no fixed test code). Without a code for the QA inbox, say so instead of failing.
+    if answer.get("devMode") is False and not os.environ.get("QA_OTP_CODE"):
+        return Result(c, "skip", f"A code was emailed to {email} (real codes are on, valid 10 minutes); QA has no inbox to read it. Set QA_OTP_CODE to run this check.")
     st, _, body, _ = call(base, "/api/auth/verify", "POST", j({"challengeId": challenge, "code": code}), h)
     if st != 200:
         return Result(c, "fail", f"Verifying the code returned {st}: {body[:120]} (is Auth__UseFixedDevOtp on for staging?)")
