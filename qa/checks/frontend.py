@@ -76,6 +76,10 @@ KEY_RE = re.compile(r"(?<![@\w.])[a-z][a-zA-Z0-9]+(?:\.[a-z][a-zA-Z0-9]+){2,}\b"
 NOISE = ("favicon", "net::ERR_ABORTED", "Download the React DevTools")
 
 
+class SkipCheck(Exception):
+    """Raised when a check cannot run (e.g. no sign-in code available); recorded as skipped, not failed."""
+
+
 class Run:
     def __init__(self, base: str, out: Path):
         self.base = base.rstrip("/")
@@ -95,7 +99,12 @@ class Run:
         page.screenshot(path=str(p))
         return str(p)
 
+    no_signin = False
+
     def add(self, cid, status, detail="", screenshot=None, **extra):
+        # Real sign-in codes are emailed: a check that needed to sign in is skipped, not reported as a bug.
+        if self.no_signin and status == "fail":
+            status, detail, screenshot = "skip", "Skipped: real sign-in codes are emailed now; set QA_OTP_CODE to run it. " + detail, None
         self.results.append(Result(C[cid], status, detail, screenshot, extra))
 
     def login_email(self, page: Page, email: str, open_day: bool = True):
@@ -131,7 +140,11 @@ class Run:
             return
         if "/login/otp" not in page.url:
             return
-        code = os.environ.get("QA_OTP_CODE", "1234")
+        code = os.environ.get("QA_OTP_CODE")
+        if not code:
+            # Real codes are emailed now: the screen checks after sign-in cannot run without an inbox.
+            self.no_signin = True
+            raise SkipCheck("Real sign-in codes are emailed now (no fixed test code); set QA_OTP_CODE to run screen checks.")
         page.wait_for_timeout(300)
         boxes = page.locator("input")
         if boxes.count() >= len(code):

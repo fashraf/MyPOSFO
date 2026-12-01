@@ -1,4 +1,4 @@
-import { DATA_SOURCE, HYBRID_TENANT, USE_MOCKS } from '@/config/env';
+import { DATA_SOURCE, HYBRID_TENANT, SERVER_CORE, USE_MOCKS } from '@/config/env';
 import { api } from './apiClient';
 import { branchApi, userApi, userWriteApi, type BranchRow, type SaveBranchBody } from './api';
 import { toUser } from './mappers/adminMappers';
@@ -456,6 +456,24 @@ function validateUser(input: UserInput, currentId?: string): void {
   if (Object.keys(errors).length > 0) throw validationFailed(errors);
 }
 
+/**
+ * Hybrid mode: the users list lives in the shared store, but signing in uses the server's own record. Every save on
+ * the Users page also saves that record (matched by email), with its role (a role made on the Roles page goes with
+ * its permissions), branches, status and, when set, the password. Owner is a role like any other: several owners
+ * are fine; the server refuses to leave the business with no active owner.
+ */
+async function pushUserToServer(user: User, previousEmail: string | null, password?: string): Promise<void> {
+  if (!SERVER_CORE) return;
+  const role = roles.find((r) => r.id === user.roleId);
+  const body = {
+    previousEmail, email: user.email, username: user.username, nameAr: user.nameAr, nameEn: user.nameEn, phone: user.phone,
+    roleId: user.roleId, status: user.status, password: password || undefined, branchIds: user.branchIds,
+    role: role ? { id: role.id, nameAr: role.nameAr, nameEn: role.nameEn, permissions: role.permissions } : undefined,
+  };
+  if (previousEmail) await api.put(`/api/users/${encodeURIComponent(user.id)}`, body);
+  else await api.post('/api/users', body);
+}
+
 export const userService = {
   async list(): Promise<User[]> {
     if (!USE_MOCKS) {
@@ -539,6 +557,9 @@ export const userService = {
       updatedAt: now,
     };
 
+    /* Hybrid: the sign-in record on the server first, so the person can really sign in (and a refused email, for
+       example one used at another business, stops here before anything changes on this device). */
+    await pushUserToServer(created, null, input.password);
     users = [created, ...users];
     return created;
   },
@@ -608,6 +629,7 @@ export const userService = {
       updatedAt: timestamp(),
     };
 
+    await pushUserToServer(updated, existing.email, input.password);
     users = users.map((user) => (user.id === id ? updated : user));
     return updated;
   },
@@ -635,6 +657,7 @@ export const userService = {
     }
 
     const updated: User = { ...existing, status, updatedAt: timestamp() };
+    await pushUserToServer(updated, existing.email);
     users = users.map((user) => (user.id === id ? updated : user));
     return updated;
   },
