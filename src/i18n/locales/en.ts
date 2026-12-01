@@ -1186,6 +1186,8 @@ export const en = {
     haveAccount: 'Already have an account?',
     demoHint: 'Demo accounts: owner@demo.com · manager@demo.com · cashier@demo.com',
     otp: {
+      emailSent: 'The code is on its way. It is valid for 10 minutes; check spam if it is not in your inbox.',
+      emailFailed: 'We could not email the code. Try "Send a new code", or ask your administrator to check the email account in Ayn.',
       title: 'Enter verification code',
       subtitle: 'We sent a code to',
       devHint: 'For testing, the code is 1234.',

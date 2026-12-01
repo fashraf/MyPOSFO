@@ -93,6 +93,15 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
       }
     >
       <div className="space-y-5">
+        {/* What happened to the email: sent, or why it could not be sent (so nobody waits for a code that is not coming). */}
+        {!verified && pending?.delivery?.status === 'failed' && (
+          <p role="alert" className="rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-800" data-testid="otp-delivery-failed">
+            {t('auth.otp.emailFailed')} <span className="block text-xs opacity-80">{pending.delivery.error}</span>
+          </p>
+        )}
+        {!verified && pending?.delivery?.status === 'sent' && (
+          <p className="rounded-md border border-success-200 bg-success-50 px-3 py-2 text-sm text-success-800" data-testid="otp-delivery-sent">{t('auth.otp.emailSent')}</p>
+        )}
         {verified ? (
           <div className="flex flex-col items-center gap-3 py-4 text-center">
             <span

@@ -24,13 +24,15 @@ export default function ForgotPassword() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [delivery, setDelivery] = useState<{ status: string; error?: string | null } | null>(null);
 
   async function ask() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post<{ challengeId: string }>('/api/auth/forgot-password', { identifier: identifier.trim() }, { anonymous: true });
+      const r = await api.post<{ challengeId: string; delivery?: { status: string; error?: string | null } }>('/api/auth/forgot-password', { identifier: identifier.trim() }, { anonymous: true });
       setChallengeId(r.challengeId);
+      setDelivery(r.delivery ?? null);
       setStep('reset');
     } catch (e) {
       setError((e as Error).message);
@@ -74,6 +76,9 @@ export default function ForgotPassword() {
         </form>
       ) : step === 'reset' ? (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void reset(); }}>
+          {delivery?.status === 'failed' && (
+            <Alert tone="danger" data-testid="forgot-delivery-failed">{t('auth.otp.emailFailed')} <span className="block text-xs opacity-80">{delivery.error}</span></Alert>
+          )}
           <FormField label={t('forgot.code')} required>
             <OtpInput value={code} onChange={setCode} autoFocus aria-label={t('forgot.code')} />
           </FormField>
