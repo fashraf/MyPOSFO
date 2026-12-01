@@ -1,0 +1,59 @@
+# Builds the Nazad POS Android app (fashraf/MyPOSAPP) for testing. Runs only from the ci/android-app branch.
+# The APK is signed with the debug key (no release keystore in CI): install it on a test phone, not the Play Store.
+name: Build Android app (test)
+
+on:
+  push:
+    branches: [ci/android-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fo
+      - uses: actions/checkout@v4
+        with:
+          repository: fashraf/MyPOSAPP
+          path: app
+      - name: Apply the domain and README changes (MyPOSAPP patch, not merged there yet)
+        working-directory: app
+        run: |
+          git config user.email ci@example.invalid && git config user.name ci
+          git am ../fo/.github/android/myposapp.patch
+      - name: Which address answers (staging)
+        id: url
+        run: |
+          for u in https://pos.wateeq.com http://pos.wateeq.com; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$u/health" || true)
+            echo "$u/health -> $code"
+            if [ "$code" = "200" ]; then echo "pos_url=$u" >> "$GITHUB_OUTPUT"; break; fi
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build the APK
+        working-directory: app
+        run: |
+          flutter --version
+          flutter pub get
+          flutter test
+          flutter build apk --release --dart-define=POS_URL=${{ steps.url.outputs.pos_url }}
+          cp build/app/outputs/flutter-apk/app-release.apk "../NazadPOS-test-$(date +%Y%m%d-%H%M).apk"
+          ls -la ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NazadPOS-android-test
+          path: NazadPOS-test-*.apk
+          retention-days: 14
