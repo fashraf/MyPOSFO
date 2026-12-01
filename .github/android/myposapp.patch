@@ -1,8 +1,8 @@
 From 65b9fb0cce9892ed6b00f6b48676041c2694f4c7 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH] chore: server addresses by domain, http only where needed,
- README refresh
+Subject: [PATCH 1/2] chore: server addresses by domain, http only where
+ needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
   https://pos.wateeq.com (staging) and https://<client>.wateeq.com.
@@ -223,6 +223,290 @@ index bbb437e..b3fd659 100644
        );
      });
  
+-- 
+2.43.0
+
+
+From 2c5f1a48f57b3c85f62edd438aa95a07c07f54cd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 19:07:51 +0300
+Subject: [PATCH 2/2] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
+ =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
+ =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ README.md                  | 35 ++++++++++++++++++++++++++
+ lib/app_config.dart        |  4 ++-
+ lib/app_version.dart       | 39 +++++++++++++++++++++++++++++
+ lib/screens/web_shell.dart | 51 ++++++++++++++++++++++++++++++++++++++
+ lib/shell_strings.dart     |  6 +++++
+ pubspec.yaml               |  2 +-
+ test/widget_test.dart      | 12 +++++++++
+ 7 files changed, 147 insertions(+), 2 deletions(-)
+ create mode 100644 lib/app_version.dart
+
+diff --git a/README.md b/README.md
+index 639ebd0..c173ace 100644
+--- a/README.md
++++ b/README.md
+@@ -60,6 +60,41 @@ flutter build ipa --release --dart-define=POS_URL=https://pos1.wateeq.com
+ 
+ App ids: `com.nazad.pos` on both platforms.
+ 
++## Versions
++
++Two numbers, each MAJOR.MINOR(.PATCH): a big change moves the first number, a small compatible change moves the part
++after the dot.
++
++| | Where | Now | Moves when |
++|---|---|---|---|
++| **App** | `pubspec.yaml` `version:` and `lib/app_version.dart` (keep equal) | 2.0.0 | MAJOR: offline selling, a new bridge message the web app relies on. MINOR/PATCH: fixes, screens. |
++| **API contract** | MyPosAPI `Common/ApiContract.cs`, POSFO `src/config/apiContract.ts` | 1.1 | MAJOR (2.0): a field removed/renamed, a new required field. MINOR (1.2): a new field or endpoint. |
++
++- Every API response carries `X-Api-Version`. The web app sends `X-Api-Major`; a server that no longer serves that
++  major answers **426** and nothing on the phone is lost: queued orders wait until the app or the server is updated.
++- On start (after the till is loading) the app reads `GET /api/version`. If `minMobileApp` is newer than this app, a
++  strip asks to update; the cashier can close it and keep selling. Offline, the check is skipped.
++
++## Offline selling (how it works, and why)
++
++The till must never stop because the internet did.
++
++1. **The pages** come from the phone (the gateway keeps every built file), so the till opens with no connection.
++2. **The data a sale needs** (products, prices, the open day, users) is kept on the phone and refreshed when online.
++3. **A sale with no connection is saved on the phone** with its own idempotency key, completes at once, and prints a
++   slip marked "Saved offline · invoice no. and QR when online" (invoice numbers and the ZATCA QR are only ever
++   given by the server, so they never clash or change).
++4. **When the server answers** (the phone comes online, every 20 s while orders wait, or "Send now"), orders are sent
++   oldest first. The server gives each its real invoice and order number. The same key sent twice returns the first
++   sale, so a dropped answer never makes a duplicate.
++5. **A sale the server refuses** (for example, the day was closed meanwhile) is kept with the reason and shown as
++   "needs attention"; it is sent again after the reason is fixed, or removed on purpose. Nothing is dropped silently.
++6. **A restart with no connection** keeps the cashier signed in (the last session is kept on the phone); only the
++   server refusing the session signs them out.
++
++A bar above every page shows: offline, orders waiting, orders needing attention, or an update needed.
++Tests: POSFO `tests/e2e/regression/r10_offline_queue.py`.
++
+ ## How the web app and the app talk
+ 
+ POSFO (`src/lib/nativeApp.ts`) sees `window.PosAppBridge`, which the app adds as a JavaScript channel, and posts JSON:
+diff --git a/lib/app_config.dart b/lib/app_config.dart
+index 2261e1b..6a95b4e 100644
+--- a/lib/app_config.dart
++++ b/lib/app_config.dart
+@@ -3,6 +3,8 @@ import 'dart:ui' show PlatformDispatcher;
+ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+ import 'package:shared_preferences/shared_preferences.dart';
+ 
++import 'app_version.dart';
++
+ /// Build-time defaults, set with --dart-define:
+ ///
+ ///   flutter build apk --dart-define=POS_URL=https://pos.wateeq.com
+@@ -18,7 +20,7 @@ class AppConfig {
+ 
+   /// Added to the WebView's user agent, so the web app can tell it is
+   /// running inside this shell (it also checks for the bridge object).
+-  static const String userAgentSuffix = 'NazadPOSApp/1.0';
++  static String get userAgentSuffix => 'NazadPOSApp/${AppVersion.current}';
+ 
+   /// The JavaScript channel the web app talks to.
+   static const String bridgeName = 'PosAppBridge';
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+new file mode 100644
+index 0000000..0732e75
+--- /dev/null
++++ b/lib/app_version.dart
+@@ -0,0 +1,39 @@
++import 'dart:convert';
++import 'dart:io';
++
++/// This app's own version (keep it equal to `version:` in pubspec.yaml) and the server compatibility check.
++///
++/// Versions: MAJOR.MINOR.PATCH. A big change (offline selling, a new bridge message the web app relies on) moves
++/// MAJOR; a small compatible change moves MINOR or PATCH. The server says which oldest app it still works with
++/// (`minMobileApp` from GET /api/version); an older app is asked to update. The check never blocks selling: with
++/// no connection it is skipped, and the cashier can always continue.
++class AppVersion {
++  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.0.0');
++
++  /// -1 when [a] is older than [b], 0 when equal, 1 when newer. Missing parts count as 0.
++  static int compare(String a, String b) {
++    List<int> parts(String v) => v.split('+').first.split('.').map((p) => int.tryParse(p) ?? 0).toList();
++    final x = parts(a), y = parts(b);
++    for (var i = 0; i < 3; i++) {
++      final l = i < x.length ? x[i] : 0, r = i < y.length ? y[i] : 0;
++      if (l != r) return l < r ? -1 : 1;
++    }
++    return 0;
++  }
++
++  /// The server's minimum app version, or null when it cannot be read (offline, an older server without the check).
++  static Future<String?> minimumFor(Uri server) async {
++    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
++    try {
++      final request = await client.getUrl(server.replace(path: '/api/version', query: null));
++      final response = await request.close().timeout(const Duration(seconds: 6));
++      if (response.statusCode != 200) return null;
++      final body = jsonDecode(await response.transform(utf8.decoder).join()) as Map<String, dynamic>;
++      return body['minMobileApp'] as String?;
++    } catch (_) {
++      return null;
++    } finally {
++      client.close(force: true);
++    }
++  }
++}
+diff --git a/lib/screens/web_shell.dart b/lib/screens/web_shell.dart
+index 8452b9d..d522118 100644
+--- a/lib/screens/web_shell.dart
++++ b/lib/screens/web_shell.dart
+@@ -9,6 +9,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
+ import '../app_config.dart';
+ import '../bridge/native_bridge.dart';
+ import '../gateway/local_gateway.dart';
++import '../app_version.dart';
+ import '../shell_strings.dart';
+ import 'setup_screen.dart';
+ 
+@@ -53,6 +54,9 @@ class _WebShellState extends State<WebShell> {
+   /// The WebView's Chrome version when it is too old to run the till.
+   int? _outdatedWebView;
+ 
++  /// The oldest app version the server works with, when this app is older (the cashier can still continue).
++  String? _updateTo;
++
+   /// The oldest WebView the web app runs on: its build targets Chrome 87.
+   static const _minWebView = 87;
+ 
+@@ -160,6 +164,11 @@ class _WebShellState extends State<WebShell> {
+       debugPrint('Local gateway did not start: $error');
+     }
+     await _controller.loadRequest(_home);
++    /* After the till is loading: ask the server which app versions it works with. Offline, this is skipped. */
++    final minimum = await AppVersion.minimumFor(_server);
++    if (minimum != null && AppVersion.compare(AppVersion.current, minimum) < 0 && mounted) {
++      setState(() => _updateTo = minimum);
++    }
+   }
+ 
+   /// The POS stays in the app; anything else goes to the phone's own handler.
+@@ -239,6 +248,13 @@ class _WebShellState extends State<WebShell> {
+                   version: _outdatedWebView!,
+                   minimum: _minWebView,
+                 ),
++              if (_updateTo != null)
++                _UpdateBanner(
++                  strings: ShellStrings.of(_lang),
++                  current: AppVersion.current,
++                  minimum: _updateTo!,
++                  onClose: () => setState(() => _updateTo = null),
++                ),
+               if (_progress < 100 && _error == null && _outdatedWebView == null)
+                 LinearProgressIndicator(value: _progress / 100, minHeight: 3),
+               if (_error != null)
+@@ -503,3 +519,38 @@ class _OutdatedWebView extends StatelessWidget {
+     );
+   }
+ }
++
++/// A strip at the top when the server needs a newer app. Selling goes on: the cashier closes it and continues.
++class _UpdateBanner extends StatelessWidget {
++  const _UpdateBanner({required this.strings, required this.current, required this.minimum, required this.onClose});
++
++  final ShellStrings strings;
++  final String current;
++  final String minimum;
++  final VoidCallback onClose;
++
++  @override
++  Widget build(BuildContext context) {
++    return Directionality(
++      textDirection: strings.rtl ? TextDirection.rtl : TextDirection.ltr,
++      child: Align(
++        alignment: Alignment.topCenter,
++        child: Material(
++          color: const Color(0xFFFFF4E5),
++          elevation: 2,
++          child: Padding(
++            padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
++            child: Row(
++              children: [
++                const Icon(Icons.system_update, color: Color(0xFFB45309)),
++                const SizedBox(width: 12),
++                Expanded(child: Text(strings.updateApp(current, minimum), style: const TextStyle(color: Color(0xFF7C2D12)))),
++                IconButton(onPressed: onClose, icon: const Icon(Icons.close), tooltip: strings.close),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/lib/shell_strings.dart b/lib/shell_strings.dart
+index 9376b9d..36362eb 100644
+--- a/lib/shell_strings.dart
++++ b/lib/shell_strings.dart
+@@ -34,6 +34,12 @@ class ShellStrings {
+   );
+   String get pinWrong => _t('الرمز غير صحيح.', 'That PIN is not correct.');
+   String get cancel => _t('إلغاء', 'Cancel');
++  String updateApp(String current, String minimum) => _t(
++    'يتوفر تحديث مطلوب للتطبيق (لديك $current، المطلوب $minimum أو أحدث). يمكنك المتابعة الآن، وحدّث التطبيق قريبًا.',
++    'Please update the app (you have $current, the server needs $minimum or newer). You can continue now; update soon.',
++  );
++  String get close => _t('إغلاق', 'Close');
++
+   String get confirm => _t('تأكيد', 'Confirm');
+   String get changeServer => _t('تغيير الخادم', 'Change server');
+ 
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 59d926b..de25078 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 1.0.8+9
++version: 2.0.0+10
+ 
+ environment:
+   sdk: ^3.13.5
+diff --git a/test/widget_test.dart b/test/widget_test.dart
+index b3fd659..382f0ea 100644
+--- a/test/widget_test.dart
++++ b/test/widget_test.dart
+@@ -1,5 +1,6 @@
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:nazad_pos/app_config.dart';
++import 'package:nazad_pos/app_version.dart';
+ 
+ void main() {
+   group('ServerSettings.normalize', () {
+@@ -23,4 +24,15 @@ void main() {
+       expect(ServerSettings.normalize('https://'), isNull);
+     });
+   });
++
++  group('AppVersion.compare', () {
++    test('a bigger major wins over any minor', () {
++      expect(AppVersion.compare('2.0.0', '1.9.9'), 1);
++      expect(AppVersion.compare('1.0.8', '1.1.0'), -1);
++    });
++    test('missing parts count as zero; the build number is ignored', () {
++      expect(AppVersion.compare('2.0', '2.0.0+10'), 0);
++      expect(AppVersion.compare('2.0.1', '2.0'), 1);
++    });
++  });
+ }
 -- 
 2.43.0
 

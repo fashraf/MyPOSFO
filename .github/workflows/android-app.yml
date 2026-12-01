@@ -26,7 +26,7 @@ jobs:
         working-directory: app
         run: |
           git config user.email ci@example.invalid && git config user.name ci
-          git am ../fo/.github/android/myposapp.patch
+          git am ../fo/.github/android/myposapp.patch && grep -m1 "^version:" pubspec.yaml
       - name: Which address answers (staging)
         id: url
         run: |
@@ -59,7 +59,7 @@ jobs:
           retention-days: 14
       - name: Publish the APK on the android-apk branch (direct download link for test phones)
         run: |
-          mkdir pub && cp NazadPOS-test-*.apk pub/NazadPOS-test.apk && cd pub
+          mkdir pub && cp NazadPOS-test-*.apk pub/NazadPOS-test.apk && cp NazadPOS-test-*.apk pub/NazadPOS-2.0.0.apk && cd pub
           printf 'Nazad POS test build (debug-signed). Server: %s. Built from MyPOSAPP %s at %s.\n' \
             "${{ steps.url.outputs.pos_url }}" "$(git -C ../app rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > README.txt
           git init -q -b android-apk && git config user.email ci@example.invalid && git config user.name ci
