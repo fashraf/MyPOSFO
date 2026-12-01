@@ -511,7 +511,7 @@ index b3fd659..382f0ea 100644
 2.43.0
 
 
-From 89b2b2963e8f267bfcaea6e0b1166b4c759eb88d Mon Sep 17 00:00:00 2001
+From aa5a6339dda27de4c5bd494adefa2442284260a5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
 Subject: [PATCH 3/3] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
@@ -525,14 +525,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
 ---
  README.md                      | 10 +++++++---
- android/app/build.gradle.kts   |  5 +++++
+ android/app/build.gradle.kts   | 12 ++++++++++++
  android/app/proguard-rules.pro | 10 ++++++++++
  lib/app_version.dart           |  2 +-
  lib/bridge/native_bridge.dart  |  8 +++++++-
  lib/main.dart                  |  2 ++
  lib/screens/web_shell.dart     |  6 +++++-
  pubspec.yaml                   |  2 +-
- 8 files changed, 38 insertions(+), 7 deletions(-)
+ 8 files changed, 45 insertions(+), 7 deletions(-)
  create mode 100644 android/app/proguard-rules.pro
 
 diff --git a/README.md b/README.md
@@ -571,10 +571,24 @@ index c173ace..0f0a240 100644
  
  - Every API response carries `X-Api-Version`. The web app sends `X-Api-Major`; a server that no longer serves that
 diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
-index 8baaa3b..b8e3097 100644
+index 8baaa3b..2c463d9 100644
 --- a/android/app/build.gradle.kts
 +++ b/android/app/build.gradle.kts
-@@ -61,6 +61,11 @@ android {
+@@ -20,6 +20,13 @@ if (keystorePropertiesFile.exists()) {
+ }
+ 
+ android {
++    /* Native libraries compressed inside the APK: the download is about half the size (the phone unpacks them once
++       at install). Without this they are stored raw for memory-mapping, which doubled the APK. */
++    packaging {
++        jniLibs {
++            useLegacyPackaging = true
++        }
++    }
+     namespace = "com.nazad.nazad_pos"
+     compileSdk = flutter.compileSdkVersion
+     ndkVersion = flutter.ndkVersion
+@@ -61,6 +68,11 @@ android {
              } else {
                  signingConfigs.getByName("debug")
              }
