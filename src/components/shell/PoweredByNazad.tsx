@@ -38,7 +38,7 @@ export function PoweredByNazad({ variant, className }: { variant: 'large' | 'sma
       <img
         src="/nazad-mark.svg"
         alt="Nazad"
-        className={large ? 'h-auto w-[180px] rounded-[32px]' : 'h-auto w-[72px] rounded-[14px] sm:w-[96px] sm:rounded-[18px]'}
+        className={large ? 'h-auto w-[120px] rounded-[22px]' : 'h-auto w-[72px] rounded-[14px] sm:w-[96px] sm:rounded-[18px]'}
       />
       <span className={cn('mt-2 font-medium text-ink-500', large ? 'text-sm' : 'text-xs')}>{t('brand.poweredBy')}</span>
       <span className="mt-0.5 text-2xs text-ink-400">{t('brand.madeIn')}</span>

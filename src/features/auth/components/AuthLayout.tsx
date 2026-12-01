@@ -59,9 +59,14 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
 
         </div>
 
-        <p className="text-xs text-ink-400">
-          {t('common.version')} <span className="numeric">{APP_VERSION}</span>
-        </p>
+        {/* The platform's mark (always Nazad, separate from the business's logo), small, in the page's bottom corner on
+            the reading-start side: bottom left in English, bottom right in Arabic. */}
+        <div className="space-y-3">
+          <PoweredByNazad variant="large" />
+          <p className="text-xs text-ink-400">
+            {t('common.version')} <span className="numeric">{APP_VERSION}</span>
+          </p>
+        </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -94,10 +99,6 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
           </div>
         </div>
 
-        {/* Desktop: the platform's mark (always Nazad, separate from the business's logo) in the bottom corner. */}
-        <div className="hidden justify-end px-8 pb-6 lg:flex">
-          <PoweredByNazad variant="large" />
-        </div>
       </main>
     </div>
   );
