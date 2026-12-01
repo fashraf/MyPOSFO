@@ -1,3 +1,4 @@
+import { tellAppLanguage } from '@/lib/nativeApp';
 import {
   createContext,
   useCallback,
@@ -97,6 +98,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* Storage unavailable — the language still applies for this session. */
     }
+    /* Inside the Nazad POS app, its own screens (offline page, admin PIN) follow. */
+    tellAppLanguage(language);
   }, [language, direction]);
 
   const setLanguage = useCallback((next: Language) => {

@@ -87,7 +87,7 @@ export function Modal({
         className={cn(
           /* Full width on a phone, where a percentage floor would be absurd; the
              floor only applies once there is room for it. */
-          'relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none animate-scale-in sm:max-h-[90vh] sm:min-h-[55vh] sm:rounded-xl',
+          'relative flex max-h-[97dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-surface shadow-overlay outline-none animate-scale-in sm:max-h-[90vh] sm:min-h-[55vh] sm:rounded-xl',
           SIZES[size],
           className,
         )}

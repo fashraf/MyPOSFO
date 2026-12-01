@@ -71,6 +71,13 @@
     color-scheme: dark;
   }
 
+  /* In the dark the strong fills (ink-700…900, brand-600…900) turn near-white, so white text on them vanished
+     ("New order", selected chips, counters). Text on those fills uses the dark foreground instead. */
+  [data-theme='dark'] :is(.bg-ink-700, .bg-ink-800, .bg-ink-900, .bg-brand-600, .bg-brand-700, .bg-brand-800, .bg-brand-900):is(.text-white, .text-ink-50),
+  [data-theme='dark'] :is(.bg-ink-700, .bg-ink-800, .bg-ink-900, .bg-brand-600, .bg-brand-700, .bg-brand-800, .bg-brand-900) :is(.text-white, .text-ink-50) {
+    color: rgb(var(--brand-fg));
+  }
+
   * {
     @apply border-ink-200;
   }

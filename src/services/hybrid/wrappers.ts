@@ -15,6 +15,7 @@ import {
 } from './serverCore';
 import { enqueue, isUnreachable, outboxStatus, setAfterSend } from './outbox';
 import { invalidate } from '@/services/dataVersion';
+import { deviceSource } from '@/lib/deviceInfo';
 import { patchSlice } from '@/services/mock/db';
 
 /* The service types are taken from the objects passed in, so this file never imports the services themselves. */
@@ -131,7 +132,10 @@ export function hybridSales<T extends AnyService>(base: T): T {
       /* Offline: keep the sale on this device and send it when the server answers (see outbox.ts). */
       const offline = async (): Promise<Sale> => {
         const local = (await base.commit({ ...input, idempotencyKey: key })) as Sale;
-        const pending: Sale = { ...local, pendingSync: true, offlineAt: new Date().toISOString() };
+        /* A temporary number that can never look like a server invoice number (P-…): the kitchen ticket and the
+           lists use it until the server gives the real number. */
+        const temp = `P-${String(Date.now()).slice(-6)}`;
+        const pending: Sale = { ...local, invoiceNumber: temp, pendingSync: true, offlineAt: new Date().toISOString(), source: deviceSource() };
         patchSlice<{ sales: Sale[] }>('sales', (current) => ({ ...current, sales: (current.sales ?? []).map((x) => (x.id === local.id ? pending : x)) }));
         enqueue(pending, key, stockMoves(local.lines));
         invalidate('sales');
@@ -149,7 +153,8 @@ export function hybridSales<T extends AnyService>(base: T): T {
       try {
         return await serverBacked(
           () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
-          (local) => api.post<Sale>('/api/sales', { sale: local, idempotencyKey: key, stockMovements: stockMoves(local.lines) }),
+          /* Where the order was taken (web or app, which device and versions) travels with it. */
+          (local) => api.post<Sale>('/api/sales', { sale: { ...local, source: deviceSource() }, idempotencyKey: key, stockMovements: stockMoves(local.lines) }),
           async () => {
             await Promise.all([syncSales(true), syncSessions(true)]);
             void syncCatalog(true).catch(() => undefined);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Building2, CheckCheck, ChevronDown, ChevronRight, CircleHelp, LogOut, Menu, Search, User } from 'lucide-react';
+import { Building2, CheckCheck, ChevronDown, ChevronRight, CircleHelp, Languages, LogOut, Menu, Moon, Search, Sun, User } from 'lucide-react';
+import { useTheme } from '@/contexts/ThemeContext';
 import { NAVIGATION } from '@/config/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { cn } from '@/lib/cn';
@@ -24,7 +25,8 @@ export interface HeaderProps {
 
 export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
   const { t } = useTranslation();
-  const { language } = useI18n();
+  const { language, setLanguage } = useI18n();
+  const { theme, setPreference } = useTheme();
   const {
     user,
     branches,
@@ -235,6 +237,19 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
               label: t('common.profile'),
               icon: <User />,
               onSelect: () => navigate('/profile'),
+            },
+            /* On phones the theme and language buttons do not fit in the bar: they live here. */
+            {
+              key: 'theme',
+              label: theme === 'dark' ? t('theme.light') : t('theme.dark'),
+              icon: theme === 'dark' ? <Sun /> : <Moon />,
+              onSelect: () => setPreference(theme === 'dark' ? 'light' : 'dark'),
+            },
+            {
+              key: 'language',
+              label: language === 'ar' ? 'English' : 'العربية',
+              icon: <Languages />,
+              onSelect: () => setLanguage(language === 'ar' ? 'en' : 'ar'),
             },
             {
               key: 'help',

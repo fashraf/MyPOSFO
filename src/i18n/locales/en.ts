@@ -370,6 +370,11 @@ export const en = {
       goToPos: 'Open point of sale',
     },
     detail: {
+      takenOn: 'Taken on',
+      app: 'Nazad POS app · {device}',
+      web: 'Web · {browser} {os}',
+      offlineWaiting: 'Taken offline · waiting to be sent',
+      offlineSynced: 'Taken offline at {at}, sent later',
       title: 'Invoice {invoice}',
       soldBy: 'Sold by',
       soldAt: 'Sold at',
@@ -3407,6 +3412,7 @@ export const en = {
     tooLarge: 'The image is too large (max 60 KB).',
   },
   orderStatus: {
+    pending: 'Waiting to sync',
     new: 'New',
     preparing: 'Preparing',
     ready: 'Ready',

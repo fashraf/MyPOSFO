@@ -1,3 +1,4 @@
+import { saveTextFile } from '@/lib/saveFile';
 import { useRef, useState, type ReactNode } from 'react';
 import { Download, Filter, Upload, X } from 'lucide-react';
 import { Button } from './Button';
@@ -59,15 +60,7 @@ export function DataTools({
 
   function exportCsv() {
     const csv = toCsv(rows, columns);
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${filename}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-
-    URL.revokeObjectURL(url);
+    void saveTextFile(`${filename}-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8', `\uFEFF${csv}`);
     toast.success(t('dataTools.exported', { count: rows.length }));
   }
 

@@ -7,12 +7,13 @@ import type { Sale } from '@/types/sales';
  * It combines what happened to the invoice (cancelled, edited, returned) with where the kitchen is.
  */
 export type OrderStatus =
-  | 'new' | 'preparing' | 'ready' | 'completed' | 'cancelled' | 'edited' | 'returned' | 'partially_returned';
+  | 'pending' | 'new' | 'preparing' | 'ready' | 'completed' | 'cancelled' | 'edited' | 'returned' | 'partially_returned';
 
 export const ORDER_STATUSES: OrderStatus[] =
-  ['new', 'preparing', 'ready', 'completed', 'cancelled', 'edited', 'partially_returned', 'returned'];
+  ['pending', 'new', 'preparing', 'ready', 'completed', 'cancelled', 'edited', 'partially_returned', 'returned'];
 
 export const ORDER_STATUS_TONES: Record<OrderStatus, BadgeTone> = {
+  pending: 'warning',
   new: 'info',
   preparing: 'warning',
   ready: 'success',
@@ -23,16 +24,19 @@ export const ORDER_STATUS_TONES: Record<OrderStatus, BadgeTone> = {
   partially_returned: 'warning',
 };
 
-type SaleLike = Pick<Sale, 'status' | 'invoiceNumber'> & Partial<Pick<Sale, 'cancelReasonCode' | 'replacedByInvoice'>>;
+type SaleLike = Pick<Sale, 'status' | 'invoiceNumber'> & Partial<Pick<Sale, 'cancelReasonCode' | 'replacedByInvoice' | 'pendingSync'>>;
 
 export function orderStatus(sale: SaleLike, ticket?: Pick<KitchenOrder, 'status'> | null): OrderStatus {
   if (sale.status === 'voided') return sale.replacedByInvoice || sale.cancelReasonCode === 'edited' ? 'edited' : 'cancelled';
   if (sale.status === 'returned' || sale.status === 'partially_returned') return sale.status;
+  /* Taken offline and not on the server yet: neither new nor completed until the server has it. */
+  if (sale.pendingSync) return 'pending';
   switch (ticket?.status) {
     case 'open': return 'new';
     case 'preparing': return 'preparing';
     case 'ready': return 'ready';
     case 'cancelled': return 'cancelled';
+    case 'completed': return 'completed';
     default: return 'completed'; // collected, or nothing to prepare
   }
 }

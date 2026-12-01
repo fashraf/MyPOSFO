@@ -1,5 +1,6 @@
 import { activeTax } from '@/types/tax';
 import QRCode from 'qrcode';
+import { isNativeApp, printInApp } from './nativeApp';
 import type { Sale, SaleLine } from '@/types/sales';
 import { lineGrossH } from '@/types/sales';
 import type { CompanyProfile } from '@/types/company';
@@ -180,6 +181,12 @@ function page(size: '80mm' | 'A4', dir: string, body: string): string {
 
 /** Send HTML to the print dialog through a hidden frame, once per copy. */
 export async function printHtml(html: string, copies = 1): Promise<void> {
+  /* Inside the Nazad POS app: the app prints (SUNMI built-in printer, or the system dialog). A WebView cannot print. */
+  if (isNativeApp()) {
+    const paper = /size:\s*A4/.test(html) ? 'A4' : '80mm';
+    for (let i = 0; i < Math.max(1, copies); i++) await printInApp(html, paper, 'Receipt');
+    return;
+  }
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';

@@ -1,3 +1,4 @@
+import { askApp, isNativeApp } from '@/lib/nativeApp';
 import {
   createContext,
   useCallback,
@@ -55,6 +56,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme: ResolvedTheme = preference === 'system' ? system : preference;
 
   useEffect(() => {
+    /* Inside the Nazad POS app the frame around the page (cut-outs, edges) follows, so no white strip in dark. */
+    if (isNativeApp()) void askApp('setTheme', { theme }, 5000).catch(() => undefined);
     document.documentElement.dataset.theme = theme;
     try {
       window.localStorage.setItem(STORAGE_KEY, preference);

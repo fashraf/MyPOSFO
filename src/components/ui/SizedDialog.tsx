@@ -71,7 +71,7 @@ export function SizedDialog({
         className={cn(
           'relative flex flex-col overflow-hidden border border-ink-200 bg-surface shadow-overlay',
           placement === 'center'
-            ? 'h-[92svh] w-full animate-scale-in rounded-t-2xl border-b-0 sm:h-[var(--h)] sm:min-h-[28rem] sm:w-[var(--w)] sm:min-w-[36rem] sm:rounded-2xl sm:border-b'
+            ? 'h-[97dvh] w-full animate-scale-in rounded-t-2xl border-b-0 sm:h-[var(--h)] sm:min-h-[28rem] sm:w-[var(--w)] sm:min-w-[36rem] sm:rounded-2xl sm:border-b'
             : 'h-full w-full animate-fade-in pt-safe sm:w-[var(--w)] sm:min-w-[24rem] sm:rounded-e-2xl',
           className,
         )}
