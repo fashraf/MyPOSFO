@@ -23,7 +23,7 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/1_login.png")
 
     # cashier sells a croissant (cash, exact) so there is a sale to return
-    page.get_by_role("tab", name="Staff PIN").click()
+    page.get_by_role("tab", name="Passkey").click()
     for d in "1111":
         page.get_by_role("button", name=d, exact=True).click()
     page.wait_for_timeout(2500)

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errs.append("PAGEERROR " + str(e)[:300]))
 
     page.goto(BASE + "/login"); page.wait_for_timeout(800)
-    page.get_by_role("tab", name="Staff PIN").click()
+    page.get_by_role("tab", name="Passkey").click()
     for d in "1111":
         page.get_by_role("button", name=d, exact=True).click()
     page.wait_for_timeout(2000)
