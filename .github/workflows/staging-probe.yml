@@ -1,4 +1,4 @@
-# Temporary diagnostics: which client each sign-in resolves to (wrong password on purpose, so no email is sent).
+# Temporary diagnostics: which Ayn build each address serves.
 name: Staging probe
 on:
   push:
@@ -9,12 +9,13 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Sign-in lookups
+      - name: Ayn builds
         run: |
-          curl -s -m 20 https://pos.wateeq.com/api/version; echo
-          for id in owner@alnoor.sa Fhd.ashraf@gmail.com probe-nobody@example.invalid; do
-            echo "== $id"
-            curl -s -m 20 -D - -o body.txt -X POST https://pos.wateeq.com/api/auth/login -H 'Content-Type: application/json' \
-              -d "{\"identifier\":\"$id\",\"password\":\"wrong-on-purpose\"}" | grep -i '^x-client\|^HTTP'
-            cut -c1-160 body.txt; echo
+          for u in https://ayn.wateeq.com/ https://ayn.wateeq.com/index.html; do
+            echo "== $u"; curl -s -m 20 -D - -o page.html "$u" | grep -iE '^HTTP|cache-control|etag|last-modified|age:|cf-cache|server'
+            grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' page.html | head -2
+            grep -oE 'VITE_APP_VERSION[^,]*|v[0-9]+\.[0-9]+\.[0-9]+' page.html | head -2
           done
+          js=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' page.html | head -1)
+          curl -s -m 20 "https://ayn.wateeq.com/$js" | grep -oE 'ayn-tabs-tray|ayn-users-messages|Emails & SMS|Sign-in details' | sort | uniq -c
+          curl -s -m 20 -D - -o /dev/null https://ayn.wateeq.com/sw.js | head -3
