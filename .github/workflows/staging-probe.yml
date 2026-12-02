@@ -1,4 +1,4 @@
-# Temporary diagnostics: how staging answers sign-in (no real account is used, no email is sent).
+# Temporary diagnostics: which client each sign-in resolves to (wrong password on purpose, so no email is sent).
 name: Staging probe
 on:
   push:
@@ -9,15 +9,12 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Version and health
+      - name: Sign-in lookups
         run: |
           curl -s -m 20 https://pos.wateeq.com/api/version; echo
-          curl -s -m 20 https://pos.wateeq.com/health; echo
-      - name: Sign-in mode (unknown address, so nobody gets an email)
-        run: |
-          curl -s -m 20 -X POST https://pos.wateeq.com/api/auth/login -H 'Content-Type: application/json' \
-            -d '{"identifier":"probe-nobody@example.invalid","password":"x"}'; echo
-      - name: Forgot password, unknown address (same answer shape, no email)
-        run: |
-          curl -s -m 20 -X POST https://pos.wateeq.com/api/auth/forgot-password -H 'Content-Type: application/json' \
-            -d '{"identifier":"probe-nobody@example.invalid"}'; echo
+          for id in owner@alnoor.sa Fhd.ashraf@gmail.com probe-nobody@example.invalid; do
+            echo "== $id"
+            curl -s -m 20 -D - -o body.txt -X POST https://pos.wateeq.com/api/auth/login -H 'Content-Type: application/json' \
+              -d "{\"identifier\":\"$id\",\"password\":\"wrong-on-purpose\"}" | grep -i '^x-client\|^HTTP'
+            cut -c1-160 body.txt; echo
+          done
