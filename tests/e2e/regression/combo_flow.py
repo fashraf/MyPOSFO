@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
     pg.on("console", lambda m: errs.append(m.text[:200]) if m.type == "error" else None)
     pg.goto(B + "/login"); pg.wait_for_timeout(800)
-    pg.get_by_role("tab", name="Staff PIN").click()
+    pg.get_by_role("tab", name="Passkey").click()
     for d in "4444": pg.get_by_role("button", name=d, exact=True).click()
     pg.wait_for_timeout(2000)
     print("landing", pg.url)

@@ -16,7 +16,7 @@ C = {c.id: c for c in [
           "FO · src/features/auth/pages/Login.tsx, src/features/auth/context/AuthContext.tsx · API mode: MyPosAPI Features/Access/AuthEndpoints.cs (/api/auth/login, /verify)."),
     Check("WEB-MAJ-06", "Major", "Frontend", "A wrong PIN is accepted",
           "A wrong staff PIN is refused and stays on the login screen",
-          "Login → Staff PIN → 9999.", "“That PIN is not recognised.”; still on /login.",
+          "Login → Passkey → 9999.", "“That PIN is not recognised.”; still on /login.",
           "FO · src/features/auth/components/PinPad.tsx, src/features/auth/services/mockAuthService.ts / apiAuthService.ts (PIN lookup)."),
     Check("WEB-MAJ-03", "Major", "Frontend", "A cash sale cannot be completed",
           "Cashier sells an item for cash; the done screen shows a numeric order number and the change",
@@ -189,7 +189,7 @@ class Run:
             page.evaluate("() => { for (const k of Object.keys(localStorage)) if (/auth\\.session$|^nazad\\.refresh$/.test(k)) localStorage.removeItem(k); sessionStorage.clear(); }")
         page.goto(self.base + "/login")
         page.wait_for_load_state("networkidle")
-        tab = page.get_by_role("tab", name="Staff PIN")
+        tab = page.get_by_role("tab", name="Passkey")
         if tab.count() and tab.is_visible():
             tab.click()
         for d in pin:
@@ -298,7 +298,7 @@ class Run:
         c = self.ctx(browser, DESKTOP); page = c.new_page()
         try:
             page.goto(self.base + "/login"); page.wait_for_load_state("networkidle")
-            tab = page.get_by_role("tab", name="Staff PIN")
+            tab = page.get_by_role("tab", name="Passkey")
             if tab.count() and tab.is_visible():
                 tab.click()
             for d in "9999":

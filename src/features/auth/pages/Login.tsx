@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, AtSign, ChevronDown, Grid3x3, KeyRound, Mail, WifiOff } from 'lucide-react';
 import { Alert, Button, FormField, Input } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { DEMO_TOOLS } from '@/config/env';
+import { DATA_SOURCE, DEMO_TOOLS } from '@/config/env';
 import { AuthLayout } from '../components/AuthLayout';
 import { PersonaIcon } from '../components/PersonaIcon';
 import { PinPad } from '../components/PinPad';
@@ -90,7 +90,7 @@ export default function Login() {
     setSubmitting(true);
     setError(null);
     try {
-      if (!DEMO_TOOLS && !identifier.trim()) { setError(t('auth.passkeyNeedsName')); return; }
+      if (DATA_SOURCE !== 'mock' && !identifier.trim()) { setError(t('auth.passkeyNeedsName')); return; }
       const session = await signInWithPin(pin, identifier);
       navigate(destination(session.landingPath), { replace: true });
     } catch (caught) {
@@ -226,11 +226,11 @@ export default function Login() {
           ) : (
             <div className="space-y-4 pt-1">
               {/* Quick sign-in: who you are first (username or mobile), then the 4-digit passkey. */}
-              <FormField label={t('auth.passkeyWho')} required>
+              {DATA_SOURCE !== 'mock' && <FormField label={t('auth.passkeyWho')} required>
                 <Input dir="ltr" inputSize="lg" autoComplete="username" value={identifier} data-testid="passkey-identifier"
                        onChange={(event) => { setIdentifier(event.target.value); setError(null); }}
                        placeholder="ali · 05xxxxxxxx" leadingAddon={<AtSign aria-hidden />} />
-              </FormField>
+              </FormField>}
               <PinPad busy={submitting} error={error} onComplete={(pin) => void submitPin(pin)} />
               {error && <Alert tone="danger" compact>{error}</Alert>}
               {DEMO_TOOLS && (
