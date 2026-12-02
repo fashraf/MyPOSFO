@@ -25,6 +25,10 @@ with sync_playwright() as p:
     # One Name field (same as Users → Edit), email read-only, mobile.
     if not pg.locator("main input[type=email], main input[disabled]").first.is_disabled(): fails.append("email field should be read-only")
     pg.get_by_test_id("profile-name").fill("Fahad Ashraf")
+    # Username is editable on Profile too (it used to be read-only, so a seeded "faisal" could never change).
+    pg.get_by_test_id("profile-username").fill("fa")
+    if "3–40 characters" not in pg.locator("main").inner_text(): fails.append("short username not flagged")
+    pg.get_by_test_id("profile-username").fill("fahad.a")
     pg.get_by_role("button", name="Save").first.click(); pg.wait_for_timeout(600)
     pg.get_by_role("button", name="Confirm and save").click(); pg.wait_for_timeout(1500)
     if "Could not save" in pg.locator("body").inner_text(): fails.append("save refused")
@@ -35,6 +39,8 @@ with sync_playwright() as p:
     me_id = pg.evaluate("async () => (await window.__pos.userService.current()).id")
     pg.goto(B + f"/users/{me_id}/edit"); pg.wait_for_timeout(1500)
     if pg.get_by_test_id("user-name").input_value() != "Fahad Ashraf": fails.append("Users → Edit shows a different name")
+    uname = pg.evaluate("async () => (await window.__pos.userService.current()).username")
+    if uname != "fahad.a": fails.append(f"username after save = {uname!r}")
     pg.goto(B + "/profile"); pg.wait_for_timeout(1200)
     if name != "Fahad Ashraf": fails.append(f"name after reload = {name!r}")
     if "Fahad Ashraf" not in pg.locator("aside").inner_text(): fails.append("sidebar still shows the old name")

@@ -1206,6 +1206,7 @@ export const en = {
       devHint: 'For testing, the code is 1234.',
       invalid: 'Invalid verification code. Please try again.',
       verified: 'Account verified',
+      settingUp: 'Setting up your business… (up to a minute)',
       verifying: 'Verifying…',
       notReceived: 'Did not receive it?',
       resend: 'Resend code',
@@ -1439,8 +1440,10 @@ export const en = {
     saveFailed: 'Could not save your details',
     title: 'Profile',
     description: 'Manage your account information.',
+    usernameHint: 'Used to sign in and for quick sign-in on the till. Must be unique.',
     sections: {
       personal: 'Personal information',
+      contact: 'Contact',
       account: 'Account information',
       security: 'Security',
       preferences: 'Preferences',
