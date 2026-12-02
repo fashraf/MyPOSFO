@@ -1,3 +1,4 @@
+import { DATA_SOURCE } from '@/config/env';
 import {
   createContext,
   useCallback,
@@ -121,9 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const result = await authService.verifyOtp(pending, code);
 
-      /* Registration verification does not sign anyone in — the person goes on
-         to a first login. Only a login verification establishes a session. */
-      if (pending.purpose === 'login') setSession(result);
+      /* On the server, verifying a sign-up creates the new client and signs its owner in (the token is already
+         stored), so the session starts here. The offline demo still sends a new owner to a first sign-in. */
+      if (pending.purpose === 'login' || DATA_SOURCE !== 'mock') setSession(result);
       setPending(null);
 
       return result;

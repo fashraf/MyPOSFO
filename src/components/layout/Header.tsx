@@ -12,6 +12,8 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { NotificationBell } from '@/components/shell/NotificationBell';
 import { SmartSearch } from '@/components/shell/SmartSearch';
 import { QuickLinks } from '@/components/shell/QuickLinks';
+import { HelpButton, TrialChip } from '@/features/help/HelpButton';
+import { useHelp } from '@/features/help/HelpContext';
 import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { useSession } from '@/contexts/SessionContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -36,6 +38,7 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
     setViewingAllBranches,
   } = useSession();
   const { signOut } = useAuth();
+  const help = useHelp();
   const navigate = useNavigate();
   const location = useLocation();
   const [signingOut, setSigningOut] = useState(false);
@@ -206,7 +209,11 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
           <Search aria-hidden className="h-4.5 w-4.5" />
         </button>
 
+        <TrialChip />
+
         <QuickLinks />
+
+        <HelpButton />
 
         <LanguageSwitcher variant="compact" className="hidden sm:inline-flex" />
 
@@ -255,6 +262,7 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
               key: 'help',
               label: t('common.help'),
               icon: <CircleHelp />,
+              onSelect: () => help.openPanel('page'),
             },
             {
               key: 'signout',

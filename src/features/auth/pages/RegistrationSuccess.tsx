@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Package, Tags, ShoppingCart } from 'lucide-re
 import { Button } from '@/components/ui';
 import { AuthLayout } from '../components/AuthLayout';
 import { useTranslation } from '@/i18n';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * Shown once, straight after a registration is verified.
@@ -15,6 +16,8 @@ export default function RegistrationSuccess() {
   const { t } = useTranslation();
   const location = useLocation();
   const name = (location.state as { name?: string } | null)?.name ?? '';
+  /* Verifying the code signs the new owner in to their new business: go straight in, no second sign-in. */
+  const { session } = useAuth();
 
   const steps = [
     { icon: Package, text: t('celebrate.step1') },
@@ -32,7 +35,7 @@ export default function RegistrationSuccess() {
           >
             <CheckCircle2 className="h-7 w-7" />
           </span>
-          <p className="text-sm text-ink-500">{t('celebrate.body')}</p>
+          <p className="text-sm text-ink-500">{session ? t('celebrate.bodySignedIn') : t('celebrate.body')}</p>
         </div>
 
         <div className="rounded-md border border-ink-200 bg-ink-50/60 p-3">
@@ -60,9 +63,9 @@ export default function RegistrationSuccess() {
           </ul>
         </div>
 
-        <Link to="/login" className="block">
+        <Link to={session ? session.landingPath || '/dashboard' : '/login'} className="block" data-testid="celebrate-continue">
           <Button size="lg" fullWidth trailingIcon={<ArrowRight className="flip-rtl" />}>
-            {t('celebrate.signIn')}
+            {session ? t('celebrate.open') : t('celebrate.signIn')}
           </Button>
         </Link>
       </div>
