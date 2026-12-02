@@ -38,7 +38,7 @@ interface AuthContextValue {
   clearPending: () => void;
   signOut: () => Promise<void>;
   /** Terminal sign-in with a staff PIN (mock mode). */
-  signInWithPin: (pin: string) => Promise<AuthSession>;
+  signInWithPin: (pin: string, identifier?: string) => Promise<AuthSession>;
   /** Become another predefined persona without a password (demo tooling). */
   switchPersona: (userId: string) => Promise<AuthSession>;
 }
@@ -142,8 +142,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPending(null);
   }, []);
 
-  const signInWithPin = useCallback(async (pin: string) => {
-    const result = await authService.signInWithPin(pin);
+  const signInWithPin = useCallback(async (pin: string, identifier?: string) => {
+    const result = await authService.signInWithPin(pin, identifier);
     setPending(null);
     setSession(result);
     return result;

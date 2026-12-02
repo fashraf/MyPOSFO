@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import {
   DatePicker,
   Alert,
@@ -179,18 +179,8 @@ export default function BalancePeriodPage({ mode }: { mode: 'create' | 'view' })
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate('/finance/periods')}
-        >
-          {t('periods.listTitle')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('periods.listTitle'), onClick: () => navigate('/finance/periods') }}
         title={mode === 'create' ? t('periods.open') : (period?.label ?? '')}
         description={
           period

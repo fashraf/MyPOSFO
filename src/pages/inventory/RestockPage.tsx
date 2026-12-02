@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileCheck, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
+import { FileCheck, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
 import {
   DatePicker,
   Alert,
@@ -231,18 +231,8 @@ export default function RestockPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate(ROUTES.inventory)}
-        >
-          {t('inventory.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('inventory.title'), onClick: () => navigate(ROUTES.inventory) }}
         title={t('restock.title')}
         description={t('restock.description')}
         actions={

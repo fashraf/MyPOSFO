@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Minus, Plus, Save, ShieldAlert } from 'lucide-react';
+import { Check, Minus, Plus, Save, ShieldAlert } from 'lucide-react';
 import {
   DatePicker,
   Alert,
@@ -48,10 +48,8 @@ import type {
 } from '@/types/permissions';
 
 interface FormState {
-  firstName: string;
-  lastName: string;
-  nameAr: string;
-  nameEn: string;
+  /** One name (no first/last split). Saved as the English and Arabic name. */
+  name: string;
   username: string;
   password: string;
   confirmPassword: string;
@@ -73,10 +71,7 @@ interface FormState {
 }
 
 const EMPTY: FormState = {
-  firstName: '',
-  lastName: '',
-  nameAr: '',
-  nameEn: '',
+  name: '',
   username: '',
   password: '',
   confirmPassword: '',
@@ -160,10 +155,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
         setExisting(user);
         setForm({
           ...EMPTY,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          nameAr: user.nameAr,
-          nameEn: user.nameEn,
+          name: user.nameEn || user.nameAr || `${user.firstName} ${user.lastName}`.trim(),
           username: user.username,
           employeeId: user.employeeId,
           status: user.status,
@@ -317,6 +309,8 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   /* Save: check the form here first, then (when editing) show every change for confirmation. */
   function save() {
     if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) return failLocal('passkey', t('users.fields.passkeyRequired'));
+    if (!form.name.trim()) return failLocal('name', t('users.fields.nameRequired'));
+    if (!form.email.trim() && !form.phone.trim() && !form.username.trim()) return failLocal('email', t('users.signInRequired'));
     if (form.password && form.password !== form.confirmPassword) return failLocal('confirmPassword', t('users.passwordMismatch'));
     if (mode === 'edit' && existing) {
       if (changeRows().length === 0) {
@@ -335,10 +329,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
     const roleName = (rid: string) => { const r = roles.find((x) => x.id === rid); return r ? (language === 'ar' ? r.nameAr : r.nameEn) : rid; };
     const branchNames = (ids: string[]) => ids.map((b) => { const x = branches.find((y) => y.id === b); return x ? (language === 'ar' ? x.nameAr : x.nameEn) : b; }).join(', ');
     const rows: [string, string, string][] = [
-      [t('users.fields.firstName'), existing.firstName, form.firstName],
-      [t('users.fields.lastName'), existing.lastName, form.lastName],
-      [t('users.fields.nameAr'), existing.nameAr, form.nameAr],
-      [t('users.fields.nameEn'), existing.nameEn, form.nameEn],
+      [t('users.fields.name'), existing.nameEn || existing.nameAr, form.name],
       [t('users.fields.username'), existing.username, form.username],
       [t('users.fields.email'), existing.email, form.email],
       [t('users.fields.phone'), existing.phone, form.phone],
@@ -361,11 +352,13 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
     setSaving(true);
     setErrors({});
 
+    const name = form.name.trim().replace(/\s+/g, ' ');
+    const [firstWord, ...rest] = name.split(' ');
     const input: UserInput = {
-      firstName: form.firstName,
-      lastName: form.lastName,
-      nameAr: form.nameAr,
-      nameEn: form.nameEn || `${form.firstName} ${form.lastName}`.trim(),
+      firstName: firstWord ?? '',
+      lastName: rest.join(' '),
+      nameAr: name,
+      nameEn: name,
       username: form.username,
       email: form.email,
       phone: form.phone,
@@ -420,8 +413,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   if (loading) return <LoadingState className="py-24" />;
   if (loadError) return <ErrorState description={loadError} onRetry={() => void load()} />;
 
-  const displayName =
-    form.nameEn.trim() || `${form.firstName} ${form.lastName}`.trim() || t('users.newTitle');
+  const displayName = form.name.trim() || t('users.newTitle');
 
   return (
     <div className="space-y-4">
@@ -447,18 +439,8 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
           ))}
         </ul>
       </ConfirmModal>
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate(ROUTES.users)}
-        >
-          {t('users.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('users.title'), onClick: () => navigate(ROUTES.users) }}
         title={mode === 'edit' ? t('users.editTitle') : t('users.newTitle')}
         description={mode === 'edit' ? t('users.editDescription') : t('users.newDescription')}
         actions={
@@ -479,7 +461,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
           {/* Personal */}
           <Card>
             <CardBody className="space-y-4">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
+              <h2 className="border-b border-dotted border-ink-200 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
                 {t('users.sections.personal')}
               </h2>
 
@@ -494,59 +476,52 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label={t('users.fields.firstName')} required error={errors.firstName}>
-                  <Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />
+                <FormField label={t('users.fields.name')} required error={errors.name ?? errors.nameEn ?? errors.firstName} className="sm:col-span-2">
+                  <Input value={form.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" data-testid="user-name" />
                 </FormField>
-                <FormField label={t('users.fields.lastName')} required error={errors.lastName}>
-                  <Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />
-                </FormField>
-                <FormField label={t('users.fields.nameAr')} required error={errors.nameAr}>
-                  <Input dir="rtl" value={form.nameAr} onChange={(e) => set('nameAr', e.target.value)} />
-                </FormField>
-                <FormField label={t('users.fields.nameEn')} showOptional>
-                  <Input dir="ltr" value={form.nameEn} onChange={(e) => set('nameEn', e.target.value)} />
+                <FormField label={t('users.fields.employeeId')} showOptional>
+                  <Input dir="ltr" value={form.employeeId} onChange={(e) => set('employeeId', e.target.value)} />
                 </FormField>
               </div>
             </CardBody>
           </Card>
 
-          {/* Staff file — nationality and the documents that expire */}
+          {/* Contact */}
           <Card>
             <CardBody className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
-                  {t('staff.section')}
-                </h2>
-                <span className="text-xs text-ink-400">{t('staff.sectionHint')}</span>
-              </div>
-              <StaffFileSection
-                value={form.staff}
-                roleId={form.roleId}
-                errors={errors}
-                onChange={(staff) => setForm((current) => ({ ...current, staff }))}
-              />
-            </CardBody>
-          </Card>
-
-          {/* Account */}
-          <Card>
-            <CardBody className="space-y-4">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
-                {t('users.sections.account')}
+              <h2 className="border-b border-dotted border-ink-200 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
+                {t('users.sections.contact')}
               </h2>
 
               <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label={t('users.fields.phone')} error={errors.phone}>
+                  <Input dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+                </FormField>
+                <FormField label={t('users.fields.email')} error={errors.email}>
+                  <Input type="email" dir="ltr" value={form.email} onChange={(e) => set('email', e.target.value)} />
+                </FormField>
+                <FormField label={t('users.fields.address')} showOptional className="sm:col-span-2">
+                  <Input value={form.address} onChange={(e) => set('address', e.target.value)} />
+                </FormField>
+              </div>
+            </CardBody>
+          </Card>
+          {/* Account */}
+          <Card>
+            <CardBody className="space-y-4">
+              <h2 className="border-b border-dotted border-ink-200 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
+                {t('users.sections.account')}
+              </h2>
+
+              <p className="rounded-md bg-ink-50 px-3 py-2 text-sm text-ink-600">{t('users.signInHint')}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                   label={t('users.fields.username')}
-                  required
+                  showOptional
                   error={errors.username}
                   help={t('users.fields.usernameHint')}
                 >
                   <Input dir="ltr" value={form.username} onChange={(e) => set('username', e.target.value)} />
-                </FormField>
-
-                <FormField label={t('users.fields.employeeId')} showOptional>
-                  <Input dir="ltr" value={form.employeeId} onChange={(e) => set('employeeId', e.target.value)} />
                 </FormField>
 
                 <PasswordSection
@@ -602,7 +577,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
           {/* Business access */}
           <Card>
             <CardBody className="space-y-4">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
+              <h2 className="border-b border-dotted border-ink-200 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
                 {t('users.sections.access')}
               </h2>
 
@@ -708,26 +683,24 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
             </CardBody>
           </Card>
 
-          {/* Contact */}
+          {/* Staff file — nationality and the documents that expire */}
           <Card>
             <CardBody className="space-y-4">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
-                {t('users.sections.contact')}
-              </h2>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label={t('users.fields.phone')} showOptional>
-                  <Input dir="ltr" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
-                </FormField>
-                <FormField label={t('users.fields.email')} required error={errors.email}>
-                  <Input type="email" dir="ltr" value={form.email} onChange={(e) => set('email', e.target.value)} />
-                </FormField>
-                <FormField label={t('users.fields.address')} showOptional className="sm:col-span-2">
-                  <Input value={form.address} onChange={(e) => set('address', e.target.value)} />
-                </FormField>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="border-b border-dotted border-ink-200 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
+                  {t('staff.section')}
+                </h2>
+                <span className="text-xs text-ink-400">{t('staff.sectionHint')}</span>
               </div>
+              <StaffFileSection
+                value={form.staff}
+                roleId={form.roleId}
+                errors={errors}
+                onChange={(staff) => setForm((current) => ({ ...current, staff }))}
+              />
             </CardBody>
           </Card>
+
         </div>
 
         {/* col-4 — access */}

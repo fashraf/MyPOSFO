@@ -215,7 +215,7 @@ export const mockAuthService = {
   },
 
   /** Terminal sign-in with a 4-digit staff PIN. */
-  async signInWithPin(pin: string): Promise<AuthSession> {
+  async signInWithPin(pin: string, _identifier?: string): Promise<AuthSession> {
     await delay(260);
     const account = accountByPin(pin);
     if (!account) {

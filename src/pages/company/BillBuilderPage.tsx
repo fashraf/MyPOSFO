@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer, Save } from 'lucide-react';
+import { Printer, Save } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -114,18 +114,8 @@ export default function BillBuilderPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate('/bills')}
-        >
-          {t('bills.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('bills.title'), onClick: () => navigate('/bills') }}
         title={mode === 'edit' ? t('bills.editTitle') : t('bills.newTitle')}
         description={t('bill.description')}
         actions={

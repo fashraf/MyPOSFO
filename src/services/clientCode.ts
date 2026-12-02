@@ -6,7 +6,7 @@
  * server still refuses a token from one client used with another, so this is routing, not security.
  */
 const KEY = 'pos.clientCode';
-const SIGN_IN_PATHS = ['/api/auth/login', '/api/auth/forgot-password'];
+const SIGN_IN_PATHS = ['/api/auth/login', '/api/auth/forgot-password', '/api/auth/passkey'];
 
 export function clientCode(): string | null {
   try { return localStorage.getItem(KEY); } catch { return null; }
