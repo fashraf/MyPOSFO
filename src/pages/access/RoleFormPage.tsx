@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, Users } from 'lucide-react';
+import { Save, Users } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -179,18 +179,8 @@ export default function RoleFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate(ROUTES.roles)}
-        >
-          {t('roles.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('roles.title'), onClick: () => navigate(ROUTES.roles) }}
         title={mode === 'edit' ? t('roles.editTitle') : t('roles.newTitle')}
         description={mode === 'edit' ? t('roles.editDescription') : t('roles.newDescription')}
         actions={

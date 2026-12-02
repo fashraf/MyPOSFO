@@ -231,9 +231,15 @@ export const apiAuthService = {
     };
   },
 
-  /** PIN sign-in is a terminal feature the API does not expose yet. */
-  async signInWithPin(_pin: string): Promise<AuthSession> {
-    throw new Error('PIN sign-in is available in the offline demo only.');
+  /** Quick sign-in on the till: username or mobile, then the 4-digit passkey (no emailed code). */
+  async signInWithPin(pin: string, identifier?: string): Promise<AuthSession> {
+    const session = await api.post<SessionResponse>(
+      '/api/auth/passkey',
+      { identifier: (identifier ?? '').trim(), passkey: pin, rememberMe: tokenStore.rememberMe },
+      { anonymous: true },
+    );
+    tokenStore.setSession(session.accessToken, session.expiresAtUtc, session.refreshToken);
+    return toSession(session.user);
   },
 
   /** Persona switching is demo tooling and has no API equivalent. */

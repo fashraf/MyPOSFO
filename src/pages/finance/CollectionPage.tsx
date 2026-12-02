@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, HandCoins } from 'lucide-react';
+import { HandCoins } from 'lucide-react';
 import {
   DatePicker,
   Alert,
@@ -166,18 +166,8 @@ export default function CollectionPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate('/finance/receivables')}
-        >
-          {t('receivables.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('receivables.title'), onClick: () => navigate('/finance/receivables') }}
         title={t('collection.title')}
         description={t('collection.description', { name })}
         actions={

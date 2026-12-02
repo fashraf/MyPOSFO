@@ -1,7 +1,6 @@
 import { HYBRID_TENANT } from '@/config/env';
 import { activateTenant, captureSlice, patchSlice } from '@/services/mock/db';
 import { setCurrentMockUser } from '@/services/mock/sessionRef';
-import { HttpError } from '@/services/http';
 import { api, refreshSession } from '@/services/apiClient';
 import { tokenStore } from '@/services/tokenStore';
 import { startServerStore, stopServerStore } from '@/services/hybrid/serverStore';
@@ -111,12 +110,8 @@ export const hybridAuthService: typeof apiAuthService = {
     return await attach(await apiAuthService.verifyOtp(pending, code));
   },
 
-  async signInWithPin() {
-    throw new HttpError({
-      status: 501,
-      code: 'pin_not_on_server_yet',
-      message: 'PIN sign-in is not on the server yet. Sign in with your work email.',
-    });
+  async signInWithPin(pin: string, identifier?: string) {
+    return await attach(await apiAuthService.signInWithPin(pin, identifier));
   },
 
   async signOut() {

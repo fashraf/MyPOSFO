@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Percent, Save, Tags } from 'lucide-react';
+import { Percent, Save, Tags } from 'lucide-react';
 import {
   DatePicker,
   Alert,
@@ -255,18 +255,8 @@ export default function DiscountFormPage({ mode }: { mode: 'create' | 'edit' }) 
 
   return (
     <div className="space-y-4">
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leadingIcon={<ArrowLeft className="flip-rtl" />}
-          onClick={() => navigate(ROUTES.discounts)}
-        >
-          {t('discounts.title')}
-        </Button>
-      </div>
-
       <PageHeader
+        back={{ label: t('discounts.title'), onClick: () => navigate(ROUTES.discounts) }}
         title={mode === 'edit' ? t('discounts.editTitle') : t('discounts.newTitle')}
         description={
           mode === 'edit' ? t('discounts.editDescription') : t('discounts.newDescription')

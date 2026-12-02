@@ -378,23 +378,23 @@ async function passkeyFor(input: UserInput, currentId?: string): Promise<string 
   if (/^(\d)\1{3}$/.test(pin) || ['0123', '1234', '2345', '3456', '4567', '5678', '6789', '9876', '4321'].includes(pin)) {
     throw validationFailed({ passkey: ['Too easy to guess. Avoid repeated or running digits.'] });
   }
-  const hash = await hashPasskey(pin);
-  if (users.some((user) => user.passkeyHash === hash && user.id !== currentId)) {
-    throw validationFailed({ passkey: ['Another person in this business already uses this passkey.'] });
-  }
-  return hash;
+  void currentId;
+  /* Not unique on purpose: a passkey is always typed after the person's username or mobile. */
+  return hashPasskey(pin);
 }
 
 function validateUser(input: UserInput, currentId?: string): void {
   const errors: Record<string, string[]> = {};
 
-  if (!input.firstName.trim()) errors.firstName = ['First name is required.'];
-  if (!input.lastName.trim()) errors.lastName = ['Last name is required.'];
-  if (!input.nameAr.trim()) errors.nameAr = ['Arabic name is required.'];
+  if (!input.nameEn.trim() && !input.nameAr.trim()) errors.name = ['Enter the name.'];
 
+  /* Sign-in works with the email, the mobile or the username: at least one is needed. */
   const username = input.username.trim().toLowerCase();
-  if (!username) {
-    errors.username = ['A username is required to sign in.'];
+  const phone = input.phone.trim();
+  if (!username && !input.email.trim() && !phone) {
+    errors.email = ['Enter an email, a mobile number or a username so this person can sign in.'];
+  } else if (!username) {
+    /* none typed: the email or mobile becomes the username */
   } else if (!/^[a-z0-9._@+-]{3,}$/.test(username)) {
     /* Accounts made by Ayn or by sign-up use the email as the username, so @ and + are allowed. */
     errors.username = ['At least 3 characters: letters, numbers, dot, dash, underscore or an email address.'];
@@ -402,9 +402,15 @@ function validateUser(input: UserInput, currentId?: string): void {
     errors.username = ['Another user already has this username.'];
   }
 
+  const mobileKey = (v: string) => v.replace(/\D/g, '').slice(-9);
+  if (phone) {
+    if (mobileKey(phone).length < 9) errors.phone = ['Enter a valid mobile number (e.g. 05xxxxxxxx).'];
+    else if (users.some((user) => user.phone && mobileKey(user.phone) === mobileKey(phone) && user.id !== currentId)) errors.phone = ['Another user already uses this mobile number.'];
+  }
+
   const email = input.email.trim().toLowerCase();
   if (!email) {
-    errors.email = ['Email is required.'];
+    /* optional */
   } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     errors.email = ['Enter a valid email address.'];
   } else if (users.some((user) => user.email.toLowerCase() === email && user.id !== currentId)) {
@@ -462,15 +468,20 @@ function validateUser(input: UserInput, currentId?: string): void {
  * its permissions), branches, status and, when set, the password. Owner is a role like any other: several owners
  * are fine; the server refuses to leave the business with no active owner.
  */
-async function pushUserToServer(user: User, previousEmail: string | null, password?: string): Promise<void> {
+/** The username to keep: the one typed, else the email, else the mobile digits (the server does the same). */
+function signInName(input: UserInput): string {
+  return input.username.trim().toLowerCase() || input.email.trim().toLowerCase() || input.phone.replace(/\D/g, '');
+}
+
+async function pushUserToServer(user: User, previousEmail: string | null, password?: string, passkey?: string, previousUsername?: string): Promise<void> {
   if (!SERVER_CORE) return;
   const role = roles.find((r) => r.id === user.roleId);
   const body = {
-    previousEmail, email: user.email, username: user.username, nameAr: user.nameAr, nameEn: user.nameEn, phone: user.phone,
-    roleId: user.roleId, status: user.status, password: password || undefined, branchIds: user.branchIds,
+    previousEmail, previousUsername, email: user.email || null, username: user.username, nameAr: user.nameAr, nameEn: user.nameEn, phone: user.phone,
+    roleId: user.roleId, status: user.status, password: password || undefined, passkey: passkey || undefined, branchIds: user.branchIds,
     role: role ? { id: role.id, nameAr: role.nameAr, nameEn: role.nameEn, permissions: role.permissions } : undefined,
   };
-  if (previousEmail) await api.put(`/api/users/${encodeURIComponent(user.id)}`, body);
+  if (previousEmail || previousUsername) await api.put(`/api/users/${encodeURIComponent(user.id)}`, body);
   else await api.post('/api/users', body);
 }
 
@@ -537,7 +548,7 @@ export const userService = {
       lastName: input.lastName.trim(),
       nameAr: input.nameAr.trim(),
       nameEn: input.nameEn.trim() || `${input.firstName} ${input.lastName}`.trim(),
-      username: input.username.trim().toLowerCase(),
+      username: signInName(input),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
       address: input.address.trim(),
@@ -559,7 +570,7 @@ export const userService = {
 
     /* Hybrid: the sign-in record on the server first, so the person can really sign in (and a refused email, for
        example one used at another business, stops here before anything changes on this device). */
-    await pushUserToServer(created, null, input.password);
+    await pushUserToServer(created, null, input.password, input.passkey);
     users = [created, ...users];
     return created;
   },
@@ -612,7 +623,7 @@ export const userService = {
       lastName: input.lastName.trim(),
       nameAr: input.nameAr.trim(),
       nameEn: input.nameEn.trim(),
-      username: input.username.trim().toLowerCase(),
+      username: signInName(input),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
       address: input.address.trim(),
@@ -629,7 +640,7 @@ export const userService = {
       updatedAt: timestamp(),
     };
 
-    await pushUserToServer(updated, existing.email, input.password);
+    await pushUserToServer(updated, existing.email || null, input.password, input.passkey, existing.username);
     users = users.map((user) => (user.id === id ? updated : user));
     return updated;
   },
@@ -657,7 +668,7 @@ export const userService = {
     }
 
     const updated: User = { ...existing, status, updatedAt: timestamp() };
-    await pushUserToServer(updated, existing.email);
+    await pushUserToServer(updated, existing.email || null, undefined, undefined, existing.username);
     users = users.map((user) => (user.id === id ? updated : user));
     return updated;
   },
