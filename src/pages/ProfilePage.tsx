@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { userService, safeCall } from '@/services';
-import { KeyRound, Mail, Save, Smartphone } from 'lucide-react';
+import { KeyRound, Save } from 'lucide-react';
 import {
   Alert,
   Avatar,
@@ -40,9 +40,10 @@ export default function ProfilePage() {
 
   /* The personal details are edited here, confirmed in a dialog that lists every change, then saved and re-read. */
   /* The same fields, from the same record, as Users → Edit (one Name, mobile, email). */
-  type Personal = { name: string; email: string; phone: string };
+  type Personal = { name: string; email: string; phone: string; username: string };
   const fromUser = (): Personal => ({
     name: user?.nameEn || user?.nameAr || `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim(), email: user?.email ?? '', phone: user?.phone ?? '',
+    username: user?.username ?? '',
   });
   const [personal, setPersonal] = useState<Personal>(fromUser);
   const [reviewing, setReviewing] = useState(false);
@@ -54,8 +55,10 @@ export default function ProfilePage() {
   const original = fromUser();
   const changes = (Object.keys(personal) as (keyof Personal)[]).filter((k) => personal[k].trim() !== original[k].trim());
   const fieldLabel: Record<keyof Personal, string> = {
-    name: t('users.fields.name'), email: t('profile.fields.email'), phone: t('profile.fields.mobile'),
+    name: t('users.fields.name'), email: t('profile.fields.email'), phone: t('profile.fields.mobile'), username: t('profile.fields.username'),
   };
+  const usernameOk = /^[a-z0-9._@+-]{3,40}$/.test(personal.username.trim().toLowerCase());
+  const phoneValid = !personal.phone.trim() || /^(?:\+?966|0)?5\d{8}$/.test(personal.phone.replace(/[\s-]/g, ''));
 
   async function savePersonal() {
     if (!user) return;
@@ -69,10 +72,10 @@ export default function ProfilePage() {
     const u = current.data;
     const name = personal.name.trim().replace(/\s+/g, ' ');
     if (!name) { setSavingPersonal(false); toast.error(t('profile.saveFailed'), t('users.fields.nameRequired')); return; }
-    const phoneOk = !personal.phone.trim() || /^(?:\+?966|0)?5\d{8}$/.test(personal.phone.replace(/[\s-]/g, ''));
-    if (!phoneOk) { setSavingPersonal(false); toast.error(t('profile.saveFailed'), t('users.invalid.phone')); return; }
+    if (!phoneValid) { setSavingPersonal(false); toast.error(t('profile.saveFailed'), t('users.invalid.phone')); return; }
+    if (!usernameOk) { setSavingPersonal(false); toast.error(t('profile.saveFailed'), t('users.invalid.username')); return; }
     const [firstWord, ...rest] = name.split(' ');
-    const named = { firstName: firstWord ?? '', lastName: rest.join(' '), nameAr: name, nameEn: name, email: personal.email, phone: personal.phone.trim() };
+    const named = { firstName: firstWord ?? '', lastName: rest.join(' '), nameAr: name, nameEn: name, email: personal.email, phone: personal.phone.trim(), username: personal.username.trim().toLowerCase() };
     const result = await safeCall(() => userService.saveOwnProfile(user.id, named));
     setSavingPersonal(false);
     if (!result.ok) {
@@ -116,7 +119,7 @@ export default function ProfilePage() {
         <p className="text-sm text-ink-500">{t('profile.description')}</p>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
         {/* Identity summary */}
         <Card>
           <CardBody className="space-y-3 text-center">
@@ -134,74 +137,66 @@ export default function ProfilePage() {
           </CardBody>
         </Card>
 
-        <div className="space-y-3">
-          {/* Personal */}
+        <div className="min-w-0 space-y-3">
+          {/* Personal — same fields, same record, same layout as Users → Edit */}
           <Card>
-            <CardBody className="space-y-3">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
-                {t('profile.sections.personal')}
-              </h2>
+            <CardBody className="space-y-4">
+              <section className="space-y-3">
+                <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('profile.sections.personal')}</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label={t('users.fields.name')} required>
+                    <Input inputSize="sm" value={personal.name} onChange={(e) => setPersonal((p) => ({ ...p, name: e.target.value }))} data-testid="profile-name" />
+                  </FormField>
+                  <FormField label={t('users.fields.employeeId')}>
+                    <Input inputSize="sm" dir="ltr" value={user.employeeId || '—'} readOnly disabled />
+                  </FormField>
+                </div>
+              </section>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label={t('users.fields.name')} className="sm:col-span-2">
-                  <Input inputSize="sm" value={personal.name} onChange={(e) => setPersonal((p) => ({ ...p, name: e.target.value }))} data-testid="profile-name" />
-                </FormField>
-                <FormField label={t('profile.fields.email')} hint={t('profile.emailLocked')}>
-                  {/* The email is the sign-in identity: changed only through a verified change, never typed here. */}
-                  <Input inputSize="sm" dir="ltr" value={personal.email} readOnly disabled />
-                </FormField>
-                <FormField label={t('profile.fields.mobile')}>
-                  <Input inputSize="sm" dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={personal.phone} onChange={(e) => setPersonal((p) => ({ ...p, phone: e.target.value }))} />
-                </FormField>
-              </div>
+              <section className="space-y-3 border-t border-ink-100 pt-4">
+                <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('profile.sections.contact')}</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label={t('profile.fields.mobile')} error={phoneValid ? undefined : t('users.invalid.phone')}>
+                    <Input inputSize="sm" dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={personal.phone} onChange={(e) => setPersonal((p) => ({ ...p, phone: e.target.value }))} data-testid="profile-phone" />
+                  </FormField>
+                  <FormField label={t('profile.fields.email')} hint={t('profile.emailLocked')}>
+                    {/* The email is the sign-in identity: changed only through a verified change, never typed here. */}
+                    <Input inputSize="sm" dir="ltr" value={personal.email} readOnly disabled />
+                  </FormField>
+                </div>
+              </section>
 
-              <div className="flex justify-end">
-                <Button size="sm" leadingIcon={<Save />} disabled={changes.length === 0} onClick={() => setReviewing(true)}>
+              <section className="space-y-3 border-t border-ink-100 pt-4">
+                <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('profile.sections.account')}</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label={t('profile.fields.username')} error={usernameOk ? undefined : t('users.invalid.username')} hint={t('profile.usernameHint')}>
+                    <Input inputSize="sm" dir="ltr" autoCapitalize="none" value={personal.username} onChange={(e) => setPersonal((p) => ({ ...p, username: e.target.value.toLowerCase() }))} data-testid="profile-username" />
+                  </FormField>
+                  <FormField label={t('profile.fields.role')}>
+                    <Input inputSize="sm" value={role ? nameOf(role) : '—'} readOnly disabled />
+                  </FormField>
+                </div>
+                <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                  <div className="flex justify-between gap-3 rounded-md bg-ink-50 px-3 py-2">
+                    <dt className="text-ink-500">{t('profile.fields.branch')}</dt>
+                    <dd className="font-medium text-ink-800">{activeBranch ? nameOf(activeBranch) : '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 rounded-md bg-ink-50 px-3 py-2">
+                    <dt className="text-ink-500">{t('profile.fields.status')}</dt>
+                    <dd><StatusBadge status={user.status === 'active' ? 'active' : 'inactive'} /></dd>
+                  </div>
+                  <div className="flex justify-between gap-3 rounded-md bg-ink-50 px-3 py-2">
+                    <dt className="text-ink-500">{t('profile.fields.lastLogin')}</dt>
+                    <dd className="font-medium text-ink-800">{user.lastActiveAt ? formatDate(user.lastActiveAt, { language, withTime: true }) : '—'}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <div className="flex justify-end border-t border-ink-100 pt-3">
+                <Button size="sm" leadingIcon={<Save />} disabled={changes.length === 0 || !phoneValid || !usernameOk} onClick={() => setReviewing(true)} data-testid="profile-save">
                   {t('profile.save')}
                 </Button>
               </div>
-            </CardBody>
-          </Card>
-
-          {/* Account */}
-          <Card>
-            <CardBody className="space-y-3">
-              <h2 className="text-2xs font-semibold uppercase tracking-wider text-ink-400">
-                {t('profile.sections.account')}
-              </h2>
-
-              <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                <div className="flex justify-between gap-3 border-b border-dashed border-ink-200 pb-2">
-                  <dt className="text-ink-500">{t('profile.fields.username')}</dt>
-                  <dd className="font-medium text-ink-800" dir="ltr">
-                    {user.username}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 border-b border-dashed border-ink-200 pb-2">
-                  <dt className="text-ink-500">{t('profile.fields.role')}</dt>
-                  <dd className="font-medium text-ink-800">{role ? nameOf(role) : '—'}</dd>
-                </div>
-                <div className="flex justify-between gap-3 border-b border-dashed border-ink-200 pb-2">
-                  <dt className="text-ink-500">{t('profile.fields.branch')}</dt>
-                  <dd className="font-medium text-ink-800">
-                    {activeBranch ? nameOf(activeBranch) : '—'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 border-b border-dashed border-ink-200 pb-2">
-                  <dt className="text-ink-500">{t('profile.fields.status')}</dt>
-                  <dd>
-                    <StatusBadge status={user.status === 'active' ? 'active' : 'inactive'} />
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-ink-500">{t('profile.fields.lastLogin')}</dt>
-                  <dd className="font-medium text-ink-800">
-                    {user.lastActiveAt
-                      ? formatDate(user.lastActiveAt, { language, withTime: true })
-                      : '—'}
-                  </dd>
-                </div>
-              </dl>
             </CardBody>
           </Card>
 
@@ -219,20 +214,6 @@ export default function ProfilePage() {
                   hint: t('profile.security.passwordHint'),
                   action: t('profile.security.changePassword'),
                   onClick: () => setChangingPassword(true),
-                },
-                {
-                  icon: Mail,
-                  label: t('profile.fields.email'),
-                  hint: user.email,
-                  action: t('profile.security.changeEmail'),
-                  onClick: () => toast.info(t('profile.security.changeEmail')),
-                },
-                {
-                  icon: Smartphone,
-                  label: t('profile.fields.mobile'),
-                  hint: user.phone || '—',
-                  action: t('profile.security.changeMobile'),
-                  onClick: () => toast.info(t('profile.security.changeMobile')),
                 },
               ].map((row) => {
                 const Icon = row.icon;
@@ -317,7 +298,7 @@ export default function ProfilePage() {
           </>
         }
       >
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <FormField label={t('profile.security.current')} required>
             <PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} />
           </FormField>

@@ -1197,6 +1197,7 @@ export const ar: Dictionary = {
       devHint: 'للاختبار، الرمز هو ١٢٣٤.',
       invalid: 'رمز التحقق غير صحيح. حاول مرة أخرى.',
       verified: 'تم التحقق من الحساب',
+      settingUp: 'جارٍ تجهيز منشأتك… (حتى دقيقة)',
       verifying: 'جارٍ التحقق…',
       notReceived: 'لم يصلك الرمز؟',
       resend: 'إعادة إرسال الرمز',
@@ -1428,8 +1429,10 @@ export const ar: Dictionary = {
     saveFailed: 'تعذّر حفظ بياناتك',
     title: 'الملف الشخصي',
     description: 'إدارة بيانات حسابك.',
+    usernameHint: 'يُستخدم لتسجيل الدخول وللدخول السريع على نقطة البيع. يجب أن يكون فريدًا.',
     sections: {
       personal: 'البيانات الشخصية',
+      contact: 'التواصل',
       account: 'بيانات الحساب',
       security: 'الأمان',
       preferences: 'التفضيلات',

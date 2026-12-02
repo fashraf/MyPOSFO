@@ -585,20 +585,32 @@ export const userService = {
    * The signed-in person's own name and mobile on the server sign-in record (hybrid and api modes). Without it a name
    * changed on the Profile page lived only in the users list, and the server's name came back on the next sign-in.
    */
-  async saveOwnProfileOnServer(input: { nameEn: string; nameAr: string; phone: string }): Promise<void> {
+  async saveOwnProfileOnServer(input: { nameEn: string; nameAr: string; phone: string; username?: string }): Promise<void> {
     if (DATA_SOURCE === 'mock') return;
-    await api.put('/api/business/me', { nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim(), phone: input.phone.trim() });
+    await api.put('/api/business/me', {
+      nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim(), phone: input.phone.trim(),
+      ...(input.username ? { username: input.username.trim().toLowerCase() } : {}),
+    });
   },
 
   /**
    * My own name and mobile: saved on the server first (anyone may change their own, no Users permission needed),
    * then the same record here, so Profile, Users → Edit and every device show one value.
    */
-  async saveOwnProfile(id: string, input: { firstName: string; lastName: string; nameAr: string; nameEn: string; phone: string }): Promise<User> {
-    await userService.saveOwnProfileOnServer(input);
+  async saveOwnProfile(id: string, input: { firstName: string; lastName: string; nameAr: string; nameEn: string; phone: string; username?: string }): Promise<User> {
     const existing = users.find((u) => u.id === id);
     if (!existing) throw notFound('User', id);
-    const updated: User = { ...existing, firstName: input.firstName, lastName: input.lastName, nameAr: input.nameAr, nameEn: input.nameEn, phone: input.phone, updatedAt: timestamp() };
+    const username = (input.username ?? existing.username ?? '').trim().toLowerCase();
+    if (username !== (existing.username ?? '').toLowerCase()) {
+      if (!/^[a-z0-9._@+-]{3,40}$/.test(username)) {
+        throw new HttpError({ status: 400, code: 'validation', message: 'Username: 3–40 characters: letters, numbers, dot, dash or underscore.', fieldErrors: { username: ['3–40 characters: letters, numbers, dot, dash or underscore.'] } });
+      }
+      if (users.some((u) => u.id !== id && (u.username ?? '').toLowerCase() === username)) {
+        throw new HttpError({ status: 409, code: 'username_taken', message: 'This username is already used by someone else.', fieldErrors: { username: ['This username is already used by someone else.'] } });
+      }
+    }
+    await userService.saveOwnProfileOnServer({ ...input, username: username !== (existing.username ?? '').toLowerCase() ? username : undefined });
+    const updated: User = { ...existing, firstName: input.firstName, lastName: input.lastName, nameAr: input.nameAr, nameEn: input.nameEn, phone: input.phone, username: username || existing.username, updatedAt: timestamp() };
     users = users.map((u) => (u.id === id ? updated : u));
     invalidate('users');
     return updated;

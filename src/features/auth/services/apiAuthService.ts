@@ -35,6 +35,8 @@ interface ChallengeResponse {
 
 /* Kept in memory only, for "Send a new code" (step one checks the password again). */
 let pendingPassword: string | undefined;
+/* The sign-up form, kept in memory only, so "Send a new code" can ask again. */
+let pendingDraft: RegistrationDraft | undefined;
 
 type LoginResponse = ChallengeResponse | SessionResponse;
 
@@ -181,16 +183,17 @@ export const apiAuthService = {
     /* Only reachable in two-step mode, where a challenge exists to replace. */
     /* A resend issues a fresh challenge rather than re-sending the old code.
        The previous one stops working, which is the point of it being one-time. */
+    if (pending.purpose === 'register' && pendingDraft) return apiAuthService.register(pendingDraft);
     return apiAuthService.requestOtp(pending.destination, pending.purpose, pendingPassword) as Promise<PendingVerification>;
   },
 
-  async verifyOtp(_pending: PendingVerification, code: string): Promise<AuthSession> {
+  async verifyOtp(pending: PendingVerification, code: string): Promise<AuthSession> {
     if (!pendingChallengeId) {
       throw new Error('No sign-in is in progress. Request a code first.');
     }
 
     const session = await api.post<SessionResponse>(
-      '/api/auth/verify',
+      pending.purpose === 'register' ? '/api/auth/register/verify' : '/api/auth/verify',
       /* Remembered sessions are kept by the server for months and renewed on use. */
       { challengeId: pendingChallengeId, code, rememberMe: tokenStore.rememberMe },
       { anonymous: true },
@@ -198,6 +201,7 @@ export const apiAuthService = {
 
     pendingChallengeId = null;
     pendingPassword = undefined;
+    pendingDraft = undefined;
     tokenStore.setSession(session.accessToken, session.expiresAtUtc, session.refreshToken);
 
     return toSession(session.user);
@@ -211,13 +215,12 @@ export const apiAuthService = {
    * one and the code the person receives would already be dead.
    */
   async register(draft: RegistrationDraft): Promise<PendingVerification> {
-    const response = await api.post<ChallengeResponse & { userId: string }>(
-      '/api/auth/register',
-      draft,
-      { anonymous: true },
-    );
+    /* Step 1: nothing is created yet; the server emails a code. Step 2 (verifyOtp, purpose "register") creates the
+       business as its own new client and signs the owner in to it. */
+    const response = await api.post<ChallengeResponse>('/api/auth/register', draft, { anonymous: true });
 
     pendingChallengeId = response.challengeId;
+    pendingDraft = draft;
 
     const email = draft.owner.email.trim();
 

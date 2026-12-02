@@ -141,7 +141,7 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
               disabled={code.length < 4}
               onClick={() => verify(code)}
             >
-              {verifying ? t('auth.otp.verifying') : t('auth.otp.verify')}
+              {verifying ? t(purpose === 'register' ? 'auth.otp.settingUp' : 'auth.otp.verifying') : t('auth.otp.verify')}
             </Button>
 
             <div className="flex items-center justify-center gap-1.5 text-sm text-ink-500">
