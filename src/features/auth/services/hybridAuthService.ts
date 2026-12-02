@@ -31,8 +31,8 @@ const s = (v: unknown) => (v === null || v === undefined ? '' : String(v));
  * reload, so a name, email, mobile or branch is never the browser's guess. What only the browser keeps for a person
  * (staff file, extra permissions) is kept, matched by the person's server id.
  */
-async function syncBusiness(): Promise<void> {
-  const business = await api.get<Business>('/api/business');
+async function syncBusiness(fetched?: Promise<Business>): Promise<void> {
+  const business = await (fetched ?? api.get<Business>('/api/business'));
   patchSlice<{ users: AnyRow[]; branches: AnyRow[]; branchSettings?: Record<string, Record<string, unknown>> }>('access', (current) => {
     const localUsers = new Map((current.users ?? []).map((u) => [String(u.id), u]));
     const localBranches = new Map((current.branches ?? []).map((b) => [String(b.id), b]));
@@ -104,10 +104,13 @@ async function attach(session: AuthSession): Promise<AuthSession> {
      unless it still holds orders taken offline that belong to someone else (they stay until that person signs in). */
   const oldWaiting = (peekStoredSlice(HYBRID_TENANT, 'outbox') as { items?: unknown[] } | undefined)?.items?.length ?? 0;
   if (space !== HYBRID_TENANT && (adopted || oldWaiting === 0)) forgetStoredCopies([HYBRID_TENANT]);
+  /* The business is fetched while the store loads (faster start, APP-MOD-02), and applied after it, so the store
+     cannot bring back old copies of people, branches or the profile. */
+  const business = api.get<Business>('/api/business');
+  business.catch(() => undefined);
   /* Every module not yet in its own server tables is loaded from (and saved to) the server store. */
   await startServerStore();
-  /* The business, branches and people from the database (after the store, so the store cannot bring back old copies). */
-  await syncBusiness().catch(() => undefined);
+  await syncBusiness(business).catch(() => undefined);
   /* The person signed in is the server's user id (the list above uses the server's ids). */
   const access = captureSlice('access') as { users?: { id: string; email?: string }[] } | undefined;
   const byId = access?.users?.find((u) => u.id === session.userId);

@@ -348,3 +348,14 @@
 @media (prefers-reduced-motion: reduce) {
   .blink-alert { animation: none; box-shadow: 0 0 0 3px rgb(220 38 38 / 0.5); }
 }
+
+/* Light mode for small tills (see src/lib/liteMode.ts): same look, no expensive effects. */
+.lite *, .lite *::before, .lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  scroll-behavior: auto !important;
+}
+.lite [class*="shadow"] { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important; }
