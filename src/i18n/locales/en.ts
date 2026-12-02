@@ -98,6 +98,7 @@ export const en = {
     sortDescending: 'Sort descending',
   },
   states: {
+    updateDescription: 'This screen could not load. Tap Retry to load the latest version of the app.',
     emptyTitle: 'Nothing here yet',
     emptyDescription: 'Once you add something, it will show up here.',
     errorTitle: 'Something went wrong',
@@ -2103,6 +2104,7 @@ export const en = {
     toast: { recorded: 'Settlement recorded', failed: 'Could not record the settlement' },
   },
   pnl: {
+    exported: 'The statement was saved as a CSV file.',
     title: 'Profit and loss',
     description: 'What the business earned and spent in the period.',
     revenue: 'Revenue',

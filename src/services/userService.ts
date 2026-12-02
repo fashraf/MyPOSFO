@@ -1,5 +1,5 @@
 import { DATA_SOURCE, HYBRID_TENANT, SERVER_CORE, USE_MOCKS } from '@/config/env';
-import { api } from './apiClient';
+import { api, refreshSession } from './apiClient';
 import { branchApi, userApi, userWriteApi, type BranchRow, type SaveBranchBody } from './api';
 import { toUser } from './mappers/adminMappers';
 import { invalidate } from './dataVersion';
@@ -127,6 +127,8 @@ export const branchService = {
 
     /* Connected to a server: the branch is created in the business's database, and keeps the server's number. */
     const serverId = SERVER_CORE ? (await api.post<{ branchId: string }>('/api/business/branches', body)).branchId : null;
+    /* The sign-in token lists the branches you may open; renew it so the new branch opens at once (DASH-MAJ-05). */
+    if (serverId) await refreshSession().catch(() => false);
 
     const now = timestamp();
     const created: Branch = {
@@ -146,7 +148,7 @@ export const branchService = {
     /* The owner works everywhere, so a new branch is theirs at once. */
     const ownerRole = roles.find((role) => role.kind === 'owner');
     users = users.map((user) =>
-      user.roleId === ownerRole?.id ? { ...user, branchIds: [...user.branchIds, created.id] } : user,
+      user.roleId === ownerRole?.id || user.id === currentMockUserId() ? { ...user, branchIds: [...user.branchIds, created.id] } : user,
     );
 
     invalidate('branches');
@@ -586,6 +588,20 @@ export const userService = {
   async saveOwnProfileOnServer(input: { nameEn: string; nameAr: string; phone: string }): Promise<void> {
     if (DATA_SOURCE === 'mock') return;
     await api.put('/api/business/me', { nameEn: input.nameEn.trim(), nameAr: input.nameAr.trim(), phone: input.phone.trim() });
+  },
+
+  /**
+   * My own name and mobile: saved on the server first (anyone may change their own, no Users permission needed),
+   * then the same record here, so Profile, Users → Edit and every device show one value.
+   */
+  async saveOwnProfile(id: string, input: { firstName: string; lastName: string; nameAr: string; nameEn: string; phone: string }): Promise<User> {
+    await userService.saveOwnProfileOnServer(input);
+    const existing = users.find((u) => u.id === id);
+    if (!existing) throw notFound('User', id);
+    const updated: User = { ...existing, firstName: input.firstName, lastName: input.lastName, nameAr: input.nameAr, nameEn: input.nameEn, phone: input.phone, updatedAt: timestamp() };
+    users = users.map((u) => (u.id === id ? updated : u));
+    invalidate('users');
+    return updated;
   },
 
   async update(id: string, input: UserInput): Promise<User> {

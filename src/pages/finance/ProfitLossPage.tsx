@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { saveTextFile } from '@/lib/saveFile';
+import { toCsv } from '@/components/ui/DataTools';
+import { useToast } from '@/contexts/ToastContext';
 import { Printer } from 'lucide-react';
 import {
   Alert,
@@ -99,6 +102,7 @@ function StatementSection({ label }: { label: ReactNode }) {
 }
 
 export default function ProfitLossPage() {
+  const toast = useToast();
   const { t } = useTranslation();
   const { language } = useI18n();
   const { activeBranch } = useSession();
@@ -177,6 +181,23 @@ export default function ProfitLossPage() {
     };
   }, [entries, sales, month, scopeOn, activeBranch]);
 
+  /* A CSV file of the statement (DASH-MOD-02: the button only opened the print dialog, which phones and the app do not show). */
+  async function exportStatement() {
+    const sar = (h: number) => (h / 100).toFixed(2);
+    const rows: Record<string, unknown>[] = [
+      { line: 'Sales (net of VAT)', amount: sar(statement.salesH) },
+      { line: 'Returns', amount: sar(-statement.returnsH) },
+      { line: 'Net revenue', amount: sar(statement.netRevenueH) },
+      { line: 'Cost of goods sold', amount: sar(-statement.cogsH) },
+      { line: 'Gross profit', amount: sar(statement.grossProfitH) },
+      ...statement.operating.map((o) => ({ line: `Operating expense ${o.code}`, amount: sar(-o.amountH) })),
+      { line: 'Net profit', amount: sar(statement.netProfitH) },
+      { line: 'Orders', amount: statement.orders },
+    ];
+    await saveTextFile(`profit-and-loss-${month}.csv`, 'text/csv;charset=utf-8', `\uFEFF${toCsv(rows, ['line', 'amount'])}`);
+    toast.success(t('pnl.exported'));
+  }
+
   if (loading) return <LoadingState className="py-20" />;
 
   return (
@@ -193,7 +214,7 @@ export default function ProfitLossPage() {
               onChange={setMonth}
               options={recentMonths().map((value) => ({ value, label: value }))}
             />
-            <Button variant="outline" leadingIcon={<Printer />} onClick={() => window.print()}>
+            <Button variant="outline" leadingIcon={<Printer />} onClick={() => void exportStatement()} data-testid="pnl-export">
               {t('pnl.export')}
             </Button>
           </>

@@ -1,3 +1,4 @@
+import { DATA_SOURCE } from '@/config/env';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
@@ -154,9 +155,12 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
               </button>
             </div>
 
-            <Alert tone="tip" compact>
-              {t('auth.otp.devHint')}
-            </Alert>
+            {/* Only the offline demo uses 1234 (APP-MAJ-04: the hint showed while real emailed codes were required). */}
+            {DATA_SOURCE === 'mock' && (
+              <Alert tone="tip" compact>
+                {t('auth.otp.devHint')}
+              </Alert>
+            )}
           </>
         )}
       </div>

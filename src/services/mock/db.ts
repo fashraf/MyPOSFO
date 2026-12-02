@@ -197,6 +197,24 @@ export function activateTenant(tenantId: string): void {
   for (const listener of [...listeners]) listener(tenantId);
 }
 
+/**
+ * Remove saved copies that must not be shown again: older storage versions and, when given, named tenants
+ * (the old shared copy that started from the demo business).
+ */
+export function forgetStoredCopies(tenantIds: string[]): number {
+  const store = storage();
+  if (!store) return 0;
+  const current = `${PREFIX}.v${MOCK_SCHEMA_VERSION}.`;
+  const doomed = new Set(tenantIds.map((id) => keyFor(id)));
+  let removed = 0;
+  for (let i = store.length - 1; i >= 0; i -= 1) {
+    const key = store.key(i);
+    if (!key || !key.startsWith(`${PREFIX}.`)) continue;
+    if (!key.startsWith(current) || doomed.has(key)) { store.removeItem(key); removed += 1; }
+  }
+  return removed;
+}
+
 /** Is there saved data for this tenant in this browser? */
 export function hasStoredTenant(tenantId: string): boolean {
   return read(tenantId) !== null;
@@ -341,6 +359,14 @@ export function captureSlice(name: string): unknown {
   const adapter = slices.get(name);
   if (adapter) return adapter.capture();
   return pending[name];
+}
+
+/** Start one module over from its empty starting point (the business's data was cleared on the server). */
+export function reseedSlice(name: string): void {
+  const adapter = slices.get(name);
+  if (adapter && activeTenant) adapter.seed(activeTenant);
+  else delete pending[name];
+  schedulePersist();
 }
 
 /** Put the server's copy in place. A slice whose service has not loaded yet gets it when it registers. */
