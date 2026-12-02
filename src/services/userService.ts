@@ -125,9 +125,12 @@ export const branchService = {
     await delay(300);
     validateBranch(body);
 
+    /* Connected to a server: the branch is created in the business's database, and keeps the server's number. */
+    const serverId = SERVER_CORE ? (await api.post<{ branchId: string }>('/api/business/branches', body)).branchId : null;
+
     const now = timestamp();
     const created: Branch = {
-      id: nextId('brn'),
+      id: serverId ?? nextId('brn'),
       code: body.code.trim().toUpperCase(),
       nameAr: body.nameAr.trim(),
       nameEn: body.nameEn.trim(),
@@ -161,6 +164,7 @@ export const branchService = {
     const existing = branches.find((branch) => branch.id === branchId);
     if (!existing) throw notFound('Branch', branchId);
     validateBranch(body, branchId);
+    if (SERVER_CORE && /^\d+$/.test(branchId)) await api.put(`/api/business/branches/${branchId}`, body);
 
     branches = branches.map((branch) =>
       branch.id === branchId

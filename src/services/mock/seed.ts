@@ -854,7 +854,35 @@ export function seedFor(tenantId: string | null | undefined): TenantSeed {
   const full = { ...seed, ingredients: ingredientsFor(id, seed.branches.map((b) => b.id)) };
   if (SAMPLE_ACTIVITY) return full;
   const clean = cleanStart(full);
-  return SERVER_CORE ? integerIds(clean) : clean;
+  return SERVER_CORE ? serverStart(integerIds(clean)) : clean;
+}
+
+/**
+ * Connected to a server: nothing from the demo business may appear. The business, its branches, people, products and
+ * customers all come from the server after sign-in; only the built-in roles, print groups and bill layouts (program
+ * defaults, not business data) stay.
+ */
+function serverStart(seed: TenantSeed): TenantSeed {
+  return {
+    ...seed,
+    company: {
+      ...seed.company,
+      nameEn: '', nameAr: '', description: '', logoUrl: null, crNumber: '', vatNumber: '', phone: '', email: '', website: '',
+      address: { street: '', district: '', city: '', postalCode: '', country: '' },
+      social: { instagram: '', facebook: '', x: '', tiktok: '', linkedin: '', youtube: '' },
+    },
+    branches: [],
+    users: [],
+    vendors: [],
+    staff: [],
+    categories: [],
+    catalog: [],
+    customers: [],
+    discounts: [],
+    kitchenOrders: [],
+    ingredients: [],
+    branchStockShare: {},
+  };
 }
 
 /**

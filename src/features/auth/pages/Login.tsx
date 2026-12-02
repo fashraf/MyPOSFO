@@ -154,6 +154,8 @@ export default function Login() {
                 if (identifier.trim() && password) void signIn(identifier, password);
               }}
             >
+              {/* Why sign-in did not work, in plain words from the server (no account, no password yet, wrong password, paused …). */}
+              {error && <Alert tone="danger" title={t('auth.signInFailed')} data-testid="signin-error">{error}</Alert>}
               <FormField label={t('auth.identifier')} required>
                 <Input
                   dir="ltr"
@@ -169,7 +171,7 @@ export default function Login() {
                 />
               </FormField>
 
-              <FormField label={t('auth.passwordLabel')} required error={error ?? undefined}>
+              <FormField label={t('auth.passwordLabel')} required>
                 <Input
                   dir="ltr"
                   type="password"

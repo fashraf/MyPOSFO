@@ -98,6 +98,18 @@ const ORIGIN_STYLES: Record<Exclude<PermissionOrigin, 'none'>, string> = {
   denied: 'bg-danger-50 text-danger-700 ring-danger-100',
 };
 
+/** Mobile: Saudi mobile in any common format; email: a real address; username: letters, numbers, . _ - (3+). */
+function checkContact(form: { phone: string; email: string; username: string }):
+  ['phone' | 'email' | 'username', 'users.invalid.phone' | 'users.invalid.email' | 'users.invalid.username'] | null {
+  const phone = form.phone.replace(/[\s-]/g, '');
+  if (phone && !/^(?:\+?966|0)?5\d{8}$/.test(phone)) return ['phone', 'users.invalid.phone'];
+  const email = form.email.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return ['email', 'users.invalid.email'];
+  const username = form.username.trim();
+  if (username && !/^[a-zA-Z0-9._@+-]{3,40}$/.test(username)) return ['username', 'users.invalid.username'];
+  return null;
+}
+
 function toDateInput(iso: string | null): string {
   return iso ? new Date(iso).toISOString().slice(0, 10) : '';
 }
@@ -311,6 +323,8 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
     if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) return failLocal('passkey', t('users.fields.passkeyRequired'));
     if (!form.name.trim()) return failLocal('name', t('users.fields.nameRequired'));
     if (!form.email.trim() && !form.phone.trim() && !form.username.trim()) return failLocal('email', t('users.signInRequired'));
+    const contactProblem = checkContact(form);
+    if (contactProblem) return failLocal(contactProblem[0], t(contactProblem[1]));
     if (form.password && form.password !== form.confirmPassword) return failLocal('confirmPassword', t('users.passwordMismatch'));
     if (mode === 'edit' && existing) {
       if (changeRows().length === 0) {
@@ -475,7 +489,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <FormField label={t('users.fields.name')} required error={errors.name ?? errors.nameEn ?? errors.firstName} className="sm:col-span-2">
                   <Input value={form.name} onChange={(e) => set('name', e.target.value)} autoComplete="name" data-testid="user-name" />
                 </FormField>
@@ -495,10 +509,12 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label={t('users.fields.phone')} error={errors.phone}>
-                  <Input dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+                  <Input dir="ltr" inputMode="tel" placeholder="05xxxxxxxx" value={form.phone} onChange={(e) => set('phone', e.target.value)}
+                         onBlur={() => { const p = checkContact({ ...form, email: '', username: '' }); if (p) setErrors((c) => ({ ...c, phone: t(p[1]) })); }} />
                 </FormField>
                 <FormField label={t('users.fields.email')} error={errors.email}>
-                  <Input type="email" dir="ltr" value={form.email} onChange={(e) => set('email', e.target.value)} />
+                  <Input type="email" dir="ltr" value={form.email} onChange={(e) => set('email', e.target.value)}
+                         onBlur={() => { const p = checkContact({ ...form, phone: '', username: '' }); if (p) setErrors((c) => ({ ...c, email: t(p[1]) })); }} />
                 </FormField>
                 <FormField label={t('users.fields.address')} showOptional className="sm:col-span-2">
                   <Input value={form.address} onChange={(e) => set('address', e.target.value)} />
@@ -521,7 +537,8 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   error={errors.username}
                   help={t('users.fields.usernameHint')}
                 >
-                  <Input dir="ltr" value={form.username} onChange={(e) => set('username', e.target.value)} />
+                  <Input dir="ltr" value={form.username} onChange={(e) => set('username', e.target.value)}
+                         onBlur={() => { const p = checkContact({ ...form, phone: '', email: '' }); if (p) setErrors((c) => ({ ...c, username: t(p[1]) })); }} />
                 </FormField>
 
                 <PasswordSection
