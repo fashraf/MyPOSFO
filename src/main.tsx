@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { lockViewport } from '@/lib/lockViewport';
 import { reloadForNewVersion } from '@/lib/lazyPage';
+import { applyLiteMode } from '@/lib/liteMode';
 
 /* Self-hosted fonts. Nothing is fetched from a CDN, so the app looks right
    offline, on a LAN-only Sunmi terminal, and behind a corporate firewall. */
@@ -29,6 +30,8 @@ lockViewport();
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadForNewVersion()) event.preventDefault();
 });
+
+applyLiteMode();
 
 createRoot(container).render(
   <StrictMode>
