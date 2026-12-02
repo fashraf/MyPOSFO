@@ -43,7 +43,9 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
       const session = await verifyOtp(value);
       setVerified(true);
 
-      if (purpose === 'login') {
+      /* On the server a verified sign-up is already signed in to its new business: straight in, where the
+         welcome tour takes over. */
+      if (purpose === 'login' || DATA_SOURCE !== 'mock') {
         /* Land wherever the role belongs — a cashier goes to the till. */
         window.setTimeout(() => navigate(session.landingPath, { replace: true }), 600);
         return;

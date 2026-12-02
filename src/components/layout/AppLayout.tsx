@@ -13,6 +13,9 @@ import { Header } from './Header';
 import { MobileNav } from './MobileNav';
 import { Sidebar } from './Sidebar';
 import { DemoBar } from '@/components/shell/DemoBar';
+import { HelpProvider } from '@/features/help/HelpContext';
+import { HelpPanel } from '@/features/help/HelpPanel';
+import { WelcomeTour } from '@/features/help/WelcomeTour';
 
 /**
  * The application shell: sidebar, header, scrolling content region, and the
@@ -37,6 +40,7 @@ export function AppLayout() {
   return (
     /* `pt-safe`: in a standalone (installed) app the status bar overlays the
        page, so the shell starts below it. The bottom inset is the bar's job. */
+    <HelpProvider>
     <div className="flex h-svh flex-col overflow-hidden bg-canvas pt-safe">
       <DemoBar />
       <div className="flex min-h-0 flex-1">
@@ -86,5 +90,8 @@ export function AppLayout() {
       </div>
       </div>
     </div>
+    <HelpPanel />
+    <WelcomeTour />
+    </HelpProvider>
   );
 }

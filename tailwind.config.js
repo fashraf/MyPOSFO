@@ -172,6 +172,11 @@ export default {
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
+        /* Gentle rise, used by the sign-in pillars and the Help center. */
+        fadeUp: {
+          from: { opacity: '0', transform: 'translateY(8px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 140ms ease-out',

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { PoweredByNazad } from '@/components/shell/PoweredByNazad';
-import { Brand } from '@/components/layout/Brand';
-import { AuthBrand } from '@/components/layout/BusinessMark';
+import { BarChart3, Boxes, Landmark, ShoppingCart, Truck, Users } from 'lucide-react';
+import { NAZAD_URL } from '@/components/shell/PoweredByNazad';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { useTranslation } from '@/i18n';
 import { Typewriter } from './Typewriter';
@@ -29,13 +28,24 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
 
   return (
     <div className="flex min-h-svh bg-ink-50">
-      {/* Brand panel — desktop only, deliberately understated */}
-      <aside className="relative hidden w-2/5 max-w-lg flex-col justify-between border-e border-ink-200 bg-surface p-10 lg:flex">
-        <AuthBrand brand={<Brand />} />
+      {/* Brand panel — desktop only. The sign-in page belongs to the platform, not to one business: the Nazad mark
+          sits on top (the size it had at the bottom), and the business's own logo only appears once signed in. */}
+      <aside className="relative hidden w-2/5 max-w-lg flex-col justify-between overflow-hidden border-e border-ink-200 bg-surface p-10 lg:flex">
+        {/* A soft brand glow behind the copy; decorative only. */}
+        <div aria-hidden className="pointer-events-none absolute -top-24 -end-24 h-72 w-72 rounded-full bg-[#1e3a8a]/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-20 h-80 w-80 rounded-full bg-brand-500/10 blur-3xl" />
 
-        <div className="space-y-3">
-          <h2 className="text-3xl font-semibold tracking-tight text-ink-900">
-            {t('auth.brandHeadline')}
+        <a href={NAZAD_URL} target="_blank" rel="noopener noreferrer" className="relative flex w-fit items-center gap-3" data-testid="auth-nazad">
+          <img src="/nazad-mark.svg" alt="Nazad" className="h-auto w-[120px] rounded-[22px] shadow-sm" />
+        </a>
+
+        <div className="relative space-y-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1e3a8a] px-3 py-1 text-xs font-semibold tracking-wide text-white" data-testid="more-than-pos">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
+            {t('auth.moreThanPos')}
+          </span>
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-ink-900">
+            {t('auth.brandHeadline2')}
           </h2>
 
           {/* The feature list types itself out rather than sitting as a static
@@ -55,25 +65,40 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             />
           </p>
 
-          <p className="max-w-sm text-md text-ink-500">{t('auth.brandBody')}</p>
+          <p className="max-w-sm text-md text-ink-500">{t('auth.brandBody2')}</p>
 
+          {/* What "more than a POS" means, at a glance. */}
+          <ul className="grid max-w-sm grid-cols-2 gap-2 pt-1">
+            {([
+              [ShoppingCart, 'pos'], [Truck, 'logistics'], [Boxes, 'inventory'],
+              [Users, 'team'], [BarChart3, 'finance'], [Landmark, 'zatca'],
+            ] as const).map(([Icon, key], i) => (
+              <li
+                key={key}
+                className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white/70 px-2.5 py-2 text-xs font-medium text-ink-700 motion-safe:animate-[fadeUp_.6s_ease-out_both]"
+                style={{ animationDelay: `${150 + i * 90}ms` }}
+              >
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#1e3a8a]/10 text-[#1e3a8a]">
+                  <Icon aria-hidden className="h-3.5 w-3.5" />
+                </span>
+                {t(`auth.pillars.${key}` as 'auth.pillars.pos')}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* The platform's mark (always Nazad, separate from the business's logo), small, in the page's bottom corner on
-            the reading-start side: bottom left in English, bottom right in Arabic. */}
-        <div className="space-y-3">
-          <PoweredByNazad variant="large" />
-          <p className="text-xs text-ink-400">
-            {t('common.version')} <span className="numeric">{APP_VERSION}</span>
-          </p>
-        </div>
+        <p className="relative text-xs text-ink-400">
+          {t('auth.trusted')} · {t('common.version')} <span className="numeric">{APP_VERSION}</span>
+        </p>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
         {/* A long business name shortens with "…"; the language button always stays whole (APP-MIN-01). */}
         <header className="flex items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <span className="min-w-0 flex-1 overflow-hidden lg:hidden [&_*]:min-w-0 [&_p]:truncate [&_span]:truncate">
-            <AuthBrand brand={<Brand />} />
+          {/* Phones and tablets: the Nazad mark and "More than a POS" up here; nothing at the bottom. */}
+          <span className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
+            <img src="/nazad-mark.svg" alt="Nazad" className="h-10 w-10 shrink-0 rounded-[10px]" />
+            <span className="truncate rounded-full bg-[#1e3a8a] px-2.5 py-0.5 text-2xs font-semibold text-white">{t('auth.moreThanPos')}</span>
           </span>
           <span className="ms-auto shrink-0">
             <LanguageSwitcher />
@@ -94,9 +119,6 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             </div>
 
             {footer && <div className="mt-5 text-center text-sm text-ink-500">{footer}</div>}
-
-            {/* Phones and tablets: the small Nazad mark under "Create a business account". */}
-            <PoweredByNazad variant="small" className="mx-auto mt-6 mb-4 lg:hidden" />
           </div>
         </div>
 

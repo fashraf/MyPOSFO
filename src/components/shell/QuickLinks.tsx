@@ -46,10 +46,10 @@ export function QuickLinks({ className }: { className?: string }) {
           data-testid="quick-links"
           aria-label={t('quickLinks.pages')}
           title={t('quickLinks.pages')}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-ink-200 bg-surface px-2.5 text-sm text-ink-600 shadow-xs transition-colors hover:border-ink-300 hover:text-ink-900 max-md:h-10 max-md:w-10 max-md:justify-center max-md:border-0 max-md:px-0 max-md:shadow-none"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-ink-200 bg-surface text-ink-600 shadow-xs transition-colors hover:border-ink-300 hover:text-ink-900 max-md:h-10 max-md:w-10 max-md:border-0 max-md:shadow-none"
         >
+          {/* Icon only: the tooltip and the label for screen readers carry the name. */}
           <Zap aria-hidden className="h-4 w-4 shrink-0" />
-          <span className="hidden lg:inline">{t('quickLinks.pages')}</span>
         </button>
       }
       items={items}
