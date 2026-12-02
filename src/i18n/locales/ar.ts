@@ -97,6 +97,7 @@ export const ar: Dictionary = {
     sortDescending: 'ترتيب تنازلي',
   },
   states: {
+    updateDescription: 'تعذّر تحميل هذه الشاشة. اضغط «إعادة المحاولة» لتحميل أحدث نسخة من التطبيق.',
     emptyTitle: 'لا يوجد شيء بعد',
     emptyDescription: 'بمجرّد إضافة عنصر سيظهر هنا.',
     errorTitle: 'حدث خطأ',
@@ -2087,6 +2088,7 @@ export const ar: Dictionary = {
     toast: { recorded: 'تم تسجيل التسوية', failed: 'تعذّر تسجيل التسوية' },
   },
   pnl: {
+    exported: 'حُفظت القائمة كملف CSV.',
     title: 'قائمة الدخل',
     description: 'ما حققته المنشأة وما أنفقته خلال الفترة.',
     revenue: 'الإيرادات',

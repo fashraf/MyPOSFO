@@ -175,8 +175,14 @@ export function CheckoutModal({
     }
   }, [mode, cashH, cardH, targetH]);
 
-  const shortfallH = Math.max(0, targetH - paidH);
-  const changeH = Math.max(0, paidH - targetH);
+  /* Cards are charged at most what is left to pay; change only ever comes from cash (DASH-MAJ-01: a card typed above
+     the total showed cash change with no cash handed over). */
+  const cardChargedH = mode === 'mixed' ? Math.min(cardH, targetH) : 0;
+  const shortfallH = Math.max(0, targetH - (mode === 'mixed' ? cardChargedH + cashH : paidH));
+  const changeH =
+    mode === 'cash' ? Math.max(0, cashH - targetH)
+    : mode === 'mixed' ? Math.max(0, cashH - Math.max(0, targetH - cardChargedH))
+    : 0;
 
   /* Credit is the only mode that needs a customer, and it must fit their
      remaining limit. Both are checked again in the service. */

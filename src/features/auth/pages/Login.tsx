@@ -38,7 +38,8 @@ export default function Login() {
     } catch {
       /* storage blocked */
     }
-    return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches ? 'pin' : 'password';
+    /* Everyone starts with email/mobile and password (a passkey is set by a manager first); the last choice on this device wins. */
+    return 'password';
   });
   const setMode = (next: Mode) => {
     setModeState(next);

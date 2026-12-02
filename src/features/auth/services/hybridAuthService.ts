@@ -1,5 +1,5 @@
 import { HYBRID_TENANT } from '@/config/env';
-import { activateTenant, captureSlice, hasStoredTenant, patchSlice, peekStoredSlice } from '@/services/mock/db';
+import { activateTenant, captureSlice, forgetStoredCopies, hasStoredTenant, patchSlice, peekStoredSlice } from '@/services/mock/db';
 import { hybridSpace } from '@/services/hybrid/clientSpace';
 import { setCurrentMockUser } from '@/services/mock/sessionRef';
 import { api, refreshSession } from '@/services/apiClient';
@@ -85,12 +85,13 @@ async function syncBusiness(): Promise<void> {
 }
 
 /** First time this business is opened on this device: bring along orders still waiting in the old shared copy. */
-function adoptWaitingOrders(email: string): void {
-  if (hybridSpace() === HYBRID_TENANT) return;
+function adoptWaitingOrders(email: string): boolean {
+  if (hybridSpace() === HYBRID_TENANT) return false;
   const oldAccess = peekStoredSlice(HYBRID_TENANT, 'access') as { users?: { email?: string }[] } | undefined;
-  if (!email || !oldAccess?.users?.some((u) => (u.email ?? '').trim().toLowerCase() === email)) return;
+  if (!email || !oldAccess?.users?.some((u) => (u.email ?? '').trim().toLowerCase() === email)) return false;
   const waiting = peekStoredSlice(HYBRID_TENANT, 'outbox') as { items?: unknown[] } | undefined;
   if (waiting?.items?.length) patchSlice<{ items: unknown[] }>('outbox', (current) => ({ items: [...(current.items ?? []), ...waiting.items!] }));
+  return true;
 }
 
 async function attach(session: AuthSession): Promise<AuthSession> {
@@ -98,7 +99,11 @@ async function attach(session: AuthSession): Promise<AuthSession> {
   const firstTime = !hasStoredTenant(space);
   activateTenant(space);
   const email = (session.email ?? '').trim().toLowerCase();
-  if (firstTime) adoptWaitingOrders(email);
+  const adopted = firstTime ? adoptWaitingOrders(email) : false;
+  /* The old shared copy (it started from the demo business) and older storage versions are deleted from the device,
+     unless it still holds orders taken offline that belong to someone else (they stay until that person signs in). */
+  const oldWaiting = (peekStoredSlice(HYBRID_TENANT, 'outbox') as { items?: unknown[] } | undefined)?.items?.length ?? 0;
+  if (space !== HYBRID_TENANT && (adopted || oldWaiting === 0)) forgetStoredCopies([HYBRID_TENANT]);
   /* Every module not yet in its own server tables is loaded from (and saved to) the server store. */
   await startServerStore();
   /* The business, branches and people from the database (after the store, so the store cannot bring back old copies). */

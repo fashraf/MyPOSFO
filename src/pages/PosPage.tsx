@@ -46,6 +46,7 @@ import type { User } from '@/types/permissions';
 import { NO_APPROVAL, resolveAutomatic } from '@/types/discounts';
 import type { DiscountApproval, DiscountableLine } from '@/types/discounts';
 import type { ResolvedDiscount } from '@/services';
+import { hybridSpace } from '@/services/hybrid/clientSpace';
 import { useSession } from '@/contexts/SessionContext';
 import { RestaurantClosedBanner } from '@/features/restaurant/RestaurantClosedBanner';
 import { useBranchSession } from '@/features/restaurant/shared';
@@ -98,6 +99,24 @@ function kitchenItemsFor(lines: SaleLine[], catalog: CatalogItem[], language: st
   });
 }
 
+/** Was the POS opened from Sales → Edit order (then the saved draft is not loaded over it)? */
+function editingFromSales(): boolean {
+  try { return Boolean((window.history.state?.usr as { editSaleId?: string } | undefined)?.editSaleId); } catch { return false; }
+}
+
+/** The discount an order was sold with, as a choice in the discount list while editing it. */
+function originalDiscount(sale: Sale): ResolvedDiscount {
+  const now = new Date().toISOString();
+  return {
+    discount: {
+      id: `original:${sale.id}`, nameAr: `الخصم الأصلي (فاتورة ${sale.invoiceNumber})`, nameEn: `Original discount (invoice ${sale.invoiceNumber})`,
+      description: '', type: 'fixed', value: sale.discountH, maxAmountH: 0, minOrderH: 0, applicability: 'all', appliesToIds: [], branchIds: [],
+      allowedRoleIds: [], requiresApprovalAboveH: 0, isAutomatic: false, createdAt: now, updatedAt: now,
+    } as unknown as ResolvedDiscount['discount'],
+    eligibility: { eligible: true, amountH: sale.discountH, capped: false, requiresApproval: false } as unknown as ResolvedDiscount['eligibility'],
+  };
+}
+
 export default function PosPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
@@ -123,7 +142,9 @@ export default function PosPage() {
   const paidBeforeH = editing ? editing.payments.reduce((sum, p) => sum + p.amountH, 0) : 0;
   /* One key per checkout attempt; a double-tapped Pay commits once. */
   const idempotencyKey = useRef<string>(uuidV4());
-  const cart = usePosCart();
+  /* The unpaid cart is kept per business, branch and person; an order being edited is not (it is reopened from Sales). */
+  const draftKey = user && activeBranch ? `pos.draft.${hybridSpace()}.${activeBranch.id}.${user.id}` : undefined;
+  const cart = usePosCart({ draftKey: editingFromSales() ? undefined : draftKey });
   const payment = useDisclosure();
   const scanRef = useRef<HTMLInputElement>(null);
 
@@ -224,7 +245,10 @@ export default function PosPage() {
         }),
       );
       if (cancelled || !result.ok) return;
-      setDiscounts(result.data);
+      /* Editing an order that had a discount: offer that same discount, at the amount it was sold with. */
+      const original = editing && editing.discountH > 0 ? originalDiscount(editing) : null;
+      setDiscounts(original ? [original, ...result.data] : result.data);
+      if (cart.discountId?.startsWith('original:')) return;
 
       /* Automatic discounts apply themselves. The cashier is told which one
          and why, but is never asked to remember it exists. */
@@ -250,7 +274,7 @@ export default function PosPage() {
     return () => {
       cancelled = true;
     };
-  }, [discountableLines, basketGrossH, role?.id, activeBranch?.id]);
+  }, [discountableLines, basketGrossH, role?.id, activeBranch?.id, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Keep the applied amount honest as the basket changes.
@@ -261,7 +285,7 @@ export default function PosPage() {
    * because it was granted for a different number.
    */
   useEffect(() => {
-    if (!cart.discountId) return;
+    if (!cart.discountId || cart.discountId.startsWith('original:')) return;
 
     const entry = discounts.find((candidate) => candidate.discount.id === cart.discountId);
 
@@ -362,7 +386,9 @@ export default function PosPage() {
         toast.warning(t('posEdit.kitchenStarted'));
         return;
       }
-      cart.load(result.data.lines, result.data.customerId);
+      cart.load(result.data.lines, result.data.customerId, {
+        discountH: result.data.discountH, discountId: result.data.discountH > 0 ? `original:${result.data.id}` : null,
+      });
       setEditing(result.data);
       setMobilePane('cart');
     })();
@@ -443,7 +469,7 @@ export default function PosPage() {
 
     const sale = saleResult.data;
 
-    if (cart.discountId) await discountService.recordUsage(cart.discountId);
+    if (cart.discountId && !cart.discountId.startsWith('original:')) await discountService.recordUsage(cart.discountId);
 
     /* Settling an existing balance is a separate collection, not part of the
        sale — it must land on the customer statement as its own line. */

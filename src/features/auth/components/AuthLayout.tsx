@@ -70,11 +70,12 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between px-5 py-3 sm:px-8">
-          <span className="lg:hidden">
+        {/* A long business name shortens with "…"; the language button always stays whole (APP-MIN-01). */}
+        <header className="flex items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <span className="min-w-0 flex-1 overflow-hidden lg:hidden [&_*]:min-w-0 [&_p]:truncate [&_span]:truncate">
             <AuthBrand brand={<Brand />} />
           </span>
-          <span className="ms-auto">
+          <span className="ms-auto shrink-0">
             <LanguageSwitcher />
           </span>
         </header>

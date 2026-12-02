@@ -22,15 +22,20 @@ with sync_playwright() as p:
     }""")
 
     pg.goto(B + "/profile"); pg.wait_for_timeout(1500)
-    inputs = pg.locator("main input")
-    if not inputs.nth(4).is_disabled(): fails.append("email field should be read-only")
-    inputs.nth(0).fill("Fahad"); inputs.nth(1).fill("Ashraf"); inputs.nth(3).fill("Fahad Ashraf")
+    # One Name field (same as Users → Edit), email read-only, mobile.
+    if not pg.locator("main input[type=email], main input[disabled]").first.is_disabled(): fails.append("email field should be read-only")
+    pg.get_by_test_id("profile-name").fill("Fahad Ashraf")
     pg.get_by_role("button", name="Save").first.click(); pg.wait_for_timeout(600)
     pg.get_by_role("button", name="Confirm and save").click(); pg.wait_for_timeout(1500)
     if "Could not save" in pg.locator("body").inner_text(): fails.append("save refused")
 
     pg.reload(); pg.wait_for_timeout(2500)
-    name = pg.locator("main input").nth(3).input_value()
+    name = pg.get_by_test_id("profile-name").input_value()
+    # Users → Edit shows the same name (one record).
+    me_id = pg.evaluate("async () => (await window.__pos.userService.current()).id")
+    pg.goto(B + f"/users/{me_id}/edit"); pg.wait_for_timeout(1500)
+    if pg.get_by_test_id("user-name").input_value() != "Fahad Ashraf": fails.append("Users → Edit shows a different name")
+    pg.goto(B + "/profile"); pg.wait_for_timeout(1200)
     if name != "Fahad Ashraf": fails.append(f"name after reload = {name!r}")
     if "Fahad Ashraf" not in pg.locator("aside").inner_text(): fails.append("sidebar still shows the old name")
     if errs: fails.append(f"page errors: {errs[:2]}")

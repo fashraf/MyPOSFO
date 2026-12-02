@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import { computeTotals, type SaleLine, type SaleLineComponent, type SaleLineModifier } from '@/types/sales';
 import { comboUnitPriceH, componentsCostH, componentsSignature } from '@/lib/combo';
 import type { CatalogItem } from '@/types/catalog';
@@ -25,7 +25,7 @@ export interface CartState {
 
 export type CartAction =
   | { type: 'add'; item: CatalogItem; modifiers?: SaleLineModifier[]; components?: SaleLineComponent[]; quantity?: number }
-  | { type: 'load'; lines: SaleLine[]; customerId: string | null }
+  | { type: 'load'; lines: SaleLine[]; customerId: string | null; discountH?: number; discountId?: string | null }
   | { type: 'setQuantity'; lineId: string; quantity: number }
   | { type: 'increment'; lineId: string }
   | { type: 'decrement'; lineId: string }
@@ -161,15 +161,39 @@ function reducer(state: CartState, action: CartAction): CartState {
 
     case 'load':
       /* Editing an order: start from exactly what was sold. */
-      return { ...EMPTY, lines: action.lines.map((line) => ({ ...line, discountH: 0 })), customerId: action.customerId };
+      /* …including its discount (DASH-MAJ-04: it was dropped, and the till asked for the discount again). */
+      return {
+        ...EMPTY, lines: action.lines.map((line) => ({ ...line, discountH: 0 })), customerId: action.customerId,
+        discountH: Math.max(0, action.discountH ?? 0), discountId: (action.discountH ?? 0) > 0 ? action.discountId ?? null : null,
+      };
 
     default:
       return state;
   }
 }
 
-export function usePosCart() {
-  const [state, dispatch] = useReducer(reducer, EMPTY);
+/** The unpaid cart of the till, kept on this device so a restart or a crash does not lose it (APP-MAJ-02). */
+function readDraft(key: string | undefined): CartState {
+  if (!key) return EMPTY;
+  try {
+    const raw = localStorage.getItem(key);
+    const draft = raw ? (JSON.parse(raw) as CartState) : null;
+    return draft && Array.isArray(draft.lines) ? { ...EMPTY, ...draft } : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+export function usePosCart(options: { draftKey?: string } = {}) {
+  const { draftKey } = options;
+  const [state, dispatch] = useReducer(reducer, draftKey, readDraft);
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      if (state.lines.length === 0 && !state.customerId) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify(state));
+    } catch { /* storage full or blocked: the cart still works, it is just not kept */ }
+  }, [draftKey, state]);
   const tax = useTax();
 
   const totals = useMemo(
@@ -186,7 +210,8 @@ export function usePosCart() {
     [],
   );
   const load = useCallback(
-    (lines: SaleLine[], customerId: string | null) => dispatch({ type: 'load', lines, customerId }),
+    (lines: SaleLine[], customerId: string | null, discount?: { discountH: number; discountId: string | null }) =>
+      dispatch({ type: 'load', lines, customerId, discountH: discount?.discountH, discountId: discount?.discountId }),
     [],
   );
   const increment = useCallback((lineId: string) => dispatch({ type: 'increment', lineId }), []);

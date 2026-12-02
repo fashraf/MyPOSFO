@@ -1,6 +1,6 @@
 import { api } from '@/services/apiClient';
 import { HttpError } from '@/services/http';
-import { captureSlice, onFlush, patchSlice, restoreSlice } from '@/services/mock/db';
+import { captureSlice, onFlush, patchSlice, reseedSlice, restoreSlice } from '@/services/mock/db';
 
 /**
  * Hybrid mode: every module that does not have its own server tables yet (discounts, inventory, expenses, payroll,
@@ -51,10 +51,14 @@ function read(name: Name): unknown {
   return Object.fromEntries(SALES_EXTRAS.map((k) => [k, sales[k]]));
 }
 
+/** Ayn's "Clear data" leaves this marker: every device starts that module over instead of sending its old copy back. */
+const isCleared = (data: unknown) => typeof data === 'object' && data !== null && (data as { __cleared?: unknown }).__cleared === true;
+
 function write(name: Name, data: unknown): void {
   applying = true;
   try {
-    if (name !== 'salesExtras') restoreSlice(name, data);
+    if (isCleared(data)) reseedSlice(name === 'salesExtras' ? 'sales' : name);
+    else if (name !== 'salesExtras') restoreSlice(name, data);
     else patchSlice<Record<string, unknown>>('sales', (current) => ({ ...current, ...(data as Record<string, unknown>) }));
   } finally {
     applying = false;

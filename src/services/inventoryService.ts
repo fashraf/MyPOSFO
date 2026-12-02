@@ -1,4 +1,5 @@
-import { USE_MOCKS } from '@/config/env';
+import { SERVER_CORE, USE_MOCKS } from '@/config/env';
+import { api } from './apiClient';
 import { inventoryApi } from './api';
 import { invalidate } from './dataVersion';
 import { activeBranchForStock } from './apiCatalogService';
@@ -84,6 +85,25 @@ export interface RecordMovementInput {
   actor?: string;
 }
 
+/* Connected to a server: stock and its history live in the business's database only (core.catalog_item +
+   core.stock_movement). The browser never keeps its own count or its own history (DASH-MAJ-02/03, DASH-MOD-01). */
+interface ServerMovement { id: string; itemId: string; kind: MovementKind; quantity: number; balanceAfter: number; unitCostH: number | null; reference: string | null; note: string | null; actor: string | null; at: string }
+const fromServer = (m: ServerMovement): StockMovement => ({
+  id: m.id, itemId: m.itemId, kind: m.kind, quantity: Number(m.quantity), balanceAfter: Number(m.balanceAfter), reference: m.reference ?? '',
+  note: m.note ?? '', unitCostH: m.unitCostH ?? 0, actor: m.actor ?? 'System', branchId: null, occurredAt: m.at, createdAt: m.at, updatedAt: m.at,
+});
+async function serverMovements(itemId: string | null, take: number): Promise<StockMovement[]> {
+  const q = new URLSearchParams({ take: String(take) });
+  if (itemId) q.set('itemId', itemId);
+  return (await api.get<ServerMovement[]>(`/api/stock/movements?${q.toString()}`)).map(fromServer);
+}
+/** After the server moved stock: fetch the catalog again so every screen shows the server's count. */
+async function refreshStock(): Promise<void> {
+  const { syncCatalog } = await import('./hybrid/serverCore');
+  await syncCatalog(true);
+  invalidate('inventory', 'catalog');
+}
+
 export const inventoryService = {
   /** The single write path for stock. Returns the movement it appended. */
   async record(input: RecordMovementInput): Promise<StockMovement | null> {
@@ -109,7 +129,8 @@ export const inventoryService = {
       updatedAt: now,
     };
 
-    movements = [movement, ...movements];
+    /* With a server the history is the server's (sales write it in the sale transaction); no second copy here. */
+    if (!SERVER_CORE) movements = [movement, ...movements];
     return movement;
   },
 
@@ -120,6 +141,7 @@ export const inventoryService = {
       return rows.map(toStockMovement);
     }
 
+    if (SERVER_CORE) return serverMovements(itemId, limit);
     await delay(180);
     return movements.filter((movement) => movement.itemId === itemId).slice(0, limit);
   },
@@ -143,6 +165,7 @@ export const inventoryService = {
         .slice(0, limit);
     }
 
+    if (SERVER_CORE) return serverMovements(null, limit);
     await delay(160);
     return movements.slice(0, limit);
   },
@@ -187,6 +210,16 @@ export const inventoryService = {
         message: `You cannot remove more than the ${item.stockQuantity} on hand.`,
         fieldErrors: { quantity: [`At most ${item.stockQuantity} can be removed.`] },
       });
+    }
+
+    if (SERVER_CORE) {
+      const done = await api.post<{ onHand: number }>('/api/stock/adjust', { itemId: input.itemId, quantity: input.quantity, reason: input.reason, note: input.note });
+      await refreshStock();
+      const now = timestamp();
+      return {
+        id: nextId('mov'), itemId: input.itemId, kind: 'adjustment', quantity: input.quantity, balanceAfter: Number(done.onHand), reference: input.reason,
+        note: input.note, unitCostH: item.costH, actor: input.actor, branchId: null, occurredAt: now, createdAt: now, updatedAt: now,
+      };
     }
 
     const movement = await inventoryService.record({
@@ -340,7 +373,16 @@ export const purchaseService = {
 
     purchases = [purchase, ...purchases];
 
-    for (const line of input.lines) {
+    /* With a server: the delivery's stock and cost change there, in one transaction; then every screen re-reads it. */
+    if (SERVER_CORE) {
+      await api.post('/api/stock/receive', {
+        reference: purchase.reference, vendorName: vendor.nameEn,
+        lines: input.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, unitCostH: line.unitCostH })),
+      });
+      await refreshStock();
+    }
+
+    for (const line of SERVER_CORE ? [] : input.lines) {
       const item = await catalogService.get(line.itemId);
 
       if (isProduct(item) && item.trackInventory) {
