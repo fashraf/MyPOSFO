@@ -820,6 +820,11 @@ export const en = {
     newDescription: 'Create an account and choose what it can access.',
     editTitle: 'Edit user',
     editDescription: 'Update this account and what it can access.',
+    invalid: {
+      phone: 'Enter a Saudi mobile number, e.g. 0551234567 or +966551234567.',
+      email: 'Enter a valid email address, e.g. name@company.sa.',
+      username: '3–40 characters: letters, numbers, dot, dash or underscore.',
+    },
     signInHint: 'Signs in with the email, the mobile or the username (any one). Quick sign-in on the till: username or mobile, then the 4-digit passkey.',
     signInRequired: 'Enter an email, a mobile number or a username so this person can sign in.',
     sections: {
@@ -1179,6 +1184,7 @@ export const en = {
     signIn: 'Sign in',
     signInTitle: 'Welcome back',
     signInSubtitle: 'Enter your email or mobile number to continue.',
+    signInFailed: 'You could not be signed in',
     passkeyWho: 'Username or mobile number',
     passkeyNeedsName: 'Enter your username or mobile number first, then the passkey.',
     identifier: 'Email or mobile number',

@@ -1,4 +1,5 @@
-import { USE_MOCKS } from '@/config/env';
+import { SERVER_CORE, USE_MOCKS } from '@/config/env';
+import { api } from './apiClient';
 import { billTemplateApi, companyApi } from './api';
 import type { BillTemplate, CompanyProfile } from '@/types/company';
 import { DEFAULT_BILL_TEMPLATE } from '@/types/company';
@@ -97,6 +98,16 @@ export const companyService = {
     }
 
     if (Object.keys(errors).length > 0) throw validationFailed(errors);
+
+    /* Connected to a server: the company profile is saved in the business's database first (it is what every device,
+       invoice and Ayn reads); the browser copy follows. */
+    if (SERVER_CORE) {
+      await api.put('/api/business/company', {
+        nameAr: input.nameAr.trim(), nameEn: input.nameEn.trim(), descriptionEn: input.description?.trim() || null, crNumber: cr || null, vatNumber: vat || null,
+        phone: input.phone.trim() || null, email: input.email.trim() || null, website: input.website.trim() || null,
+        street: input.address.street, district: input.address.district, city: input.address.city, postalCode: input.address.postalCode, country: input.address.country,
+      });
+    }
 
     profile = { ...profile, ...input, updatedAt: timestamp() };
     return profile;

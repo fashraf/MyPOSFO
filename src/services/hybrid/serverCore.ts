@@ -1,5 +1,5 @@
 import { pendingSales } from './outbox';
-import { HYBRID_TENANT } from '@/config/env';
+import { hybridSpace } from './clientSpace';
 import { api } from '@/services/apiClient';
 import { HttpError } from '@/services/http';
 import { invalidate } from '@/services/dataVersion';
@@ -51,7 +51,7 @@ function once(kind: keyof typeof FRESH_MS, work: () => Promise<void>): Promise<v
 
 /** Make sure the browser database of the hybrid business is the one loaded. */
 export function ensureHybridTenant(): void {
-  activateTenant(HYBRID_TENANT);
+  activateTenant(hybridSpace());
 }
 
 /* -------------------------------------------------------------------- catalog */

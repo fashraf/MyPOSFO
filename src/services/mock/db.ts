@@ -197,6 +197,16 @@ export function activateTenant(tenantId: string): void {
   for (const listener of [...listeners]) listener(tenantId);
 }
 
+/** Is there saved data for this tenant in this browser? */
+export function hasStoredTenant(tenantId: string): boolean {
+  return read(tenantId) !== null;
+}
+
+/** One saved slice of a tenant that is not the active one (for moving data between local copies). */
+export function peekStoredSlice(tenantId: string, name: string): unknown {
+  return read(tenantId)?.slices?.[name];
+}
+
 export function currentTenantId(): string | null {
   return activeTenant;
 }

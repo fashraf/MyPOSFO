@@ -11,7 +11,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useTranslation } from '@/i18n';
 import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
-import { tenantById } from '@/services/mock/tenants';
+import { useBusinessName } from '@/hooks/useBusinessName';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 /**
@@ -202,7 +202,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     setExpanded(current?.id ?? null);
   }, [open, sections, location.pathname]);
 
-  const tenant = tenantById(session?.tenantId);
+  const tenant = useBusinessName(session?.tenantId);
   const personName = user ? (lang === 'ar' ? user.nameAr : user.nameEn) : session?.displayName ?? '';
   const roleName = role ? (lang === 'ar' ? role.nameAr : role.nameEn) : '';
 
