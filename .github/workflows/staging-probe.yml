@@ -1,4 +1,4 @@
-# Temporary diagnostics: which Ayn build each address serves.
+# Temporary sanity probe of staging (nothing is created: wrong passwords and incomplete sign-ups only).
 name: Staging probe
 on:
   push:
@@ -9,13 +9,18 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Ayn builds
+      - name: Sanity
         run: |
-          for u in https://ayn.wateeq.com/ https://ayn.wateeq.com/index.html; do
-            echo "== $u"; curl -s -m 20 -D - -o page.html "$u" | grep -iE '^HTTP|cache-control|etag|last-modified|age:|cf-cache|server'
-            grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' page.html | head -2
-            grep -oE 'VITE_APP_VERSION[^,]*|v[0-9]+\.[0-9]+\.[0-9]+' page.html | head -2
-          done
-          js=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' page.html | head -1)
-          curl -s -m 20 "https://ayn.wateeq.com/$js" | grep -oE 'ayn-tabs-tray|ayn-users-messages|Emails & SMS|Sign-in details' | sort | uniq -c
-          curl -s -m 20 -D - -o /dev/null https://ayn.wateeq.com/sw.js | head -3
+          P=https://pos.wateeq.com; A=https://ayn.wateeq.com
+          c() { printf '%-44s ' "$1"; shift; curl -s -m 20 -o body.txt -w '%{http_code} ' "$@"; cut -c1-110 body.txt; echo; }
+          c "version" $P/api/version
+          c "web app index" $P/
+          c "ayn index" $A/
+          c "login unknown (404 expected)" -X POST $P/api/auth/login -H 'Content-Type: application/json' -d '{"identifier":"probe-nobody@example.invalid","password":"x12345678"}'
+          c "login no password (400)" -X POST $P/api/auth/login -H 'Content-Type: application/json' -d '{"identifier":"owner@alnoor.sa"}'
+          c "sign-up incomplete (400, nothing made)" -X POST $P/api/auth/register -H 'Content-Type: application/json' -d '{"owner":{"firstName":"","lastName":"","email":"bad","mobile":"","password":"x"},"business":{"nameEn":"","nameAr":""},"tax":{"isVatRegistered":false}}'
+          c "stock without sign-in (401)" $P/api/stock/movements
+          c "business without sign-in (401)" $P/api/business
+          c "forgot unknown (404)" -X POST $P/api/auth/forgot-password -H 'Content-Type: application/json' -d '{"identifier":"probe-nobody@example.invalid"}'
+          js=$(curl -s $P/ | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' | head -1); echo "web bundle $js"
+          curl -s "$P/$js" | grep -oE 'pos\.draft\.|ayn-tabs-tray|app\.lite' | sort | uniq -c
