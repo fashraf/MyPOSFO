@@ -153,7 +153,7 @@ export default function Login() {
                 if (identifier.trim() && password) void signIn(identifier, password);
               }}
             >
-              <FormField label={t('demo.emailLabel')} required>
+              <FormField label={t('auth.identifier')} required>
                 <Input
                   dir="ltr"
                   inputSize="lg"
@@ -163,7 +163,7 @@ export default function Login() {
                     setIdentifier(event.target.value);
                     setError(null);
                   }}
-                  placeholder="name@company.sa"
+                  placeholder="name@company.sa · 05xxxxxxxx"
                   leadingAddon={<AtSign aria-hidden />}
                 />
               </FormField>

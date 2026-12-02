@@ -1,3 +1,4 @@
+import { clientHeaders, rememberClient } from './clientCode';
 import { API_MAJOR } from '@/config/apiContract';
 import { deviceId } from '@/lib/deviceInfo';
 import { recordApiCall } from '@/services/telemetry/apiStats';
@@ -85,7 +86,7 @@ export async function refreshSession(): Promise<boolean> {
     try {
       const response = await fetch(buildUrl('/api/auth/refresh'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...clientHeaders('/api/auth/refresh') },
         body: JSON.stringify({ refreshToken }),
       });
 
@@ -123,6 +124,7 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
     'X-Api-Major': String(API_MAJOR),
     /* Which device: orders and health reports are told apart by it. */
     'X-Device-Id': deviceId(),
+    ...clientHeaders(path),
   };
 
   /* Where the user is, and where they came from.
@@ -175,6 +177,7 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
   }
 
   recordApiCall(options.method ?? 'GET', path, response.status, elapsed());
+  rememberClient(path, response);
 
   /* An expired token is worth one silent retry. A second 401 after a fresh
      token means the session is genuinely gone. */

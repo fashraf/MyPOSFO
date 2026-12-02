@@ -1,3 +1,4 @@
+import { clientHeaders } from './clientCode';
 import type { ApiError, ListQuery, Paginated, Result } from '@/types';
 
 /**
@@ -87,6 +88,7 @@ async function request<T>(
     credentials: 'include',
     headers: {
       Accept: 'application/json',
+      ...clientHeaders(path),
       ...(isFormData ? {} : body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...headers,
     },

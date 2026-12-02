@@ -1,3 +1,4 @@
+import { clientHeaders } from './clientCode';
 import { DATA_SOURCE } from '@/config/env';
 
 /* Only the browser-only demo keeps the logo locally; with a server (hybrid or api) it is always saved on the server. */
@@ -33,7 +34,7 @@ async function read(): Promise<string | null> {
   }
   try {
     /* Anonymous on purpose: the sign-in screen shows the logo before anyone signs in. */
-    const res = await fetch('/api/business/logo', { cache: 'no-cache' });
+    const res = await fetch('/api/business/logo', { cache: 'no-cache', headers: clientHeaders('/api/business/logo') });
     if (res.status !== 200) return null;
     return URL.createObjectURL(await res.blob());
   } catch {
@@ -95,7 +96,7 @@ export async function businessName(): Promise<{ nameEn: string; nameAr: string }
       const c = await companyService.get();
       return { nameEn: c.nameEn, nameAr: c.nameAr };
     }
-    const res = await fetch('/api/business/brand');
+    const res = await fetch('/api/business/brand', { headers: clientHeaders('/api/business/brand') });
     if (!res.ok) return null;
     const d = (await res.json()) as { nameEn?: string; nameAr?: string };
     return d.nameEn || d.nameAr ? { nameEn: d.nameEn ?? '', nameAr: d.nameAr ?? d.nameEn ?? '' } : null;
