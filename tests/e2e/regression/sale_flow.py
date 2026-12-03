@@ -77,8 +77,8 @@ with sync_playwright() as p:
     print("najd catalog has milk:", "Fresh Milk" in page.inner_text("main"), "has latte:", "Spanish Latte" in page.inner_text("main"))
     page.screenshot(path=f"{OUT}/7_najd_pos.png")
     page.goto(BASE + "/zatca"); page.wait_for_timeout(1500)
-    page.get_by_role("button", name="Verify hash chain").click(); page.wait_for_timeout(1200)
-    print("chain:", page.locator("main [role=alert], main .rounded-lg").first.inner_text()[:120] if page.locator("main").count() else "")
+    # ZATCA phase 2 is set up per branch (one OTP each); until then the till prints the phase 1 QR (tags 1-5).
+    print("zatca setup page:", page.get_by_test_id("zatca-setup").count() == 1, "| newest sale QR phase:", n["zatca"].get("phase"))
     page.screenshot(path=f"{OUT}/8_zatca.png")
     print("ERRORS:", errs[:5])
     b.close()

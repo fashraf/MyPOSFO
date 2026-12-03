@@ -43,6 +43,7 @@ export const ROUTES = {
   ledger: '/finance/ledger',
   shift: '/finance/cash',
   zatca: '/zatca',
+  zatcaLog: '/zatca/log',
   reports: '/reports',
   components: '/components',
 } as const;

@@ -143,6 +143,8 @@ export interface CommitSaleInput {
   discountH: number;
   /** Set by an edit: the invoice this order replaces. */
   replacesInvoice?: string;
+  /** A VAT-registered customer: printed on a standard tax invoice and sent to ZATCA. */
+  buyer?: import('@/types/sales').SaleBuyer;
   /** Cash handed over. Null when nothing was tendered in cash. */
   tenderedH: number | null;
   cashierName: string;
@@ -363,6 +365,7 @@ const baseSalesService = {
       orderType: input.orderType,
       ...(input.kitchenRoute ? { kitchenRoute: input.kitchenRoute } : {}),
       ...(input.replacesInvoice ? { replacesInvoice: input.replacesInvoice } : {}),
+      ...(input.buyer ? { buyer: input.buyer } : {}),
     };
 
     /* ZATCA: stamp the invoice into the chain before it is visible anywhere — only when the business charges tax
@@ -393,10 +396,11 @@ const baseSalesService = {
         invoiceHash: stamp.invoiceHash,
         previousInvoiceHash: zatcaChain.lastHash,
         qrBase64: stamp.qrBase64,
-        invoiceType: input.customerId ? 'standard' : 'simplified',
+        invoiceType: input.buyer?.vatNumber ? 'standard' : 'simplified',
         egsUnitId,
-        /* Reporting is asynchronous: it lands within minutes, inside the 24-hour rule. */
-        reportingStatus: 'pending',
+        /* Phase 1 QR on this device; with a server, its signed phase 2 stamp replaces this one. */
+        phase: 1,
+        reportingStatus: 'not_connected',
         reportedAt: null,
         messages: [],
       };
@@ -1242,6 +1246,14 @@ export interface CustomerInput {
   creditLimitH: number;
   /** Balance the customer already owed before joining the system. */
   openingBalanceH: number;
+  /** A VAT-registered business (standard tax invoices). */
+  vatNumber?: string;
+  crNumber?: string;
+  buildingNumber?: string;
+  street?: string;
+  district?: string;
+  city?: string;
+  postalCode?: string;
 }
 
 export interface RecordPaymentInput {
@@ -1286,8 +1298,8 @@ export const customerService = {
         nameEn: input.nameEn.trim(),
         phone: input.phone.trim() || null,
         email: input.email.trim() || null,
-        vatNumber: null,
-        customerType: 'individual',
+        vatNumber: input.vatNumber || null,
+        customerType: input.vatNumber ? 'business' : 'individual',
         creditLimitH: input.creditLimitH,
       });
 
@@ -1333,6 +1345,12 @@ export const customerService = {
       balanceH: input.openingBalanceH,
       creditLimitH: input.creditLimitH,
       status: 'active',
+      ...(input.vatNumber
+        ? {
+            vatNumber: input.vatNumber, crNumber: input.crNumber, buildingNumber: input.buildingNumber, street: input.street,
+            district: input.district, city: input.city, postalCode: input.postalCode,
+          }
+        : {}),
       createdAt: now,
       updatedAt: now,
     };

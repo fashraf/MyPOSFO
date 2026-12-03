@@ -31,6 +31,7 @@ interface ApiErrorBody {
   messageEn: string;
   messageAr: string;
   fieldErrors?: Record<string, string[]>;
+  fieldErrorsAr?: Record<string, string[]>;
   traceId?: string;
 }
 
@@ -226,7 +227,8 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
       message:
         (currentLanguage === 'ar' ? error?.messageAr : error?.messageEn) ??
         (currentLanguage === 'ar' ? 'حدث خطأ ما.' : 'Something went wrong.'),
-      fieldErrors: error?.fieldErrors,
+      /* Field messages too, in the language on screen when the API sends both. */
+      fieldErrors: (currentLanguage === 'ar' ? error?.fieldErrorsAr : undefined) ?? error?.fieldErrors,
     });
   }
 

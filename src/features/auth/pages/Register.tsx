@@ -101,6 +101,12 @@ const EMPTY: FormState = {
 
 type Touched = Partial<Record<keyof FormState, boolean>>;
 
+/** Today as YYYY-MM-DD in the device's own time zone. */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function Register() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -172,7 +178,9 @@ export default function Register() {
         errors.vatNumber = t('auth.register.errors.vatInvalid');
 
       if (!form.taxStartDate) errors.taxStartDate = t('auth.register.errors.taxStartDate');
-      else if (new Date(form.taxStartDate).getTime() > Date.now())
+      /* Compare calendar days in the person's own time zone: new Date('2026-12-04') is UTC midnight, which in Riyadh
+         is 03:00, so "today" counted as the future between midnight and 3 am. */
+      else if (form.taxStartDate.slice(0, 10) > localToday())
         errors.taxStartDate = t('auth.register.errors.taxStartFuture');
     }
 

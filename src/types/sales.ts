@@ -149,6 +149,20 @@ export interface Sale extends Timestamped {
   replacedByInvoice?: string;
   /** Edit that lowered the total: what was handed back to the customer. */
   refundH?: number;
+  /** The customer as invoiced, when they are a VAT-registered business (standard tax invoice for ZATCA). */
+  buyer?: SaleBuyer;
+}
+
+/** A business customer on a tax invoice: what ZATCA needs to know about the buyer. */
+export interface SaleBuyer {
+  name: string;
+  vatNumber?: string;
+  crNumber?: string;
+  street?: string;
+  buildingNumber?: string;
+  district?: string;
+  city?: string;
+  postalCode?: string;
 }
 
 /** Reasons offered when cancelling an order. "other" requires a note. */
@@ -177,6 +191,14 @@ export interface Customer extends Timestamped {
   /** Credit ceiling in halalas. Zero means no credit allowed. */
   creditLimitH: number;
   status: 'active' | 'inactive';
+  /** A VAT-registered business: its sales become standard tax invoices (cleared by ZATCA). */
+  vatNumber?: string;
+  crNumber?: string;
+  street?: string;
+  buildingNumber?: string;
+  district?: string;
+  city?: string;
+  postalCode?: string;
 }
 
 /* ------------------------------------------------------------------ */

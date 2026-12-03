@@ -75,7 +75,7 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
     for (const section of NAVIGATION) {
       for (const item of section.items) {
         const child = item.children?.find((c) => c.to !== item.to && location.pathname.startsWith(c.to));
-        if (location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)) {
+        if (location.pathname === item.to || (!item.end && location.pathname.startsWith(`${item.to}/`))) {
           return {
             section: section.labelKey ? t(section.labelKey) : null,
             page: t(item.labelKey),
