@@ -1,3 +1,4 @@
+import { ledgerService } from '@/services/ledgerService';
 import { api } from '@/services/apiClient';
 import type { CatalogItem, Category } from '@/types/catalog';
 import type { RestaurantSession, CashMovement } from '@/types/restaurantSession';
@@ -154,7 +155,8 @@ export function hybridSales<T extends AnyService>(base: T): T {
         return await serverBacked(
           () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
           /* Where the order was taken (web or app, which device and versions) travels with it. */
-          (local) => api.post<Sale>('/api/sales', { sale: { ...local, source: deviceSource() }, idempotencyKey: key, stockMovements: stockMoves(local.lines) }),
+          (local) => api.post<Sale>('/api/sales', { sale: { ...local, source: deviceSource() }, idempotencyKey: key, stockMovements: stockMoves(local.lines) })
+            .then((server) => { ledgerService.relabel('sale', local.invoiceNumber, server?.invoiceNumber); return server; }),
           async () => {
             await Promise.all([syncSales(true), syncSessions(true)]);
             void syncCatalog(true).catch(() => undefined);
@@ -197,7 +199,8 @@ export function hybridReturns<T extends AnyService>(base: T): T {
       const key = globalThis.crypto?.randomUUID?.() ?? `crn-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       return serverBacked(
         () => base.issue(input),
-        (local: any) => api.post(`/api/sales/${encodeURIComponent(input.saleId)}/returns`, { note: local, idempotencyKey: key }),
+        (local: any) => api.post<any>(`/api/sales/${encodeURIComponent(input.saleId)}/returns`, { note: local, idempotencyKey: key })
+          .then((server: any) => { ledgerService.relabel('return', local?.noteNumber, server?.noteNumber ?? server?.note?.noteNumber); return server; }),
         async () => {
           await syncSales(true);
           void syncCatalog(true).catch(() => undefined);

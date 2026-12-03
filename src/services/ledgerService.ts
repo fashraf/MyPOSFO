@@ -182,6 +182,47 @@ export const ledgerService = {
     return reversal;
   },
 
+  /**
+   * WEB-01: cancel a document's posting by posting its exact opposite as a visible correcting entry (kind "void"),
+   * linked both ways to the original. Returns null when the document never posted (nothing to correct).
+   */
+  async voidPosting(sourceKind: TransactionKind, sourceReference: string, reason: string, actor: string): Promise<JournalEntry | null> {
+    const original = entries.find((entry) => entry.kind === sourceKind && entry.sourceReference === sourceReference && !entry.reversesEntryId);
+    if (!original || original.reversedByEntryId) return null;
+    sequence += 1;
+    const now = timestamp();
+    const reversal: JournalEntry = {
+      id: nextId('jrn'),
+      reference: `JE-${sequence}`,
+      kind: 'void',
+      sourceReference,
+      description: `Cancel ${original.description} (${original.reference})${reason.trim() ? ` — ${reason.trim()}` : ''}`,
+      postedAt: now,
+      lines: reverseLines(original.lines),
+      actor,
+      branchId: original.branchId,
+      reversesEntryId: original.id,
+      reversedByEntryId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    entries = [reversal, ...entries.map((entry) => (entry.id === original.id ? { ...entry, reversedByEntryId: reversal.id, updatedAt: now } : entry))];
+    return reversal;
+  },
+
+  /**
+   * The server gives a document its real number after the till posted it under a temporary one: the ledger entry
+   * follows, so it can be found (and reversed) by the number on the invoice.
+   */
+  relabel(kind: TransactionKind, from: string, to: string): void {
+    if (!from || !to || from === to) return;
+    entries = entries.map((entry) =>
+      entry.kind === kind && entry.sourceReference === from
+        ? { ...entry, sourceReference: to, description: entry.description.replace(from, to), updatedAt: timestamp() }
+        : entry,
+    );
+  },
+
   async list(query: LedgerQuery = {}): Promise<JournalEntry[]> {
     if (!USE_MOCKS) {
       /* Filtering happens in SQL, where the indexes are. Pulling everything

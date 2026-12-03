@@ -250,7 +250,8 @@ export default function CashPage() {
                 <TableHeaderCell>{t('cash.title')}</TableHeaderCell>
                 <TableHeaderCell numeric>{t('cash.openingFloat')}</TableHeaderCell>
                 <TableHeaderCell numeric>{t('cash.counted')}</TableHeaderCell>
-                <TableHeaderCell>{t('cash.variance')}</TableHeaderCell>
+                <TableHeaderCell numeric>{t('cash.variance')}</TableHeaderCell>
+                <TableHeaderCell>{t('cash.note')}</TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -265,6 +266,19 @@ export default function CashPage() {
                   </TableCell>
                   <TableCell numeric>
                     <CurrencyDisplay amount={entry.countedCashH ?? 0} className="text-ink-900" />
+                  </TableCell>
+                  {/* WEB-09: the variance is a number in its own column; the note has its own. */}
+                  <TableCell numeric data-testid="cash-history-variance">
+                    {entry.varianceH === undefined || entry.varianceH === null ? (
+                      <span className="text-ink-400">—</span>
+                    ) : entry.varianceH === 0 ? (
+                      <span className="text-success-700">{t('cash.exact')}</span>
+                    ) : (
+                      <CurrencyDisplay
+                        amount={entry.varianceH}
+                        className={entry.varianceH > 0 ? 'text-info-700' : 'text-danger-700'}
+                      />
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className="text-xs text-ink-500">{entry.note || '—'}</span>

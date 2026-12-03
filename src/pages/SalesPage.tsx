@@ -143,20 +143,15 @@ export default function SalesPage() {
     [sales, status, method, statusOf],
   );
 
-  const summary = useMemo(() => {
-    const live = sales.filter((sale) => sale.status !== 'voided');
-    const netH = live.reduce((sum, sale) => sum + sale.totalH, 0);
-    const returned = sales.filter(
-      (sale) => sale.status === 'returned' || sale.status === 'partially_returned',
-    ).length;
-
-    return {
-      netH,
-      invoices: live.length,
-      averageH: live.length === 0 ? 0 : Math.round(netH / live.length),
-      returned,
-    };
-  }, [sales]);
+  /* WEB-04: the headline covers every page of the list (same branch and search), not only the page on screen. */
+  const [summary, setSummary] = useState({ netH: 0, invoices: 0, averageH: 0, returned: 0 });
+  useEffect(() => {
+    let alive = true;
+    void safeCall(() => salesService.summary({ search: debouncedSearch, branchId: activeBranch?.id ?? null })).then((result) => {
+      if (alive && result.ok) setSummary(result.data);
+    });
+    return () => { alive = false; };
+  }, [debouncedSearch, activeBranch, dataVersion]);
 
   const customerName = (id: string | null) => {
     if (!id) return t('pos.cart.walkIn');

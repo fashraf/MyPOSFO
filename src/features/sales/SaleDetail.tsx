@@ -159,7 +159,8 @@ export function SaleDetail({
   if (!sale) return null;
 
   const isVoided = sale.status === 'voided';
-  const stage = stageOf(ticket, isVoided, sale.lines.some((line) => line.kind !== 'product'));
+  /* WEB-07: an order routed nowhere ("Do not send") never waits for the kitchen. */
+  const stage = stageOf(ticket, isVoided, sale.kitchenRoute !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
   const kitchenStarted = Boolean(ticket && (ticket.status !== 'open' || ticket.items.some((i) => i.completedQuantity > 0)));
   const branch = branches.find((candidate) => candidate.id === sale.branchId);
 

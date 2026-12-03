@@ -366,6 +366,9 @@ export interface DrawerSession extends Timestamped {
   openedBy: string;
   closedBy: string | null;
   note: string;
+  /** What should have been in the drawer at close, and counted − expected (WEB-09). Set at close. */
+  expectedCashH?: number | null;
+  varianceH?: number | null;
 }
 
 /**

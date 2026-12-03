@@ -92,7 +92,10 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     import('./ledgerService'),
     import('./userService'),
     import('./hybrid/outbox'),
-  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox]) => {
+    import('./inventoryService'),
+    import('./cashService'),
+    import('./settingsService'),
+  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings]) => {
     (window as unknown as Record<string, unknown>).__pos = {
       restaurantSessionService: rs.restaurantSessionService,
       salesService: sales.salesService,
@@ -108,6 +111,11 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       ledgerService: ledger.ledgerService,
       userService: users.userService,
       outbox,
+      customerService: sales.customerService,
+      inventoryService: inventory.inventoryService,
+      drawerService: cash.drawerService,
+      settingsService: settings.settingsService,
+      saleLedgerLines: sales.saleLedgerLines,
     };
   });
 }

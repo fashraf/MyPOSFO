@@ -1,3 +1,4 @@
+import { useToast } from '@/contexts/ToastContext';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Box, Layers, Wrench } from 'lucide-react';
@@ -104,6 +105,7 @@ export default function Register() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { register } = useAuth();
+  const toast = useToast();
 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -225,8 +227,14 @@ export default function Register() {
       await register(draft);
       navigate('/register/verify');
     } catch (caught) {
-      const failure = caught as { fieldErrors?: Record<string, string[]>; message?: string };
-      if (failure.fieldErrors) {
+      const failure = caught as { code?: string; fieldErrors?: Record<string, string[]>; message?: string };
+      /* WEB-08: "already has an account" is shown on the field, and the person is taken back to fix it. */
+      if (failure.code === 'mobile_taken' || failure.code === 'email_taken') {
+        const field = failure.code === 'mobile_taken' ? 'mobile' : 'email';
+        setServerErrors({ [field]: t(field === 'mobile' ? 'auth.register.errors.mobileTaken' : 'auth.register.errors.emailTaken') });
+        setStep(0);
+        setTouched((current) => ({ ...current, [field]: true }));
+      } else if (failure.fieldErrors) {
         setServerErrors(
           Object.fromEntries(
             Object.entries(failure.fieldErrors)
@@ -237,6 +245,8 @@ export default function Register() {
         /* Send them back to the step that holds the problem. */
         setStep(0);
         setTouched((current) => ({ ...current, email: true }));
+      } else {
+        toast.error(t('auth.register.errors.submitFailed'), failure.message);
       }
     } finally {
       setSubmitting(false);

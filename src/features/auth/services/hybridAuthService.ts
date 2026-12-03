@@ -1,3 +1,4 @@
+import { setActiveTax, type TaxSettings } from '@/types/tax';
 import { HYBRID_TENANT } from '@/config/env';
 import { activateTenant, captureSlice, forgetStoredCopies, hasStoredTenant, patchSlice, peekStoredSlice } from '@/services/mock/db';
 import { hybridSpace } from '@/services/hybrid/clientSpace';
@@ -82,6 +83,18 @@ async function syncBusiness(fetched?: Promise<Business>): Promise<void> {
       address: { street: s(business.street), district: s(business.district), city: s(business.city), postalCode: s(business.postalCode), country: s(business.country) },
     },
   }));
+  /* WEB-05: until someone saves tax settings, they follow what the business said at registration: VAT registered
+     (a VAT number on file) → charge VAT and stamp for ZATCA; not registered → no tax and no Phase 2. Once saved,
+     the saved choice always wins. */
+  patchSlice<{ settings: TaxSettings; history: unknown[] }>('tax', (current) => {
+    if (!current?.settings || current.settings.updatedAt || (current.history ?? []).length > 0) return current;
+    const vat = (business.vatNumber ?? '').trim();
+    const settings: TaxSettings = vat
+      ? { ...current.settings, enabled: true, zatca: current.settings.country === 'SA', registrationNumber: vat }
+      : { ...current.settings, enabled: false, zatca: false, registrationNumber: '' };
+    setActiveTax(settings);
+    return { ...current, settings };
+  });
 }
 
 /** First time this business is opened on this device: bring along orders still waiting in the old shared copy. */

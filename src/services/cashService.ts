@@ -270,6 +270,8 @@ export const drawerService = {
       ...session,
       closedAt: now,
       countedCashH: input.countedCashH,
+      expectedCashH: expectation.expectedH,
+      varianceH,
       closedBy: input.closedBy,
       note: input.note.trim(),
       updatedAt: now,
