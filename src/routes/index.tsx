@@ -69,7 +69,8 @@ const UsersPage = lazyPage(() => import('@/pages/access/UsersPage'));
 const UserFormPage = lazyPage(() => import('@/pages/access/UserFormPage'));
 const RolesPage = lazyPage(() => import('@/pages/access/RolesPage'));
 const RoleFormPage = lazyPage(() => import('@/pages/access/RoleFormPage'));
-const ZatcaPage = lazyPage(() => import('@/pages/ZatcaPage'));
+const ZatcaPage = lazyPage(() => import('@/features/zatca/ZatcaSetupPage'));
+const ZatcaDetailPage = lazyPage(() => import('@/features/zatca/ZatcaDetailPage'));
 const NotFoundPage = lazyPage(() => import('@/pages/NotFoundPage'));
 
 const Login = lazyPage(() => import('@/features/auth/pages/Login'));
@@ -118,6 +119,7 @@ export const router = createBrowserRouter([
           ...withoutRemoved([
           { index: true, element: <HomeRedirect /> },
           { path: ROUTES.zatca.slice(1), element: <Page><ZatcaPage /></Page> },
+          { path: ROUTES.zatcaLog.slice(1), element: <Page><ZatcaDetailPage /></Page> },
           { path: ROUTES.dashboard.slice(1), element: <Page><DashboardPage /></Page> },
           { path: ROUTES.pos.slice(1), element: <Page><PosPage /></Page> },
           { path: ROUTES.sales.slice(1), element: <Page><SalesPage /></Page> },

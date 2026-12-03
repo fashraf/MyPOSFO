@@ -2,6 +2,7 @@ import { CheckCircle2, ChefHat, Eye, Plus, Printer, Receipt, X } from 'lucide-re
 import { Button, CurrencyDisplay, Modal } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ORDER_TYPE_ICON } from './OrderTypePicker';
+import { qrPhase } from '@/lib/zatca';
 import { ZatcaQr } from '@/components/ui/ZatcaQr';
 import { useI18n, useTranslation, type TranslationKey } from '@/i18n';
 import type { Sale } from '@/types/sales';
@@ -202,10 +203,20 @@ export function OrderComplete({
                 </summary>
                 <div className="mt-3 flex items-center gap-3 text-start">
                   <ZatcaQr payload={sale.zatca.qrBase64} size={88} />
-                  <div className="min-w-0 space-y-0.5 text-2xs text-ink-500">
-                    <p className="numeric">ICV {sale.zatca.icv} · {sale.zatca.egsUnitId}</p>
-                    <p className="truncate font-mono" dir="ltr">{sale.zatca.uuid}</p>
-                    <p>{t('checkout.done.zatcaNote')}</p>
+                  <div className="min-w-0 space-y-0.5 text-2xs text-ink-500" data-testid="order-zatca">
+                    {(sale.zatca.phase ?? qrPhase(sale.zatca.qrBase64)) === 2 ? (
+                      <>
+                        <p className="font-semibold text-success-700" data-testid="order-zatca-phase2">{t('zatca2.order.phase2')}</p>
+                        <p className="numeric">ICV {sale.zatca.icv}{sale.zatca.invoiceType === 'standard' ? ` · ${t('zatca2.kind.standard')}` : ''}</p>
+                        <p className="truncate font-mono" dir="ltr">{sale.zatca.uuid}</p>
+                        <p>{t(`zatca2.order.status.${sale.zatca.reportingStatus === 'reported' || sale.zatca.reportingStatus === 'cleared' ? 'done' : 'sending'}`)}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-warning-700" data-testid="order-zatca-phase1">{t('zatca2.order.phase1')}</p>
+                        <p>{t('zatca2.order.phase1Hint')}</p>
+                      </>
+                    )}
                   </div>
                 </div>
               </details>

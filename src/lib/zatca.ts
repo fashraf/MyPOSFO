@@ -11,10 +11,9 @@
  * receipt would fail on exactly the device it is printed on.
  *
  * Phase 2 tags 6–9 (XML hash, ECDSA signature, public key, CSID signature)
- * need the device's private key and ZATCA-issued certificate; those are
- * produced server-side (POSAPI) once onboarding is live. The mock emits the
- * Phase 1 tags (1–5) plus tag 6 with the invoice hash, which every QR reader
- * and the ZATCA validator app decode correctly.
+ * need the branch's private key and ZATCA-issued certificate; the server signs
+ * every invoice once the branch is connected (ZATCA setup). On this device the
+ * QR is phase 1 (tags 1–5), until the server's signed QR replaces it.
  */
 
 /* -------------------------------------------------------------------------- */
@@ -193,6 +192,23 @@ export function uuidV4(random?: () => number): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** ZATCA's timestamp form, in Saudi time (no daylight saving): 2026-12-03T17:41:08. */
+export function riyadhTimestamp(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso;
+  return new Date(t + 3 * 3600_000).toISOString().slice(0, 19);
+}
+
+/** How many QR tags a payload carries: 9 (or 8) is phase 2, 5 is phase 1. */
+export function qrPhase(base64: string): 1 | 2 {
+  try {
+    const tags = decodeQrTlv(base64);
+    return tags[7] !== undefined && tags[8] !== undefined ? 2 : 1;
+  } catch {
+    return 1;
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Stamping                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -233,13 +249,14 @@ export function stampInvoice(input: StampInput) {
 
   const invoiceHash = sha256Base64(canonical);
 
+  /* Phase 1 tags only (1–5): a QR with a hash but no signature is what scanners flag as "not compatible with
+     Phase 2". The signed phase 2 QR comes from the server once the branch is connected to ZATCA. */
   const qrBase64 = buildQrTlv({
     sellerName: input.sellerName,
     vatNumber: input.vatNumber,
-    timestamp: input.issuedAt.replace(/\.\d{3}Z$/, 'Z'),
+    timestamp: riyadhTimestamp(input.issuedAt),
     totalH: input.totalH,
     vatH: input.vatH,
-    invoiceHash,
   });
 
   return { invoiceHash, qrBase64 };

@@ -452,6 +452,16 @@ export default function PosPage() {
       idempotencyKey: idempotencyKey.current,
       orderType,
       kitchenRoute: (settings?.kitchenRouting?.[orderType] ?? 'kitchen') as 'kitchen' | 'collection' | 'none',
+      /* A VAT-registered customer: the invoice becomes a standard tax invoice (ZATCA clears it). */
+      ...(selectedCustomer?.vatNumber
+        ? {
+            buyer: {
+              name: selectedCustomer.nameAr || selectedCustomer.nameEn, vatNumber: selectedCustomer.vatNumber, crNumber: selectedCustomer.crNumber,
+              street: selectedCustomer.street, buildingNumber: selectedCustomer.buildingNumber, district: selectedCustomer.district,
+              city: selectedCustomer.city, postalCode: selectedCustomer.postalCode,
+            },
+          }
+        : {}),
     };
     const dueNowH = Math.max(0, cart.totals.totalH - paidBeforeH);
 

@@ -26,7 +26,8 @@ export type DataSubject =
   | 'devices'
   | 'branches'
   | 'cash'
-  | 'sessions';
+  | 'sessions'
+  | 'zatca';
 
 /** Subjects that also change when another does. */
 const CASCADES: Partial<Record<DataSubject, DataSubject[]>> = {

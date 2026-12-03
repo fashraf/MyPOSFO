@@ -26,6 +26,15 @@ interface FormState {
   allowCredit: boolean;
   creditLimit: string;
   openingBalance: string;
+  /* A VAT-registered business: its invoices are standard tax invoices (ZATCA clears them). */
+  business: boolean;
+  vatNumber: string;
+  crNumber: string;
+  buildingNumber: string;
+  street: string;
+  district: string;
+  city: string;
+  postalCode: string;
 }
 
 const EMPTY: FormState = {
@@ -36,6 +45,14 @@ const EMPTY: FormState = {
   allowCredit: true,
   creditLimit: '1000.00',
   openingBalance: '',
+  business: false,
+  vatNumber: '',
+  crNumber: '',
+  buildingNumber: '',
+  street: '',
+  district: '',
+  city: '',
+  postalCode: '',
 };
 
 export interface CustomerWizardProps {
@@ -86,6 +103,12 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
         email: form.email,
         creditLimitH,
         openingBalanceH,
+        ...(form.business
+          ? {
+              vatNumber: form.vatNumber.trim(), crNumber: form.crNumber.trim(), buildingNumber: form.buildingNumber.trim(),
+              street: form.street.trim(), district: form.district.trim(), city: form.city.trim(), postalCode: form.postalCode.trim(),
+            }
+          : {}),
       });
       if (succeeded) onClose();
     } catch (caught) {
@@ -100,7 +123,7 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
 
         /* Send the person back to the step that actually holds the problem,
            rather than leaving them on the review with an error they cannot see. */
-        const identityFields = ['nameAr', 'nameEn', 'phone', 'email'];
+        const identityFields = ['nameAr', 'nameEn', 'phone', 'email', 'vatNumber', 'postalCode', 'buildingNumber'];
         setStep(Object.keys(mapped).some((key) => identityFields.includes(key)) ? 0 : 1);
       }
     } finally {
@@ -117,6 +140,8 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
         validate: () => {
           if (!form.nameAr.trim() || !form.nameEn.trim()) return t('customers.wizard.needName');
           if (!form.phone.trim()) return t('customers.wizard.needPhone');
+          if (form.business && !/^3\d{13}3$/.test(form.vatNumber)) return t('zatca2.fields.vatNumberHint');
+          if (form.business && form.postalCode && !/^\d{5}$/.test(form.postalCode)) return t('zatca2.errors.postalCode');
           return null;
         },
         content: (
@@ -163,6 +188,38 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
                 onChange={(event) => set('email', event.target.value)}
               />
             </FormField>
+
+            <Switch
+              checked={form.business}
+              onCheckedChange={(value) => set('business', value)}
+              label={t('zatca2.buyer.toggle')}
+              description={t('zatca2.buyer.toggleHint')}
+            />
+            {form.business && (
+              <div className="grid gap-3 rounded-xl border border-ink-200 bg-ink-50/50 p-3 sm:grid-cols-2" data-testid="customer-business">
+                <FormField label={t('zatca2.fields.vatNumber')} required error={errors.vatNumber} hint={t('zatca2.fields.vatNumberHint')}>
+                  <Input dir="ltr" inputMode="numeric" maxLength={15} value={form.vatNumber} onChange={(e) => set('vatNumber', e.target.value.replace(/\D/g, ''))} />
+                </FormField>
+                <FormField label={t('zatca2.fields.crNumber')} showOptional>
+                  <Input dir="ltr" inputMode="numeric" maxLength={10} value={form.crNumber} onChange={(e) => set('crNumber', e.target.value.replace(/\D/g, ''))} />
+                </FormField>
+                <FormField label={t('zatca2.fields.buildingNumber')} error={errors.buildingNumber}>
+                  <Input dir="ltr" inputMode="numeric" maxLength={4} value={form.buildingNumber} onChange={(e) => set('buildingNumber', e.target.value.replace(/\D/g, ''))} />
+                </FormField>
+                <FormField label={t('zatca2.fields.street')}>
+                  <Input value={form.street} onChange={(e) => set('street', e.target.value)} />
+                </FormField>
+                <FormField label={t('zatca2.fields.district')}>
+                  <Input value={form.district} onChange={(e) => set('district', e.target.value)} />
+                </FormField>
+                <FormField label={t('zatca2.fields.city')}>
+                  <Input value={form.city} onChange={(e) => set('city', e.target.value)} />
+                </FormField>
+                <FormField label={t('zatca2.fields.postalCode')} error={errors.postalCode}>
+                  <Input dir="ltr" inputMode="numeric" maxLength={5} value={form.postalCode} onChange={(e) => set('postalCode', e.target.value.replace(/\D/g, ''))} />
+                </FormField>
+              </div>
+            )}
           </div>
         ),
       },

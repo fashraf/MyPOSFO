@@ -37,6 +37,7 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 import { StaffDocumentsAlert } from '@/features/access/StaffFile';
 import { TodayPanel } from '@/features/dashboard/TodayPanel';
+import { ZatcaPrompt } from '@/features/zatca/ZatcaPrompt';
 import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
@@ -212,6 +213,7 @@ export default function DashboardPage() {
       />
 
       <TodayPanel />
+      <ZatcaPrompt />
 
       <Alert tone={insight.tone} compact>
         {insight.text}

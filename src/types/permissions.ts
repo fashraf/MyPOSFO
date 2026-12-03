@@ -97,6 +97,7 @@ export type PermissionKey =
   | 'shifts.view'
   | 'shifts.manage'
   | 'zatca.view'
+  | 'zatca.manage'
   | 'restaurant.session.view'
   | 'restaurant.session.open'
   | 'restaurant.session.close'
@@ -251,6 +252,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
 
   /* The e-invoice trail: UUID, hash chain, QR and reporting status per invoice. */
   { key: 'zatca.view', module: 'zatca', action: 'view', sensitivity: 'financial' },
+  { key: 'zatca.manage', module: 'zatca', action: 'manage', sensitivity: 'financial' },
 
   /* The business day: who may open the restaurant, close it, count the drawer
      and sign off a difference. Kept separate from "shifts" because opening the
@@ -461,7 +463,10 @@ export function effectivePermissions(
   role: Role | undefined,
 ): PermissionKey[] {
   if (!role) return [];
-  const granted = new Set([...role.permissions, ...user.extraPermissions]);
+  /* The owner holds every permission, including ones added after its role was stored on this device. */
+  const granted = new Set([...(role.id === 'rol_owner' ? ALL_PERMISSIONS : role.permissions), ...user.extraPermissions]);
+  /* ZATCA: whoever could see the e-invoice trail and change settings may also manage ZATCA (added later). */
+  if (role.permissions.includes('zatca.view') && role.permissions.includes('settings.edit')) granted.add('zatca.manage');
   for (const denied of user.deniedPermissions) granted.delete(denied);
   return ALL_PERMISSIONS.filter((key) => granted.has(key));
 }

@@ -45,6 +45,8 @@ export function hiddenEntries(type: string | null | undefined, overrides: MenuOv
     const on = overrides[entry] ?? defaultOn(type, entry);
     if (!on) hidden.add(entry);
   }
+  /* "ZATCA" covers both its pages: setup and ZATCA Detail. */
+  if (hidden.has('zatca')) hidden.add('zatcaLog');
   return hidden;
 }
 

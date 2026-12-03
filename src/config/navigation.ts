@@ -129,7 +129,8 @@ const ALL_NAVIGATION: NavSection[] = [
           { id: 'finance-ledger', to: '/finance/ledger', labelKey: 'finance.tabs.ledger' },
         ],
       },
-      { id: 'zatca', to: ROUTES.zatca, labelKey: 'nav.zatca', icon: QrCode, module: 'zatca' },
+      { id: 'zatca', to: ROUTES.zatca, labelKey: 'nav.zatca', icon: QrCode, module: 'zatca', end: true },
+      { id: 'zatcaLog', to: ROUTES.zatcaLog, labelKey: 'nav.zatcaLog', icon: ScrollText, module: 'zatca' },
     ],
   },
   {
