@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { BarChart3, Boxes, Landmark, ShoppingCart, Truck, Users } from 'lucide-react';
 import { NAZAD_URL } from '@/components/shell/PoweredByNazad';
+import { IndustryTiles } from '@/features/help/industries';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { useTranslation } from '@/i18n';
 import { Typewriter } from './Typewriter';
@@ -67,24 +67,11 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
 
           <p className="max-w-sm text-md text-ink-500">{t('auth.brandBody2')}</p>
 
-          {/* What "more than a POS" means, at a glance. */}
-          <ul className="grid max-w-sm grid-cols-2 gap-2 pt-1">
-            {([
-              [ShoppingCart, 'pos'], [Truck, 'logistics'], [Boxes, 'inventory'],
-              [Users, 'team'], [BarChart3, 'finance'], [Landmark, 'zatca'],
-            ] as const).map(([Icon, key], i) => (
-              <li
-                key={key}
-                className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white/70 px-2.5 py-2 text-xs font-medium text-ink-700 motion-safe:animate-[fadeUp_.6s_ease-out_both]"
-                style={{ animationDelay: `${150 + i * 90}ms` }}
-              >
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#1e3a8a]/10 text-[#1e3a8a]">
-                  <Icon aria-hidden className="h-3.5 w-3.5" />
-                </span>
-                {t(`auth.pillars.${key}` as 'auth.pillars.pos')}
-              </li>
-            ))}
-          </ul>
+          {/* Not only restaurants: every kind of business, each with a 3–4 word line. */}
+          <div className="max-w-sm space-y-2 pt-1">
+            <p className="text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('auth.forEvery')}</p>
+            <IndustryTiles columns={2} />
+          </div>
         </div>
 
         <p className="relative text-xs text-ink-400">
@@ -119,6 +106,12 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             </div>
 
             {footer && <div className="mt-5 text-center text-sm text-ink-500">{footer}</div>}
+
+            {/* Phones and tablets: the same "every business" tiles, under the form (the brand panel is desktop only). */}
+            <div className="mt-6 space-y-2 px-5 pb-6 sm:px-0 lg:hidden" data-testid="auth-industries-mobile">
+              <p className="text-center text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('auth.forEvery')}</p>
+              <IndustryTiles columns={3} dense />
+            </div>
           </div>
         </div>
 

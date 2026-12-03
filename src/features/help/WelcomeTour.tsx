@@ -8,6 +8,7 @@ import { businessName } from '@/services/logoService';
 import { formatDate } from '@/lib/format';
 import { useHelp } from './HelpContext';
 import { TOUR_SCENES, TOUR_STEPS } from './TourScenes';
+import { INDUSTRIES, industryFor, MadeForCard } from './industries';
 
 /**
  * The welcome tour: seven short steps, an animated scene on the navy side and the words on the other.
@@ -87,6 +88,10 @@ export function WelcomeTour() {
               {t(k('title'), { business: business || t('common.appName') })}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-600">{t(k('body'))}</p>
+            {step === 'industries' ? (
+              /* The owner's own kind of business, then a reminder that it is one system for all of them. */
+              <MadeForCard className="mt-4" industry={industryFor(plan?.businessType) ?? INDUSTRIES.find((i) => i.id === 'more')!} />
+            ) : (
             <ul className="mt-4 space-y-2.5">
               {(['p1', 'p2', 'p3'] as const).map((p, i) => (
                 <li key={p} className="flex items-start gap-2.5 text-sm text-ink-800 motion-safe:animate-[fadeUp_.5s_ease-out_both]" style={{ animationDelay: `${200 + i * 160}ms` }}>
@@ -95,6 +100,7 @@ export function WelcomeTour() {
                 </li>
               ))}
             </ul>
+            )}
             {index === 0 && trialDays && (
               <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-testid="welcome-trial">
                 <Gift aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />

@@ -8,6 +8,8 @@ export type HelpTab = 'page' | 'all';
 
 export interface PlanInfo {
   plan: string | null;
+  /** Sign-up business type (restaurant, laundry, barber…), lower case. */
+  businessType?: string | null;
   isTrial: boolean;
   trialDays: number | null;
   endsUtc: string | null;
