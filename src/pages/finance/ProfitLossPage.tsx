@@ -149,10 +149,22 @@ export default function ProfitLossPage() {
     const salesH = soldInMonth.reduce((sum, sale) => sum + sale.subtotalH, 0);
     const returnsH = notesInMonth.reduce((sum, note) => sum + note.subtotalH, 0);
     const netRevenueH = salesH - returnsH;
-    const cogsH = soldInMonth.reduce(
+    const soldCostH = soldInMonth.reduce(
       (sum, sale) => sum + sale.lines.reduce((lineSum, line) => lineSum + (line.unitCostH ?? 0) * line.quantity, 0),
       0,
     );
+    /* WEB-02: goods returned to the shelf take their cost out of COGS, the same way inventory takes them back
+       (damaged returns are written off, so their cost stays). Same rule as the ledger's return entry. */
+    const saleById = new Map([...sales, ...salesSnapshot().sales].map((sale) => [sale.id, sale]));
+    const returnedCostH = notesInMonth.reduce((sum, note) => {
+      if (note.reason === 'damaged') return sum;
+      const sale = saleById.get(note.saleId);
+      return sum + note.lines.reduce((lineSum, line) => {
+        const saleLine = sale?.lines.find((candidate) => candidate.id === line.saleLineId);
+        return saleLine?.kind === 'product' ? lineSum + (saleLine.unitCostH ?? 0) * line.quantity : lineSum;
+      }, 0);
+    }, 0);
+    const cogsH = soldCostH - returnedCostH;
     const grossProfitH = netRevenueH - cogsH;
 
     const operating = [

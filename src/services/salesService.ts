@@ -1,3 +1,4 @@
+import { activeTax } from '@/types/tax';
 import { USE_MOCKS } from '@/config/env';
 import { newestInvoiceFirst } from '@/lib/orderSort';
 import { inScope, scopeWindow, setReferenceProvider } from './sessionScope';
@@ -32,6 +33,7 @@ import { kitchenService } from './kitchenService';
 import { ingredientService } from './ingredientService';
 import { catalogService } from './catalogService';
 import { credit, debit, ledgerService } from './ledgerService';
+import { reverseLines, type JournalLine } from '@/types/finance';
 import { commissionService } from './payrollService';
 import { seedFor } from './mock/seed';
 import { registerSlice } from './mock/db';
@@ -146,6 +148,8 @@ export interface CommitSaleInput {
   cashierName: string;
   /** Dine-in, takeaway, delivery… */
   orderType?: SaleOrderType;
+  /** Where the order was routed at checkout (WEB-07): the invoice shows the same. */
+  kitchenRoute?: 'kitchen' | 'collection' | 'none';
   /**
    * Generated once per checkout attempt. A retry with the same key — a double
    * tap on Pay, or a request resent after a dropped connection — returns the
@@ -162,6 +166,24 @@ export interface CommitSaleInput {
  * with a Fanta takes one Fanta can and one portion of fries out of stock —
  * which is what makes a drink swap show up correctly in the stock count.
  */
+/**
+ * The ledger lines of a sale, from the sale itself: cash, card and credit in, sales and output VAT out, and the cost
+ * of goods sold out of inventory. Used to post the sale and, reversed, to cancel it (WEB-01).
+ */
+export function saleLedgerLines(sale: Sale): JournalLine[] {
+  const by = (method: string) => sale.payments.filter((payment) => payment.method === method).reduce((sum, payment) => sum + payment.amountH, 0);
+  const cogsH = sale.lines.reduce((sum, line) => sum + (line.unitCostH ?? 0) * line.quantity, 0);
+  return [
+    debit('1000', Math.min(by('cash'), sale.totalH), 'Cash'),
+    debit('1150', by('card'), 'Card clearing'),
+    debit('1400', by('credit'), 'Customer credit'),
+    credit('4100', sale.subtotalH, 'Sales'),
+    credit('2100', sale.taxH, 'Output VAT'),
+    debit('5100', cogsH, 'Cost of goods sold'),
+    credit('1200', cogsH, 'Inventory'),
+  ].filter((line) => line.debitH > 0 || line.creditH > 0);
+}
+
 export function stockMovementsFor(lines: SaleLine[]): { itemId: string; quantity: number; unitCostH: number }[] {
   return lines.flatMap((line) =>
     line.components && line.components.length > 0
@@ -339,43 +361,47 @@ const baseSalesService = {
       idempotencyKey: input.idempotencyKey,
       tax: taxSnapshot(totals),
       orderType: input.orderType,
+      ...(input.kitchenRoute ? { kitchenRoute: input.kitchenRoute } : {}),
       ...(input.replacesInvoice ? { replacesInvoice: input.replacesInvoice } : {}),
     };
 
-    /* ZATCA: stamp the invoice into the chain before it is visible anywhere. */
-    const company = await companyService.get();
-    const egsUnitId = `EGS-${(input.branchId ?? 'brn_001').toUpperCase()}-01`;
-    zatcaChain = { ...zatcaChain, icv: zatcaChain.icv + 1 };
-    const uuid = uuidV4();
-    const stamp = stampInvoice({
-      sellerName: company.nameAr || company.nameEn,
-      vatNumber: company.vatNumber,
-      invoiceNumber: sale.invoiceNumber,
-      issuedAt: now,
-      totalH: sale.totalH,
-      vatH: sale.taxH,
-      lines: sale.lines.map((line) => ({
-        itemId: line.itemId, quantity: line.quantity, unitPriceH: line.unitPriceH, discountH: line.discountH,
-      })),
-      previousInvoiceHash: zatcaChain.lastHash,
-      icv: zatcaChain.icv,
-      egsUnitId,
-      uuid,
-    });
-    sale.zatca = {
-      uuid,
-      icv: zatcaChain.icv,
-      invoiceHash: stamp.invoiceHash,
-      previousInvoiceHash: zatcaChain.lastHash,
-      qrBase64: stamp.qrBase64,
-      invoiceType: input.customerId ? 'standard' : 'simplified',
-      egsUnitId,
-      /* Reporting is asynchronous: it lands within minutes, inside the 24-hour rule. */
-      reportingStatus: 'pending',
-      reportedAt: null,
-      messages: [],
-    };
-    zatcaChain = { ...zatcaChain, lastHash: stamp.invoiceHash };
+    /* ZATCA: stamp the invoice into the chain before it is visible anywhere — only when the business charges tax
+       and has Phase 2 on (WEB-06: no ICV, QR or "reported within 24 hours" for a business that is not registered). */
+    if (activeTax().enabled && activeTax().zatca) {
+      const company = await companyService.get();
+      const egsUnitId = `EGS-${(input.branchId ?? 'brn_001').toUpperCase()}-01`;
+      zatcaChain = { ...zatcaChain, icv: zatcaChain.icv + 1 };
+      const uuid = uuidV4();
+      const stamp = stampInvoice({
+        sellerName: company.nameAr || company.nameEn,
+        vatNumber: company.vatNumber,
+        invoiceNumber: sale.invoiceNumber,
+        issuedAt: now,
+        totalH: sale.totalH,
+        vatH: sale.taxH,
+        lines: sale.lines.map((line) => ({
+          itemId: line.itemId, quantity: line.quantity, unitPriceH: line.unitPriceH, discountH: line.discountH,
+        })),
+        previousInvoiceHash: zatcaChain.lastHash,
+        icv: zatcaChain.icv,
+        egsUnitId,
+        uuid,
+      });
+      sale.zatca = {
+        uuid,
+        icv: zatcaChain.icv,
+        invoiceHash: stamp.invoiceHash,
+        previousInvoiceHash: zatcaChain.lastHash,
+        qrBase64: stamp.qrBase64,
+        invoiceType: input.customerId ? 'standard' : 'simplified',
+        egsUnitId,
+        /* Reporting is asynchronous: it lands within minutes, inside the 24-hour rule. */
+        reportingStatus: 'pending',
+        reportedAt: null,
+        messages: [],
+      };
+      zatcaChain = { ...zatcaChain, lastHash: stamp.invoiceHash };
+    }
 
     /* Final check with no await before the write: an order racing a close
        is refused rather than landing in a session that has been counted. */
@@ -551,6 +577,29 @@ const baseSalesService = {
     return paginate([...filtered].sort(newestInvoiceFirst), query);
   },
 
+  /**
+   * WEB-04: the headline figures for everything the list is showing across all its pages (same branch and search),
+   * never just the current page.
+   */
+  async summary(query?: { search?: string; branchId?: string | null }): Promise<{ netH: number; invoices: number; averageH: number; returned: number }> {
+    let all: Sale[];
+    if (!USE_MOCKS) {
+      const page = await salesApi.list({ branchId: query?.branchId ?? undefined, search: query?.search, page: 1, pageSize: 5000 });
+      all = page.items.map((row) => toSale(row));
+    } else {
+      const scoped = sales.filter((sale) => inBranch(sale.branchId, query?.branchId) && saleInScope(sale, query?.branchId));
+      all = query?.search ? scoped.filter((sale) => matches(sale.invoiceNumber, query.search ?? '')) : scoped;
+    }
+    const live = all.filter((sale) => sale.status !== 'voided');
+    const netH = live.reduce((sum, sale) => sum + sale.totalH, 0);
+    return {
+      netH,
+      invoices: live.length,
+      averageH: live.length === 0 ? 0 : Math.round(netH / live.length),
+      returned: all.filter((sale) => sale.status === 'returned' || sale.status === 'partially_returned').length,
+    };
+  },
+
   async get(id: string): Promise<Sale> {
     if (!USE_MOCKS) {
       /* The detail view needs lines and payments, so this is the one place
@@ -649,6 +698,20 @@ const baseSalesService = {
     };
 
     sales = sales.map((candidate) => (candidate.id === id ? voided : candidate));
+
+    /* WEB-01: the ledger gets a visible correcting entry (revenue, VAT, payment, COGS and inventory all reversed). */
+    const reversed = await ledgerService.voidPosting('sale', sale.invoiceNumber, reason, actor);
+    /* Posted on another device, or before its number came back from the server: reverse from the sale itself. */
+    if (!reversed) {
+      await ledgerService.post({
+        kind: 'void',
+        sourceReference: sale.invoiceNumber,
+        description: `Cancel sale ${sale.invoiceNumber}${reason.trim() ? ` — ${reason.trim()}` : ''}`,
+        actor,
+        branchId: sale.branchId ?? null,
+        lines: reverseLines(saleLedgerLines(sale)),
+      });
+    }
 
     /* A cancelled order must not be cooked. */
     await kitchenService.cancelForOrder(sale.invoiceNumber, code ?? 'other');
@@ -789,7 +852,20 @@ const baseSalesService = {
           sum + sale.lines.reduce((lineSum, line) => lineSum + line.unitCostH * line.quantity, 0),
         0,
       );
-      const netH = group.reduce((sum, sale) => sum + sale.subtotalH, 0);
+      /* Returns against these sales come off the net figure and, for goods put back on the shelf, off the cost
+         (the same rule as Profit and loss and the ledger: WEB-02). */
+      const ids = new Set(group.map((sale) => sale.id));
+      const notes = creditNotes.filter((note) => ids.has(note.saleId));
+      const returnedNetH = notes.reduce((sum, note) => sum + note.subtotalH, 0);
+      const returnedCostH = notes.reduce((sum, note) => {
+        if (note.reason === 'damaged') return sum;
+        const sale = group.find((candidate) => candidate.id === note.saleId);
+        return sum + note.lines.reduce((lineSum, line) => {
+          const saleLine = sale?.lines.find((candidate) => candidate.id === line.saleLineId);
+          return saleLine?.kind === 'product' ? lineSum + (saleLine.unitCostH ?? 0) * line.quantity : lineSum;
+        }, 0);
+      }, 0);
+      const netH = group.reduce((sum, sale) => sum + sale.subtotalH, 0) - returnedNetH;
 
       return {
         salesH,
@@ -797,7 +873,7 @@ const baseSalesService = {
         averageH: group.length === 0 ? 0 : Math.round(salesH / group.length),
         /* Profit is measured on the net figure: VAT is collected on behalf of
            the authority and was never the shop's money. */
-        grossProfitH: netH - costH,
+        grossProfitH: netH - (costH - returnedCostH),
       };
     };
 
@@ -1104,7 +1180,29 @@ const baseReturnsService = {
         });
       }),
     );
-    invalidate('sales', 'inventory', 'cash', 'sessions');
+    /* WEB-01 / WEB-02: the return is posted to the ledger: sales and output VAT come down, the refund leaves the
+       account it is paid from, and the cost of goods put back on the shelf leaves COGS and returns to inventory.
+       Damaged goods are written off, so their cost stays an expense. */
+    const returnedCostH = input.reason === 'damaged' ? 0 : lines.reduce((sum, line) => {
+      const saleLine = sale.lines.find((candidate) => candidate.id === line.saleLineId);
+      return saleLine?.kind === 'product' ? sum + (saleLine.unitCostH ?? 0) * line.quantity : sum;
+    }, 0);
+    const refundAccount = input.refundMethod === 'cash' ? '1000' : input.refundMethod === 'credit' ? '1400' : '1150';
+    await ledgerService.post({
+      kind: 'return',
+      sourceReference: note.noteNumber,
+      description: `Return ${note.noteNumber} on invoice ${sale.invoiceNumber}`,
+      actor: input.issuedBy,
+      branchId: sale.branchId ?? null,
+      lines: [
+        debit('4100', note.subtotalH, 'Sales returns'),
+        debit('2100', note.taxH, 'Output VAT reversed'),
+        credit(refundAccount, note.totalH, 'Refund'),
+        debit('1200', returnedCostH, 'Returned to inventory'),
+        credit('5100', returnedCostH, 'Cost of goods returned'),
+      ],
+    });
+    invalidate('sales', 'inventory', 'cash', 'sessions', 'ledger');
 
     /* A refund on a credit sale reduces what the customer owes. */
     if (input.refundMethod === 'credit' && sale.customerId) {

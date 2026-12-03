@@ -33,7 +33,7 @@ with sync_playwright() as p:
         categoryId:null, description:'', priceH:1500, costH:0, showOnPos:true, status:'active', durationMinutes:null }); return it.id } catch (e) { return 'ERR ' + e.message } }""", NAME)
     if str(r).startswith("ERR"): fails.append(f"new item refused: {r}")
 
-    app = b.new_context(viewport={"width": 390, "height": 844}, user_agent=UA, is_mobile=True, has_touch=True)
+    app = b.new_context(viewport={"width": 390, "height": 844}, user_agent=UA, is_mobile=True, has_touch=True); app.add_init_script("localStorage.setItem('app.language','en')")
     app.add_init_script("localStorage.setItem('app.language','en')")
     a = app.new_page(); login(a)
     a.goto(B + "/pos"); a.wait_for_timeout(3500)

@@ -166,6 +166,7 @@ export default function PosPage() {
   const [settings, setSettings] = useState<BranchSettings | null>(null);
   const [staff, setStaff] = useState<User[]>([]);
   const [completedLines, setCompletedLines] = useState<typeof cart.lines>([]);
+  const [completedDiscountId, setCompletedDiscountId] = useState<string | null>(null);
   const [discounts, setDiscounts] = useState<ResolvedDiscount[]>([]);
   const [approval, setApproval] = useState<DiscountApproval>(NO_APPROVAL);
   const [discountCapped, setDiscountCapped] = useState(false);
@@ -450,6 +451,7 @@ export default function PosPage() {
       branchId: activeBranch?.id ?? null,
       idempotencyKey: idempotencyKey.current,
       orderType,
+      kitchenRoute: (settings?.kitchenRouting?.[orderType] ?? 'kitchen') as 'kitchen' | 'collection' | 'none',
     };
     const dueNowH = Math.max(0, cart.totals.totalH - paidBeforeH);
 
@@ -522,11 +524,16 @@ export default function PosPage() {
     }
 
     setCompletedLines(cart.lines);
+    setCompletedDiscountId(cart.discountId);
     setCompletedSale(sale);
     setCompletedChangeH(result.changeH + (sale.refundH ?? 0));
     setEditing(null);
     setSentToKitchen(prepLines.length > 0);
     payment.close();
+    /* WEB-03: the basket is paid, so it is emptied now (and its saved draft with it). Leaving through "View order"
+       used to keep the paid lines, and coming back restored them as if unpaid. */
+    cart.clear();
+    idempotencyKey.current = uuidV4();
     toast.success(t('pos.toast.completed', { invoice: sale.invoiceNumber }));
 
     await load();
@@ -636,6 +643,7 @@ export default function PosPage() {
     setCompletedSale(null);
     setCompletedChangeH(0);
     setCompletedLines([]);
+    setCompletedDiscountId(null);
     setSentToKitchen(false);
     payment.close();
     setSearch('');
@@ -805,7 +813,7 @@ export default function PosPage() {
         onOrderTypeChange={setOrderType}
         staff={staff}
         appliedDiscount={
-          discounts.find((entry) => entry.discount.id === cart.discountId)?.discount ?? null
+          discounts.find((entry) => entry.discount.id === completedDiscountId)?.discount ?? null
         }
         onConfirm={handleCheckout}
         alreadyPaidH={paidBeforeH}

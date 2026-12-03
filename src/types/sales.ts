@@ -129,6 +129,8 @@ export interface Sale extends Timestamped {
   tax?: SaleTaxSnapshot;
   /** Dine-in, takeaway, delivery… decides whether it goes to the kitchen. */
   orderType?: SaleOrderType;
+  /** Where checkout routed the order: kitchen, straight to collection, or nowhere (handed over). */
+  kitchenRoute?: 'kitchen' | 'collection' | 'none';
   /** Order number within the business session: 1, 2, 3 … restarts each session. */
   orderNo?: number;
   /** The restaurant business session this order was taken in. */

@@ -40,7 +40,7 @@ def sell(pg, tag, nav=True):
 def count(): return int(db("select count(*) from sales.sale"))
 with sync_playwright() as p:
     b=p.chromium.launch()
-    app=b.new_context(viewport={'width':390,'height':844}, user_agent=UA, is_mobile=True, has_touch=True)
+    app=b.new_context(viewport={'width':390,'height':844}, user_agent=UA, is_mobile=True, has_touch=True); app.add_init_script("localStorage.setItem('app.language','en')")
     app.add_init_script("localStorage.setItem('app.language','en')")
     a=app.new_page(); errs=[]; a.on('pageerror', lambda e: errs.append(str(e)[:200])); a.on('console', lambda m: errs.append('C '+m.text[:200]) if m.type in ('error','warning') else None)
     login(a)
