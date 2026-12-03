@@ -81,7 +81,20 @@ export default function CashPage() {
       }
     }
 
-    if (historyResult.ok) setHistory(historyResult.data);
+    if (historyResult.ok) {
+      setHistory(historyResult.data);
+      /* WEB-09, history: drawers closed before the variance was saved get it worked out the same way (counted − expected). */
+      const missing = historyResult.data.filter((entry) => (entry.varianceH === undefined || entry.varianceH === null) && entry.countedCashH !== null && entry.countedCashH !== undefined);
+      if (missing.length > 0) {
+        void Promise.all(missing.map(async (entry) => {
+          const e = await safeCall(() => drawerService.expectation(entry));
+          return e.ok ? { id: entry.id, expectedCashH: e.data.expectedH, varianceH: (entry.countedCashH ?? 0) - e.data.expectedH } : null;
+        })).then((filled) => {
+          const byId = new Map(filled.filter(Boolean).map((f) => [f!.id, f!]));
+          setHistory((current) => current.map((entry) => (byId.has(entry.id) ? { ...entry, ...byId.get(entry.id)! } : entry)));
+        });
+      }
+    }
     setLoading(false);
   }, [activeBranch]);
 

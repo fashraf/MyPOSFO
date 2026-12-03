@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Ban, Link2, PencilLine, Printer, RotateCcw } from 'lucide-react';
 import { OrderTracker } from './OrderTracker';
 import { PrintDialog } from './PrintDialog';
-import { companyService, customerService, kitchenService, safeCall } from '@/services';
+import { companyService, customerService, kitchenService, safeCall, settingsService } from '@/services';
 import { useSession } from '@/contexts/SessionContext';
 import { stageOf, type KitchenOrder } from '@/types/kitchen';
 import type { CompanyProfile } from '@/types/company';
@@ -82,6 +82,13 @@ export function SaleDetail({
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
 
+  /* Orders from before checkout recorded their routing (WEB-07, history): use today's routing for the order type,
+     and only when no kitchen ticket was ever made for them. */
+  const [routing, setRouting] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!sale || sale.kitchenRoute) return;
+    void safeCall(() => settingsService.get(sale.branchId ?? '')).then((r) => { if (r.ok) setRouting((r.data as { kitchenRouting?: Record<string, string> }).kitchenRouting ?? {}); });
+  }, [sale]);
   const [returning, setReturning] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -160,7 +167,8 @@ export function SaleDetail({
 
   const isVoided = sale.status === 'voided';
   /* WEB-07: an order routed nowhere ("Do not send") never waits for the kitchen. */
-  const stage = stageOf(ticket, isVoided, sale.kitchenRoute !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
+  const route = sale.kitchenRoute ?? (ticket ? 'kitchen' : routing?.[sale.orderType ?? 'takeaway'] ?? 'kitchen');
+  const stage = stageOf(ticket, isVoided, route !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
   const kitchenStarted = Boolean(ticket && (ticket.status !== 'open' || ticket.items.some((i) => i.completedQuantity > 0)));
   const branch = branches.find((candidate) => candidate.id === sale.branchId);
 

@@ -308,12 +308,78 @@ async function runTxnScenarios(cfg) {
     const cogs = -acct('5100');
     return { fails: cogs === sold - back ? [] : [`ledger COGS ${cogs}, documents ${sold - back}`] };
   });
+  /* -------------------------------------------- history from before the fix (WEB-01, retest) */
+  if (!cfg.hybrid && P.ledgerService.dropForTest) {
+    const hist = {};
+    await scenario('History: a return posted before the fix is found and posted once', async () => {
+      const { sale } = await sell([line(a, 2)], (t) => [{ method: 'card', amountH: t }]);
+      const note = await P.returnsService.issue({ saleId: sale.id, lines: [{ saleLineId: sale.lines[0].id, quantity: 1 }], reason: 'changed_mind', note: '', refundMethod: 'card', issuedBy: 'QA' });
+      notes.push({ note, sale, reason: 'changed_mind' }); sales.histReturn = sale;
+      const je = (await P.ledgerService.everything()).filter((e) => e.kind === 'return' && e.sourceReference === note.noteNumber);
+      P.ledgerService.dropForTest(je.map((e) => e.id));
+      const plan = await P.reconcile.planLedgerReconcile();
+      hist.note = note;
+      return { fails: plan.some((i) => i.kind === 'return' && i.document === note.noteNumber) ? [] : ['the old return is not in the reconcile plan'] };
+    });
+    await scenario('History: a cancellation posted before the fix is found', async () => {
+      const { sale } = await sell([line(b)], (t) => [{ method: 'cash', amountH: t }]);
+      await P.salesService.voidSale(sale.id, 'old', 'QA', 'other');
+      sales.histVoid = { ...sale, status: 'voided' };
+      const je = (await P.ledgerService.everything()).filter((e) => e.kind === 'void' && e.sourceReference === sale.invoiceNumber);
+      P.ledgerService.dropForTest(je.map((e) => e.id));
+      const plan = await P.reconcile.planLedgerReconcile();
+      return { fails: plan.some((i) => i.kind === 'void' && i.document === sale.invoiceNumber) ? [] : ['the old cancellation is not in the plan'] };
+    });
+    await scenario('History: a sale posted under a temporary number is re-linked, not posted again', async () => {
+      const { sale } = await sell([line(c)], (t) => [{ method: 'card', amountH: t }]);
+      sales.histTemp = sale;
+      P.ledgerService.relabel('sale', String(sale.invoiceNumber), `P-${Math.floor(Math.random() * 900000 + 100000)}`);
+      const plan = await P.reconcile.planLedgerReconcile();
+      const f = [];
+      if (!plan.some((i) => i.kind === 'relink' && i.document === sale.invoiceNumber)) f.push('not planned as a re-link');
+      if (plan.some((i) => i.kind !== 'relink' && i.document === sale.invoiceNumber)) f.push('would post the sale again');
+      return { fails: f };
+    });
+    await scenario('History: a cancelled sale that never posted needs nothing', async () => {
+      const { sale } = await sell([line(a)], (t) => [{ method: 'card', amountH: t }]);
+      await P.salesService.voidSale(sale.id, 'old', 'QA', 'other');
+      sales.histNever = { ...sale, status: 'voided' };
+      const je = (await P.ledgerService.everything()).filter((e) => e.sourceReference === sale.invoiceNumber);
+      P.ledgerService.dropForTest(je.map((e) => e.id));
+      const plan = await P.reconcile.planLedgerReconcile();
+      return { fails: plan.some((i) => i.document === sale.invoiceNumber && i.kind !== 'missing') ? ['planned a correction for a sale that nets to zero'] : [] };
+    });
+    await scenario('Reconcile never re-posts a sale that has no entry of its own (no double counting)', async () => {
+      const before = await P.ledgerService.everything();
+      const plan = await P.reconcile.planLedgerReconcile();
+      const missing = plan.filter((i) => i.kind === 'missing').map((i) => i.document);
+      await P.reconcile.applyLedgerReconcile('QA');
+      const after = await P.ledgerService.everything();
+      const reposted = after.filter((e) => !before.some((b) => b.id === e.id) && e.kind === 'sale' && missing.includes(e.sourceReference));
+      hist.applied = after.length - before.length;
+      return { fails: reposted.length ? [`${reposted.length} sales posted again`] : [], note: `${missing.length} reported only, ${hist.applied} corrections posted` };
+    });
+    await scenario('Reconcile posts the corrections; running again finds nothing', async () => {
+      const done = await P.reconcile.applyLedgerReconcile('QA');
+      const again = (await P.reconcile.planLedgerReconcile()).filter((i) => i.kind !== 'missing');
+      const f = [];
+      if ((hist.applied || 0) === 0) f.push('nothing was posted');
+      if (done.length !== 0) f.push(`second apply posted ${done.length} more`);
+      if (again.length !== 0) f.push(`second run still finds ${again.length}: ${again.map((i) => i.kind + ' ' + i.document).join(', ')}`);
+      const all = await P.ledgerService.everything();
+      if (!all.find((e) => e.kind === 'sale' && e.sourceReference === String(sales.histTemp.invoiceNumber))) f.push('re-linked sale not found by its invoice number');
+      return { fails: f, note: `${done.length} corrections` };
+    });
+  }
+
   await scenario('Sales headline covers every page (WEB-04)', async () => {
     const summary = await P.salesService.summary({ search: '', branchId });
     let pageSum = 0, count = 0;
     for (let page = 1; page < 50; page++) {
       const r = await P.salesService.list({ page, pageSize: 25, branchId });
-      pageSum += r.items.filter((s) => s.status !== 'voided').reduce((s, x) => s + x.totalH, 0);
+      const live = r.items.filter((s) => s.status !== 'voided');
+      const ids = new Set(live.map((s) => s.id));
+      pageSum += live.reduce((s, x) => s + x.totalH, 0) - P.salesSnapshot().creditNotes.filter((n) => ids.has(n.saleId)).reduce((s, n) => s + n.totalH, 0);
       count += r.items.filter((s) => s.status !== 'voided').length;
       if (page * 25 >= r.total) break;
     }
