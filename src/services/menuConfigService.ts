@@ -13,7 +13,7 @@ const EMPTY: MenuConfig = { businessType: null, overrides: {} };
 
 /*
  * The client's menu by kind of business. One copy for the whole app (sidebar, phone menu, quick links, search),
- * loaded once after sign-in. On the server it lives in the control database (GET/PUT /api/business/menu);
+ * loaded once after sign-in. Set per client in Ayn (Client → Menu); read-only here. On the server it lives in the control database (GET/PUT /api/business/menu);
  * in the offline demo, in this browser per business.
  */
 let current: MenuConfig = EMPTY;
@@ -52,15 +52,6 @@ export const menuConfigService = {
       publish(EMPTY);
     }
     return current;
-  },
-
-  async save(next: MenuConfig): Promise<void> {
-    if (DATA_SOURCE === 'mock') {
-      try { localStorage.setItem(localKey(), JSON.stringify(next)); } catch { /* private mode */ }
-    } else {
-      await api.put('/api/business/menu', { businessType: next.businessType, overrides: next.overrides });
-    }
-    publish(next);
   },
 
   /** Forget on sign-out so the next business loads its own. */
