@@ -1222,6 +1222,13 @@ export const en = {
       done: 'Start working',
       stepOf: 'Step {n} of {total}',
       steps: {
+        industries: {
+          title: 'Not just restaurants',
+          body: 'Shops, laundries, barbers, repair and more: one system runs the whole business, end to end.',
+          p1: 'Sell, stock, team and finance in one system',
+          p2: 'Every branch and device in one place',
+          p3: 'Arabic and English, online or offline',
+        },
         welcome: {
           title: 'Welcome to {business}',
           body: 'More than a POS: orders, kitchen, delivery, stock, team, finance and ZATCA in one place. Here is a one-minute tour.',
@@ -1271,6 +1278,54 @@ export const en = {
           p2: '“Everything”: every area, grouped',
           p3: 'Press ? on a keyboard to open it',
         },
+      },
+    },
+    industriesTitle: 'One system for every business',
+    industriesBody: 'Not only restaurants: shops, laundries, barbers, repair and more run end to end on Nazad.',
+    madeFor: 'Made for {name}',
+    madeForYou: 'Made for your business',
+    industries: {
+      food: {
+        name: 'Restaurants & cafés',
+        short: 'Tables, kitchen, delivery',
+        p1: 'Dine-in tables, takeaway and delivery in one till',
+        p2: 'Kitchen screens with timers, then collection and drivers',
+        p3: 'Recipes take ingredients out of stock as you sell',
+      },
+      retail: {
+        name: 'Retail & grocery',
+        short: 'Barcodes, stock, suppliers',
+        p1: 'Scan barcodes and sell in seconds',
+        p2: 'Stock per branch with receiving, counts and low-stock alerts',
+        p3: 'Vendors, purchase bills and what you owe them',
+      },
+      beauty: {
+        name: 'Barbers & salons',
+        short: 'Services, staff, quick checkout',
+        p1: 'Your services and prices on one tap-to-sell screen',
+        p2: 'Each sale linked to the staff member who served',
+        p3: 'Customer profiles and offers that bring them back',
+      },
+      laundry: {
+        name: 'Laundry & dry cleaning',
+        short: 'Tickets, ready, pickup',
+        p1: 'A numbered ticket for every customer order',
+        p2: 'Track each order from received to ready to collected',
+        p3: 'Pay now or on pickup, with customer credit',
+      },
+      services: {
+        name: 'Repair & services',
+        short: 'Jobs, parts, invoices',
+        p1: 'Sell services and parts on the same invoice',
+        p2: 'Customer history for every job',
+        p3: 'ZATCA invoices and credit notes handled for you',
+      },
+      more: {
+        name: 'And more',
+        short: 'Any shop, end to end',
+        p1: 'Sell, stock, team and finance in one system',
+        p2: 'Every branch and device in one place',
+        p3: 'Arabic and English, online or offline',
       },
     },
     pages: {
@@ -1553,6 +1608,7 @@ export const en = {
     },
   },
   auth: {
+    forEvery: 'Made for every business, end to end',
     moreThanPos: 'More than a POS',
     brandHeadline2: 'Your whole business, running from one place.',
     brandBody2: 'Orders, kitchen, delivery, stock, team, finance and ZATCA invoices — connected, live, in Arabic or English, on any device.',

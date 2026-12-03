@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/format';
 import { useHelp } from './HelpContext';
 import { FlowAnimation } from './FlowAnimation';
 import { HELP_GROUPS, HELP_PAGES, helpPageFor, type HelpPage } from './helpPages';
+import { industryFor, IndustryTiles, MadeForCard } from './industries';
 
 type T = (key: TranslationKey, values?: Record<string, string | number>) => string;
 const pk = (page: HelpPage, part: string) => `help.pages.${page.id}.${part}` as TranslationKey;
@@ -223,6 +224,16 @@ export function HelpPanel() {
                   <span className="block text-xs text-white/70">{t('auth.moreThanPos')}</span>
                 </span>
               </button>
+
+              {/* Not only restaurants: the person's own kind of business first, then all of them. */}
+              <section className="space-y-2.5" data-testid="help-industries">
+                {industryFor(plan?.businessType) && <MadeForCard industry={industryFor(plan?.businessType)!} />}
+                <div>
+                  <h4 className="text-sm font-semibold text-ink-900">{t('help.industriesTitle')}</h4>
+                  <p className="mt-0.5 text-xs text-ink-500">{t('help.industriesBody')}</p>
+                </div>
+                <IndustryTiles current={industryFor(plan?.businessType)?.id} columns={2} />
+              </section>
 
               <p className="text-sm text-ink-500">{t('help.allIntro')}</p>
 

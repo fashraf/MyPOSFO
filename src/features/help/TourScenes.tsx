@@ -5,6 +5,8 @@ import {
 import { cn } from '@/lib/cn';
 import { useTranslation } from '@/i18n';
 import { useTicker } from './FlowAnimation';
+import { INDUSTRIES } from './industries';
+import type { TranslationKey } from '@/i18n';
 
 /*
  * Small animated scenes for the welcome tour. Each one acts out its feature slowly (about 1.5 s a beat) on a white
@@ -41,6 +43,32 @@ function Welcome() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function Industries() {
+  const { t } = useTranslation();
+  const phase = useTicker(INDUSTRIES.length, 1300, 1300);
+  return (
+    <div className="flex h-full w-full items-center justify-center px-1">
+      <div className="grid w-full max-w-sm grid-cols-3 gap-2">
+        {INDUSTRIES.map((industry, i) => {
+          const Icon = industry.icon;
+          const on = phase === i;
+          return (
+            <div key={industry.id} className={cn(card, ease, 'flex flex-col items-center gap-1 px-1.5 py-3 text-center', on ? 'scale-105 ring-2 ring-sky-300' : 'opacity-80')}>
+              <span className={cn('grid h-9 w-9 place-items-center rounded-lg transition-transform duration-700', industry.tint, on && 'scale-110')}>
+                <Icon aria-hidden className="h-5 w-5" />
+              </span>
+              <span className="text-[11px] font-semibold leading-tight text-ink-900">{t(`help.industries.${industry.id}.name` as TranslationKey)}</span>
+              <span className={cn('text-[10px] leading-tight text-ink-500 transition-opacity duration-500', on ? 'opacity-100' : 'opacity-0')}>
+                {t(`help.industries.${industry.id}.short` as TranslationKey)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -214,9 +242,9 @@ function Help() {
   );
 }
 
-export const TOUR_STEPS = ['welcome', 'sell', 'kitchen', 'stock', 'team', 'money', 'help'] as const;
+export const TOUR_STEPS = ['welcome', 'industries', 'sell', 'kitchen', 'stock', 'team', 'money', 'help'] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 export const TOUR_SCENES: Record<TourStep, () => JSX.Element> = {
-  welcome: Welcome, sell: Sell, kitchen: Kitchen, stock: Stock, team: Team, money: Money, help: Help,
+  welcome: Welcome, industries: Industries, sell: Sell, kitchen: Kitchen, stock: Stock, team: Team, money: Money, help: Help,
 };
