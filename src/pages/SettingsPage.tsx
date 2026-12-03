@@ -22,7 +22,6 @@ import { OrderRoutingPanel } from '@/features/settings/OrderRoutingPanel';
 import { PrintersPanel } from '@/features/printing/PrintersPanel';
 import { useSession } from '@/contexts/SessionContext';
 import { useToast } from '@/contexts/ToastContext';
-import { MenuTypePanel } from '@/features/settings/MenuTypePanel';
 import { useI18n, useTranslation, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { billTemplateService, safeCall, settingsService } from '@/services';
@@ -150,9 +149,9 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <PageHeader
         title={t('settings.title')}
-        description={tab === 'tax' ? t('taxSettings.pageDescription') : tab === 'menu' ? t('menuType.pageDescription') : t('settings.description', { branch: nameOf(activeBranch) })}
+        description={tab === 'tax' ? t('taxSettings.pageDescription') : t('settings.description', { branch: nameOf(activeBranch) })}
         actions={
-          tab !== 'tax' && tab !== 'printers' && tab !== 'currency' && tab !== 'menu' && (
+          tab !== 'tax' && tab !== 'printers' && tab !== 'currency' && (
             <Button leadingIcon={<Save />} onClick={() => setConfirmingSave(true)} loading={saving} disabled={!dirty} data-testid="settings-save">
               {t('common.saveChanges')}
             </Button>
@@ -165,7 +164,6 @@ export default function SettingsPage() {
         onChange={(v) => setParams(v === 'general' ? {} : { tab: v }, { replace: true })}
         items={[
           { value: 'general', label: t('settings.tabs.general') },
-          { value: 'menu', label: t('menuType.tab') },
           { value: 'tax', label: t('settings.tabs.tax') },
           { value: 'orders', label: t('settings.tabs.orders') },
           { value: 'printers', label: t('settings.tabs.printers') },
@@ -174,7 +172,6 @@ export default function SettingsPage() {
         ]}
       />
 
-      {tab === 'menu' && <MenuTypePanel />}
       {tab === 'tax' && <TaxSettingsPanel />}
       {tab === 'printers' && <PrintersPanel />}
       {tab === 'currency' && <CurrencyPanel />}

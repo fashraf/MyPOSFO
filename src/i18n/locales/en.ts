@@ -1625,6 +1625,7 @@ export const en = {
     readOnly: 'Only someone who can change settings can edit the menu.',
   },
   auth: {
+    madeInKsa: 'Proudly made in KSA · Riyadh',
     forEvery: 'For every business, end to end',
     moreThanPos: 'More than a POS',
     brandHeadline2: 'Your whole business. One place.',

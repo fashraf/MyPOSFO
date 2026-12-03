@@ -48,9 +48,9 @@ export function IndustryTiles({ current, columns = 3, dense = false, className }
           <li
             key={industry.id}
             className={cn(
-              'flex items-center gap-2 rounded-lg border bg-white/80 motion-safe:animate-[fadeUp_.6s_ease-out_both]',
+              'flex items-center gap-2 rounded-xl border border-dashed bg-white/80 backdrop-blur-[1px] motion-safe:animate-[fadeUp_.6s_ease-out_both]',
               dense ? 'px-2 py-1.5' : 'px-2.5 py-2',
-              mine ? 'border-[#1e3a8a] ring-1 ring-[#1e3a8a]/20' : 'border-ink-200',
+              mine ? 'border-solid border-[#1e3a8a] ring-1 ring-[#1e3a8a]/20' : 'border-ink-300',
             )}
             style={{ animationDelay: `${120 + i * 80}ms` }}
           >
