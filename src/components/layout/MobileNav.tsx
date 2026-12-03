@@ -1,3 +1,4 @@
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -72,11 +73,12 @@ function matches(pathname: string, item: { to: string; end?: boolean }) {
 export function MobileNav() {
   const { t, language } = useTranslation();
   const { permissions } = useSession();
+  const hiddenMenu = useHiddenMenu();
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const lang = language === 'ar' ? 'ar' : 'en';
 
-  const sections = useMemo(() => visibleNavigation(permissions), [permissions]);
+  const sections = useMemo(() => visibleNavigation(permissions, hiddenMenu), [permissions, hiddenMenu]);
   const allItems = useMemo(() => sections.flatMap((section) => section.items), [sections]);
 
   const barItems = useMemo(() => {
@@ -173,11 +175,12 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, language } = useTranslation();
   const lang = language === 'ar' ? 'ar' : 'en';
   const { permissions, user, role } = useSession();
+  const hiddenMenu = useHiddenMenu();
   const { session, signOut } = useAuth();
   const { preference, setPreference } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const sections = useMemo(() => visibleNavigation(permissions), [permissions]);
+  const sections = useMemo(() => visibleNavigation(permissions, hiddenMenu), [permissions, hiddenMenu]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);

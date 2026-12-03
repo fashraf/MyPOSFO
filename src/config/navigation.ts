@@ -23,7 +23,7 @@ import {
   Gauge,
   Wallet,
   QrCode,
-  UtensilsCrossed,
+  CalendarClock,
 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 import type { PermissionKey, PermissionModule } from '@/types/permissions';
@@ -81,7 +81,7 @@ const ALL_NAVIGATION: NavSection[] = [
         id: 'restaurant',
         to: ROUTES.restaurant,
         labelKey: 'nav.restaurant',
-        icon: UtensilsCrossed,
+        icon: CalendarClock,
         module: 'restaurant',
         requires: 'restaurant.session.view',
         children: [
@@ -174,7 +174,7 @@ export const NAV_ITEMS: NavItem[] = NAVIGATION.flatMap((section) => section.item
  * Filter the menu down to what a set of permissions actually unlocks. Sections
  * left with no items disappear entirely rather than rendering a bare heading.
  */
-export function visibleNavigation(permissions: PermissionKey[]): NavSection[] {
+export function visibleNavigation(permissions: PermissionKey[], hidden?: ReadonlySet<string>): NavSection[] {
   const held = new Set(permissions);
 
   return NAVIGATION.map((section) => ({
@@ -182,7 +182,9 @@ export function visibleNavigation(permissions: PermissionKey[]): NavSection[] {
     items: section.items.filter(
       (item) =>
         held.has(item.requires ?? (`${item.module}.view` as PermissionKey)) &&
-        !(item.hideWhen && held.has(item.hideWhen)),
+        !(item.hideWhen && held.has(item.hideWhen)) &&
+        /* Switched off for this kind of business (Settings → Menu). */
+        !hidden?.has(item.id),
     ),
   })).filter((section) => section.items.length > 0);
 }

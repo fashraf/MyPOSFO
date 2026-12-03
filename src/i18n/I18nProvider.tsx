@@ -1,3 +1,4 @@
+import { applySeo } from './seo';
 import { tellAppLanguage } from '@/lib/nativeApp';
 import {
   createContext,
@@ -91,6 +92,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.lang = language;
     root.dir = direction;
+    applySeo(language);
     /* Server messages come in both languages; the API client picks the one on screen. */
     setApiLanguage(language);
     try {

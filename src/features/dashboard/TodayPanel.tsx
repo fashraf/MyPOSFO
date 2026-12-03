@@ -1,6 +1,7 @@
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChefHat, LockKeyhole, Receipt, ShoppingCart, Store, UtensilsCrossed } from 'lucide-react';
+import { CalendarClock, ChefHat, LockKeyhole, Receipt, ShoppingCart, Store } from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
@@ -42,11 +43,12 @@ export function TodayPanel() {
   const tk = (k: string) => t(k as TranslationKey);
 
   const canSessions = can('restaurant.session.view');
+  const hiddenMenu = useHiddenMenu();
   const actions = [
     can('pos.view') && { key: 'pos', to: ROUTES.pos, icon: ShoppingCart, label: tk('today.newOrder'), primary: true },
-    can('kitchen.view') && { key: 'kitchen', to: ROUTES.kitchen, icon: ChefHat, label: tk('nav.kitchen') },
+    can('kitchen.view') && !hiddenMenu.has('kitchen') && { key: 'kitchen', to: ROUTES.kitchen, icon: ChefHat, label: tk('nav.kitchen') },
     can('sales.view') && { key: 'sales', to: ROUTES.sales, icon: Receipt, label: tk('nav.sales') },
-    canSessions && { key: 'restaurant', to: ROUTES.restaurant, icon: UtensilsCrossed, label: tk('nav.restaurant') },
+    canSessions && !hiddenMenu.has('restaurant') && { key: 'restaurant', to: ROUTES.restaurant, icon: CalendarClock, label: tk('nav.restaurant') },
   ].filter(Boolean) as { key: string; to: string; icon: typeof Store; label: string; primary?: boolean }[];
 
   return (

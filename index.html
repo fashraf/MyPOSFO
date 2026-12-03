@@ -4,22 +4,62 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#18181b" media="(prefers-color-scheme: dark)" />
-    <meta name="application-name" content="PosComplete" />
-    <meta name="apple-mobile-web-app-title" content="PosComplete" />
+    <meta name="theme-color" content="#0f2030" />
+    <meta name="application-name" content="Nazad · نزاد" />
+    <meta name="apple-mobile-web-app-title" content="Nazad" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="format-detection" content="telephone=no" />
-    <meta name="description" content="Multi-industry point of sale and business management platform." />
+
+    <!-- SEO: English and Arabic. The page title and description switch with the language (src/i18n/seo.ts). -->
+    <title>Nazad — More than a POS · نزاد — أكثر من نقطة بيع</title>
+    <meta name="description" content="Nazad runs your whole business: point of sale, kitchen and delivery, inventory, team, finance and ZATCA e-invoicing — for restaurants, retail, barbers, laundries and services. نزاد يدير منشأتك بالكامل: نقطة البيع والمطبخ والتوصيل والمخزون والفريق والمالية والفوترة الإلكترونية." />
+    <meta name="keywords" content="POS, point of sale, ZATCA, e-invoicing, restaurant POS, retail POS, laundry POS, barber POS, Saudi Arabia, نقطة بيع, نظام كاشير, فوترة إلكترونية, زاتكا, نظام مطاعم, نظام مغاسل, نظام صالونات" />
+    <meta name="author" content="Nazad" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://pos.wateeq.com/" />
+
+    <!-- Sharing (WhatsApp, X, LinkedIn…) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Nazad · نزاد" />
+    <meta property="og:url" content="https://pos.wateeq.com/" />
+    <meta property="og:title" content="Nazad — More than a POS · نزاد — أكثر من نقطة بيع" />
+    <meta property="og:description" content="One system for your whole business, end to end: sell, kitchen, delivery, stock, team, finance and ZATCA. نظام واحد لمنشأتك بالكامل." />
+    <meta property="og:image" content="https://pos.wateeq.com/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Nazad — More than a POS · نزاد — أكثر من نقطة بيع" />
+    <meta property="og:locale" content="ar_SA" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Nazad — More than a POS · نزاد — أكثر من نقطة بيع" />
+    <meta name="twitter:description" content="Restaurants, retail, barbers, laundries and services — end to end. للمطاعم والمتاجر والصالونات والمغاسل والخدمات." />
+    <meta name="twitter:image" content="https://pos.wateeq.com/og-image.jpg" />
+
+    <!-- Icons: the Nazad mark -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-
-    <title>PosComplete — Front Office</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Nazad",
+        "alternateName": "نزاد",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web, Android",
+        "url": "https://pos.wateeq.com/",
+        "image": "https://pos.wateeq.com/og-image.jpg",
+        "inLanguage": ["ar", "en"],
+        "description": "More than a POS: point of sale, kitchen and delivery, inventory, team, finance and ZATCA e-invoicing for restaurants, retail, barbers, laundries and services.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "SAR", "description": "15-day free trial · تجربة مجانية 15 يومًا" },
+        "areaServed": "SA"
+      }
+    </script>
 
     <script>
       /* GitHub Pages SPA fallback: 404.html turns /repo/pos into /repo/?/pos;

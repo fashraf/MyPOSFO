@@ -1,3 +1,4 @@
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -127,6 +128,7 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
   const { language } = useI18n();
   const ar = language === 'ar';
   const { can, permissions } = useSession();
+  const hiddenMenu = useHiddenMenu();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -194,7 +196,7 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
         `${t(action.labelKey)} ${t(action.hintKey)}`, 5);
     }
 
-    for (const section of visibleNavigation(permissions)) {
+    for (const section of visibleNavigation(permissions, hiddenMenu)) {
       for (const item of section.items) {
         push({ id: `p-${item.id}`, category: 'pages', icon: item.icon, title: t(item.labelKey), subtitle: section.labelKey ? t(section.labelKey) : undefined, run: () => go(item.to) },
           `${t(item.labelKey)} ${item.id}`);
@@ -274,7 +276,7 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
 
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, products, customers, staff, orders, language, permissions]);
+  }, [query, products, customers, staff, orders, language, permissions, hiddenMenu]);
 
   const order: Exclude<Category, 'all'>[] = ['actions', 'orders', 'products', 'customers', 'staff', 'pages', 'help'];
   const counts = useMemo(() => {

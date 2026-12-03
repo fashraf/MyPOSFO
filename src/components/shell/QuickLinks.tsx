@@ -1,3 +1,4 @@
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Zap } from 'lucide-react';
@@ -14,10 +15,11 @@ export function QuickLinks({ className }: { className?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { permissions } = useSession();
+  const hiddenMenu = useHiddenMenu();
 
   const items = useMemo(() => {
     const allowed = new Map<string, NavItem>(
-      visibleNavigation(permissions).flatMap((section) => section.items).map((item) => [item.id, item]),
+      visibleNavigation(permissions, hiddenMenu).flatMap((section) => section.items).map((item) => [item.id, item]),
     );
     return QUICK.flatMap((id) => {
       const item = allowed.get(id);
@@ -31,7 +33,7 @@ export function QuickLinks({ className }: { className?: string }) {
         onSelect: () => navigate(to),
       }];
     });
-  }, [permissions, navigate, t]);
+  }, [permissions, hiddenMenu, navigate, t]);
 
   if (items.length === 0) return null;
 
