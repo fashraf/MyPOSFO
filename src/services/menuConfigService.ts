@@ -6,6 +6,7 @@ import { hiddenEntries, type MenuOverrides } from '@/config/menuByType';
 
 export interface MenuConfig {
   businessType: string | null;
+  /** The menu for this business type set in Ayn → Type menu (null = not set: the built-in recommendation). */
   overrides: MenuOverrides;
 }
 
@@ -13,7 +14,7 @@ const EMPTY: MenuConfig = { businessType: null, overrides: {} };
 
 /*
  * The client's menu by kind of business. One copy for the whole app (sidebar, phone menu, quick links, search),
- * loaded once after sign-in. Set per client in Ayn (Client → Menu); read-only here. On the server it lives in the control database (GET/PUT /api/business/menu);
+ * loaded once after sign-in. Set per business type in Ayn (Type menu); read-only here. On the server it lives in the control database (GET/PUT /api/business/menu);
  * in the offline demo, in this browser per business.
  */
 let current: MenuConfig = EMPTY;
@@ -44,8 +45,8 @@ export const menuConfigService = {
         const raw = localStorage.getItem(localKey());
         publish(raw ? { ...EMPTY, ...(JSON.parse(raw) as MenuConfig) } : EMPTY);
       } else {
-        const config = await api.get<MenuConfig>('/api/business/menu');
-        publish({ businessType: config.businessType ?? null, overrides: config.overrides ?? {} });
+        const config = await api.get<{ businessType: string | null; typeMenu: MenuOverrides | null }>('/api/business/menu');
+        publish({ businessType: config.businessType ?? null, overrides: config.typeMenu ?? {} });
       }
     } catch {
       /* Without it the full menu shows, which is how it was before menus followed the type. */
