@@ -363,6 +363,19 @@ export const ledgerService = {
   },
 
   /** Everything posted, optionally scoped to one branch. */
+  /** Tests only (dev builds): remove entries to recreate data from before a fix. Never available in production. */
+  dropForTest(ids: string[]): void {
+    if (!import.meta.env.DEV) return;
+    const drop = new Set(ids);
+    entries = entries.filter((entry) => !drop.has(entry.id)).map((entry) => (entry.reversedByEntryId && drop.has(entry.reversedByEntryId) ? { ...entry, reversedByEntryId: null } : entry));
+  },
+
+  /** Every entry, all branches, no scope window: for reconciling the ledger against the documents. */
+  async everything(): Promise<JournalEntry[]> {
+    await ensureHistory();
+    return [...entries];
+  },
+
   async all(branchId?: string | null): Promise<JournalEntry[]> {
     if (!USE_MOCKS) {
       const page = await financeApi.ledger({ branchId: branchId ?? undefined, pageSize: 500 });

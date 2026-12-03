@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { CheckCircle2, ScanSearch } from 'lucide-react';
+import { Badge, Button, CurrencyDisplay, Modal, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '@/components/ui';
+import { useToast } from '@/contexts/ToastContext';
+import { useTranslation } from '@/i18n';
+import type { TranslationKey } from '@/i18n';
+import { formatDate } from '@/lib/format';
+import { applyLedgerReconcile, planLedgerReconcile, type ReconcileItem } from '@/services/ledgerReconcile';
+
+/**
+ * Ledger → "Check against documents" (WEB-01, history): lists every sale, cancellation and return the ledger does not
+ * reflect, and posts the corrections only after you confirm. Nothing already posted is edited; running it again finds
+ * nothing to do.
+ */
+export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () => void }) {
+  const { t, language } = useTranslation();
+  const toast = useToast();
+  const [plan, setPlan] = useState<ReconcileItem[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const actionable = (plan ?? []).filter((item) => item.kind !== 'missing');
+  const missing = (plan ?? []).filter((item) => item.kind === 'missing');
+
+  async function check() {
+    setBusy(true);
+    try { setPlan(await planLedgerReconcile()); } finally { setBusy(false); }
+  }
+  async function post() {
+    setBusy(true);
+    try {
+      const done = await applyLedgerReconcile(actor);
+      toast.success(t('reconcile.posted', { count: done.length }));
+      setPlan(null);
+      onDone();
+    } catch (error) {
+      toast.error(t('reconcile.failed'), error instanceof Error ? error.message : undefined);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <Button variant="outline" size="sm" leadingIcon={<ScanSearch />} loading={busy && plan === null} onClick={check} data-testid="ledger-reconcile">
+        {t('reconcile.check')}
+      </Button>
+      <Modal
+        open={plan !== null}
+        onClose={() => setPlan(null)}
+        size="lg"
+        title={t('reconcile.title')}
+        description={actionable.length > 0 ? t('reconcile.found', { count: actionable.length }) : undefined}
+        footer={actionable.length > 0 ? (
+          <>
+            <Button variant="outline" onClick={() => setPlan(null)}>{t('common.cancel')}</Button>
+            <Button onClick={post} loading={busy} data-testid="ledger-reconcile-confirm">{t('reconcile.confirm', { count: actionable.length })}</Button>
+          </>
+        ) : <Button onClick={() => setPlan(null)}>{t('common.close')}</Button>}
+      >
+        {plan && actionable.length === 0 ? (
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-sm text-success-700" data-testid="ledger-reconcile-clean"><CheckCircle2 className="h-5 w-5" /> {t('reconcile.clean')}</p>
+            {missing.length > 0 && <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>}
+          </div>
+        ) : plan ? (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-500">{t('reconcile.explain')}</p>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>{t('reconcile.what')}</TableHeaderCell>
+                  <TableHeaderCell>{t('reconcile.document')}</TableHeaderCell>
+                  <TableHeaderCell>{t('reconcile.date')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t('reconcile.amount')}</TableHeaderCell>
+                  <TableHeaderCell>{t('reconcile.why')}</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {actionable.map((item, i) => (
+                  <TableRow key={`${item.kind}-${item.document}-${i}`}>
+                    <TableCell><Badge tone={item.kind === 'relink' ? 'neutral' : item.kind === 'return' || item.kind === 'void' ? 'warning' : 'info'}>{t(`reconcile.kinds.${item.kind}` as TranslationKey)}</Badge></TableCell>
+                    <TableCell className="numeric">{item.document}</TableCell>
+                    <TableCell>{formatDate(item.date, { language })}</TableCell>
+                    <TableCell numeric><CurrencyDisplay amount={item.amountH} /></TableCell>
+                    <TableCell className="text-xs text-ink-500">{item.detail}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {missing.length > 0 && <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>}
+          </div>
+        ) : null}
+      </Modal>
+    </>
+  );
+}

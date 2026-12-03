@@ -71,6 +71,34 @@ with sync_playwright() as p:
     check("WEB-07 no-kitchen order is not 'Waiting for the kitchen'", "Waiting for the kitchen" not in body, f"invoice {r.get('inv')}")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
+    # WEB-07 (history): an order from before routing was recorded, takeaway routed "Do not send", no ticket.
+    r2 = svc(pg, f"""const st = await P.settingsService.get('{branch}'); const {{ branchId, createdAt, updatedAt, ...rest }} = st;
+      await P.settingsService.update('{branch}', {{ ...rest, kitchenRouting: {{ ...(rest.kitchenRouting || {{}}), takeaway: 'none' }} }});
+      const it = (await P.catalogService.posItems()).filter(i => i.priceH > 0)[0];
+      const line = {{ id: 'l9', itemId: it.id, kind: 'menu', nameAr: it.nameAr, nameEn: it.nameEn, quantity: 1, unitPriceH: it.priceH, unitCostH: 0, discountH: 0 }};
+      const s = await P.salesService.commit({{ branchId: '{branch}', lines: [line], payments: [{{ method: 'card', amountH: it.priceH }}], customerId: null, discountH: 0, tenderedH: null, cashierName: 'QA', orderType: 'takeaway', idempotencyKey: crypto.randomUUID() }});
+      return {{ id: s.id, inv: s.invoiceNumber, route: s.kitchenRoute || null }};""")
+    pg.goto(B + f"/sales?open={r2.get('id')}"); pg.wait_for_timeout(2500)
+    body = pg.locator("body").inner_text()
+    check("WEB-07 old order (no routing recorded) with takeaway 'Do not send' is not waiting", "Waiting for the kitchen" not in body, f"invoice {r2.get('inv')} route={r2.get('route')} {r2.get('error','')}")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+
+    # WEB-01 (history): Ledger → Check against documents → confirm → checking again is clean.
+    svc(pg, f"""const it = (await P.catalogService.posItems()).filter(i => i.priceH > 0 && i.kind === 'product')[0];
+      const line = {{ id: 'l7', itemId: it.id, kind: it.kind, nameAr: it.nameAr, nameEn: it.nameEn, quantity: 2, unitPriceH: it.priceH, unitCostH: it.costH || 0, discountH: 0 }};
+      const s = await P.salesService.commit({{ branchId: '{branch}', lines: [line], payments: [{{ method: 'card', amountH: it.priceH * 2 }}], customerId: null, discountH: 0, tenderedH: null, cashierName: 'QA', orderType: 'takeaway', kitchenRoute: 'none', idempotencyKey: crypto.randomUUID() }});
+      const n = await P.returnsService.issue({{ saleId: s.id, lines: [{{ saleLineId: s.lines[0].id, quantity: 1 }}], reason: 'changed_mind', note: '', refundMethod: 'card', issuedBy: 'QA' }});
+      const je = (await P.ledgerService.everything()).filter(e => e.kind === 'return' && e.sourceReference === n.noteNumber);
+      P.ledgerService.dropForTest(je.map(e => e.id)); return n.noteNumber;""")
+    pg.goto(B + "/finance/ledger"); pg.wait_for_timeout(2200)
+    pg.get_by_test_id("ledger-reconcile").click(); pg.wait_for_timeout(1500)
+    has_rows = pg.get_by_test_id("ledger-reconcile-confirm").count() > 0
+    if has_rows: pg.get_by_test_id("ledger-reconcile-confirm").click(); pg.wait_for_timeout(1500)
+    pg.get_by_test_id("ledger-reconcile").click(); pg.wait_for_timeout(1500)
+    clean = pg.get_by_test_id("ledger-reconcile-clean").count() > 0
+    check("WEB-01 Ledger 'Check against documents' finds the old return, posts it, then is clean", has_rows and clean, f"found={has_rows} clean_after={clean}")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+
     # WEB-04: headline is the same on page 1 and page 2.
     pg.goto(B + "/sales"); pg.wait_for_timeout(2500)
     head1 = pg.locator("main").inner_text()

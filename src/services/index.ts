@@ -95,7 +95,8 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     import('./inventoryService'),
     import('./cashService'),
     import('./settingsService'),
-  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings]) => {
+    import('./ledgerReconcile'),
+  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings, reconcile]) => {
     (window as unknown as Record<string, unknown>).__pos = {
       restaurantSessionService: rs.restaurantSessionService,
       salesService: sales.salesService,
@@ -116,6 +117,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       drawerService: cash.drawerService,
       settingsService: settings.settingsService,
       saleLedgerLines: sales.saleLedgerLines,
+      reconcile,
     };
   });
 }

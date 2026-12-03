@@ -29,6 +29,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { useToast } from '@/contexts/ToastContext';
 import { FinanceTabs } from '@/features/finance/FinanceTabs';
 import { ScopeBanner } from '@/features/finance/ScopeBanner';
+import { ReconcileLedger } from '@/features/finance/ReconcileLedger';
 import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
@@ -143,7 +144,11 @@ export default function LedgerPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t('ledger.title')} description={t('ledger.description')} />
+      <PageHeader
+        title={t('ledger.title')}
+        description={t('ledger.description')}
+        actions={<ReconcileLedger actor={user ? nameOf(user) : 'System'} onDone={() => void load()} />}
+      />
 
       <FinanceTabs />
 

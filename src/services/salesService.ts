@@ -591,7 +591,10 @@ const baseSalesService = {
       all = query?.search ? scoped.filter((sale) => matches(sale.invoiceNumber, query.search ?? '')) : scoped;
     }
     const live = all.filter((sale) => sale.status !== 'voided');
-    const netH = live.reduce((sum, sale) => sum + sale.totalH, 0);
+    /* Net = what was sold minus what was refunded on those sales (credit notes); cancelled sales count for nothing. */
+    const ids = new Set(live.map((sale) => sale.id));
+    const refundsH = creditNotes.filter((note) => ids.has(note.saleId)).reduce((sum, note) => sum + note.totalH, 0);
+    const netH = live.reduce((sum, sale) => sum + sale.totalH, 0) - refundsH;
     return {
       netH,
       invoices: live.length,

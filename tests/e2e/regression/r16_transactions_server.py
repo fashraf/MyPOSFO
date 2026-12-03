@@ -60,6 +60,8 @@ with sync_playwright() as p:
                  "detail": f"registered={vat}: tax {'on' if start_tax['enabled'] else 'off'}, Phase 2 {'on' if start_tax['zatca'] else 'off'}"}
         res = pg.evaluate("cfg => window.runTxnScenarios(cfg)", {"tag": tag, "tax": tax, "hybrid": True, "seedItems": True, "restoreTax": False})
         res["results"].insert(0, web05)
+        plan = pg.evaluate("async () => (await window.__pos.reconcile.planLedgerReconcile()).filter(i => i.kind !== 'missing').map(i => i.kind + ' ' + i.document)")
+        res["results"].append({"id": f"{tag}-99", "name": "Ledger reconcile finds nothing to correct (server numbers, returns, cancels)", "pass": len(plan) == 0, "detail": ", ".join(plan)[:200]})
         res["client"] = f"{kind} (server, {addr})"; res["pageErrors"] = errs
         out.append(res); ctx.close()
     b.close()
