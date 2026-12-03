@@ -3,7 +3,6 @@ import { NAZAD_URL } from '@/components/shell/PoweredByNazad';
 import { IndustryTiles } from '@/features/help/industries';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { useTranslation } from '@/i18n';
-import { Typewriter } from './Typewriter';
 import { APP_VERSION } from '@/lib/version';
 
 export interface AuthLayoutProps {
@@ -39,33 +38,14 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
           <img src="/nazad-mark.svg" alt="Nazad" className="h-auto w-[120px] rounded-[22px] shadow-sm" />
         </a>
 
-        <div className="relative space-y-4">
+        <div className="relative space-y-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1e3a8a] px-3 py-1 text-xs font-semibold tracking-wide text-white" data-testid="more-than-pos">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
             {t('auth.moreThanPos')}
           </span>
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-ink-900">
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight text-ink-900">
             {t('auth.brandHeadline2')}
           </h2>
-
-          {/* The feature list types itself out rather than sitting as a static
-              block — it says what the product does without a wall of bullets. */}
-          <p className="min-h-[1.75rem] text-lg font-medium text-brand-600">
-            <Typewriter
-              phrases={[
-                t('login.typing.branches'),
-                t('login.typing.inventory'),
-                t('login.typing.kitchen'),
-                t('login.typing.users'),
-                t('login.typing.vendors'),
-                t('login.typing.discounts'),
-                t('login.typing.finance'),
-                t('login.typing.reports'),
-              ]}
-            />
-          </p>
-
-          <p className="max-w-sm text-md text-ink-500">{t('auth.brandBody2')}</p>
 
           {/* Not only restaurants: every kind of business, each with a 3–4 word line. */}
           <div className="max-w-sm space-y-2 pt-1">
@@ -75,7 +55,7 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
         </div>
 
         <p className="relative text-xs text-ink-400">
-          {t('auth.trusted')} · {t('common.version')} <span className="numeric">{APP_VERSION}</span>
+          {t('common.version')} <span className="numeric">{APP_VERSION}</span>
         </p>
       </aside>
 

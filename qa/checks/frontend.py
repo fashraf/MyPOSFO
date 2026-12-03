@@ -164,7 +164,7 @@ class Run:
         here = page.url
         try:
             page.goto(self.base + "/pos"); page.wait_for_load_state("networkidle"); page.wait_for_timeout(600)
-            btn = page.locator("button").filter(has_text=re.compile("^\\s*(Open restaurant|فتح المطعم)\\s*$")).first
+            btn = page.locator("button").filter(has_text=re.compile("^\\s*(Open the day|Open restaurant|فتح اليوم|فتح المطعم)\\s*$")).first
             if not (btn.count() and btn.is_visible()):
                 return
             btn.click(); page.wait_for_timeout(500)
@@ -173,7 +173,7 @@ class Run:
             box = dlg.locator("input[type=checkbox]")
             if box.count() and not box.first.is_checked():
                 box.first.check(force=True)
-            dlg.locator("button").filter(has_text=re.compile("open the restaurant|Open restaurant|افتح المطعم", re.I)).last.click()
+            dlg.locator("button").filter(has_text=re.compile("open the day|Open the day|open the restaurant|Open restaurant|افتح اليوم|افتح المطعم", re.I)).last.click()
             page.wait_for_timeout(1200)
         finally:
             if "/pos" not in here:

@@ -1,8 +1,8 @@
 import {
-  BadgeCheck, BarChart3, Bell, Boxes, Building2, Calculator, Carrot, ChefHat, ClipboardCheck, ClipboardList, Contact,
+  BadgeCheck, BarChart3, Bell, CalendarClock, Boxes, Building2, Calculator, Carrot, ChefHat, ClipboardCheck, ClipboardList, Contact,
   CreditCard, FileText, Flag, HandPlatter, Landmark, LayoutGrid, Lock, MonitorSmartphone, Package, PackagePlus, Printer,
   QrCode, Receipt, RotateCcw, ScrollText, Search, Send, Settings, ShieldCheck, ShoppingCart, Smartphone, Store, Tags,
-  Timer, Truck, Upload, UserPlus, Users, UtensilsCrossed, Wallet, type LucideIcon,
+  Timer, Truck, Upload, UserPlus, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 
 export type HelpGroup = 'sell' | 'kitchen' | 'stock' | 'customers' | 'money' | 'team';
@@ -28,7 +28,7 @@ export const HELP_PAGES: HelpPage[] = [
   { id: 'dashboard', paths: ['/dashboard', '/'], to: '/dashboard', group: 'sell', icon: LayoutGrid, flow: [Receipt, BarChart3, Search, Bell] },
   { id: 'pos', paths: ['/pos'], to: '/pos', group: 'sell', icon: ShoppingCart, flow: [Package, Tags, CreditCard, Printer] },
   { id: 'sales', paths: ['/sales'], to: '/sales', group: 'sell', icon: Receipt, flow: [Search, FileText, RotateCcw, QrCode] },
-  { id: 'restaurant', paths: ['/restaurant'], to: '/restaurant', group: 'sell', icon: UtensilsCrossed, flow: [Flag, ShoppingCart, Calculator, Lock] },
+  { id: 'restaurant', paths: ['/restaurant'], to: '/restaurant', group: 'sell', icon: CalendarClock, flow: [Flag, ShoppingCart, Calculator, Lock] },
   { id: 'kitchen', paths: ['/kitchen'], to: '/kitchen', group: 'kitchen', icon: ChefHat, flow: [CreditCard, ClipboardList, Timer, BadgeCheck] },
   { id: 'collection', paths: ['/collection'], to: '/collection', group: 'kitchen', icon: HandPlatter, flow: [BadgeCheck, Bell, Truck, ClipboardCheck] },
   { id: 'catalog', paths: ['/catalog'], to: '/catalog', group: 'stock', icon: Package, flow: [Boxes, PackagePlus, Tags, ShoppingCart] },

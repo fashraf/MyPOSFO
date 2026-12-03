@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MadeInKsa, PoweredByNazad } from '@/components/shell/PoweredByNazad';
 import { OfflineBar } from '@/components/shell/OfflineBar';
 import { useLocation } from 'react-router-dom';
@@ -14,6 +14,8 @@ import { MobileNav } from './MobileNav';
 import { Sidebar } from './Sidebar';
 import { DemoBar } from '@/components/shell/DemoBar';
 import { HelpProvider } from '@/features/help/HelpContext';
+import { useSession } from '@/contexts/SessionContext';
+import { menuConfigService } from '@/services/menuConfigService';
 import { HelpPanel } from '@/features/help/HelpPanel';
 import { WelcomeTour } from '@/features/help/WelcomeTour';
 
@@ -23,6 +25,11 @@ import { WelcomeTour } from '@/features/help/WelcomeTour';
  */
 export function AppLayout() {
   const { t } = useTranslation();
+  const { user } = useSession();
+  /* The menu follows the business type (Settings → Menu): load it for whoever is signed in. */
+  useEffect(() => {
+    if (user) void menuConfigService.load(true);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const isDesktop = useIsDesktop();
   const mobileNav = useDisclosure(false);
   const [collapsed, setCollapsed] = useLocalStorage('app.sidebar.collapsed', false);

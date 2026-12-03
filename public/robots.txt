@@ -1,0 +1,9 @@
+# Nazad: only the public pages are indexed; everything behind sign-in is private to each business.
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /register
+Allow: /og-image.jpg
+Disallow: /
+
+Sitemap: https://pos.wateeq.com/sitemap.xml

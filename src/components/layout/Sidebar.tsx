@@ -1,3 +1,4 @@
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { SERVER_CORE } from '@/config/env';
 import { companyService } from '@/services';
@@ -40,10 +41,11 @@ export interface SidebarProps {
 export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile }: SidebarProps) {
   const { t, isRTL, language } = useTranslation();
   const { permissions, user, role } = useSession();
+  const hiddenMenu = useHiddenMenu();
   const { session, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const sections = visibleNavigation(permissions);
+  const sections = visibleNavigation(permissions, hiddenMenu);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const companyVersion = useDataVersion('branches');
   const [signingOut, setSigningOut] = useState(false);
