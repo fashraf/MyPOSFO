@@ -10,6 +10,7 @@ import { PRINT_DOC_KINDS, type PrintDocKind, type PrinterConfig, type PrinterCon
 import { CONNECTION_ICON } from './icons';
 import { QR_DEFAULT_PX, QR_MIN_PX, qrMaxPx, qrSize, sampleZatcaQr } from '@/lib/escpos';
 import QRCode from 'qrcode';
+import { platformQrSize } from '@/services/printDefaults';
 
 const CONNECTIONS: PrinterConnection[] = ['bluetooth', 'cloud', 'network', 'system', 'preview'];
 
@@ -37,7 +38,12 @@ export function PrinterDialog({
   const toast = useToast();
   const tk = (k: string, v?: Record<string, string | number>) => t(`printers.${k}` as TranslationKey, v);
   const [showQr, setShowQr] = useState(false);
+  /* Ayn's size for every client; this printer's own size (when typed) wins. */
+  const [platformQr, setPlatformQr] = useState<number | null>(null);
+  useEffect(() => { void platformQrSize().then(setPlatformQr); }, []);
   const [draft, setDraft] = useState<Omit<PrinterConfig, 'id'> & { id?: string }>(blank(branchId));
+  /* The QR size this printer will use: its own, else Ayn's for every client, else the paper's default. */
+  const qrNow = qrSize(draft.paperWidth, draft.qrSizePx ?? platformQr);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -146,17 +152,17 @@ export function PrinterDialog({
             </FormField>
           </div>
           {/* The ZATCA QR's size on this printer. A QR is square, so one figure is its width and its height. */}
-          <FormField label={tk('qrSize')} hint={tk('qrSizeHelp', { auto: QR_DEFAULT_PX[draft.paperWidth], min: QR_MIN_PX, max: qrMaxPx(draft.paperWidth), mm: Math.round(qrSize(draft.paperWidth, draft.qrSizePx) / 8) })}>
+          <FormField label={tk('qrSize')} hint={tk('qrSizeHelp', { auto: platformQr ?? QR_DEFAULT_PX[draft.paperWidth], min: QR_MIN_PX, max: qrMaxPx(draft.paperWidth), mm: Math.round(qrNow / 8) })}>
             <div className="flex items-center gap-2">
               <Input inputSize="sm" type="number" min={QR_MIN_PX} max={qrMaxPx(draft.paperWidth)} step={8} dir="ltr" className="w-28 tabular"
-                value={draft.qrSizePx ?? ''} placeholder={String(QR_DEFAULT_PX[draft.paperWidth])} data-testid="printer-qr-size"
+                value={draft.qrSizePx ?? ''} placeholder={String(platformQr ?? QR_DEFAULT_PX[draft.paperWidth])} data-testid="printer-qr-size"
                 onChange={(e) => set('qrSizePx', e.target.value === '' ? null : Number(e.target.value))}
                 onBlur={() => draft.qrSizePx && set('qrSizePx', qrSize(draft.paperWidth, draft.qrSizePx))} />
-              <span className="text-sm text-ink-500" dir="ltr">× {qrSize(draft.paperWidth, draft.qrSizePx)} px</span>
+              <span className="text-sm text-ink-500" dir="ltr">× {qrNow} px</span>
               <Button size="sm" variant="outline" onClick={() => setShowQr((v) => !v)} data-testid="printer-qr-test">{tk(showQr ? 'qrHide' : 'qrTest')}</Button>
             </div>
           </FormField>
-          {showQr && <QrSample size={qrSize(draft.paperWidth, draft.qrSizePx)} hint={tk('qrTestHint')} />}
+          {showQr && <QrSample size={qrNow} hint={tk('qrTestHint')} />}
         </div>
 
         {draft.connection === 'bluetooth' && (

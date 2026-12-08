@@ -4618,7 +4618,7 @@ export const en = {
     qrHide: 'Hide QR',
     qrTestHint: 'A sample ZATCA QR at this size. Scan it with your phone; Test print shows it on paper.',
     qrSize: 'QR code size (width × height, px)',
-    qrSizeHelp: 'Printer dots: 8 px = 1 mm. Empty = {auto} px. From {min} to {max} px on this paper. Now about {mm} mm.',
+    qrSizeHelp: 'Printer dots: 8 px = 1 mm. Empty = {auto} px (the platform size). From {min} to {max} px on this paper. Now about {mm} mm.',
     dataSaverHelp: 'Smaller receipts: compact layout, no item notes. Cloud jobs are sent as text when possible (about 1 KB).',
     defaultFor: 'Default printer for {doc}',
     defaultSaved: '{name} is now the default for {doc}',
