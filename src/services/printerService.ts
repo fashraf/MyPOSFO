@@ -122,6 +122,7 @@ async function printSaleNow(input: PrintSaleInput): Promise<PrintOutcome> {
   if (input.kind === 'a4' || printer.connection === 'system') {
     const html = await renderDocument(input.kind === 'a4' ? 'a4' : input.kind, {
       sale: input.sale, company, branchName: input.branchName, customer: input.customer ?? null, language: input.language, copies: printer.copies,
+      qrSizePx: printer.qrSizePx ?? null, paperWidth: printer.paperWidth,
     });
     await printHtml(html, printer.copies);
     touch(printer.id);
@@ -130,7 +131,7 @@ async function printSaleNow(input: PrintSaleInput): Promise<PrintOutcome> {
 
   const model = buildReceiptModel({
     sale: input.sale, company, branchName: input.branchName, language: input.language,
-    kind: input.kind, dataSaver: printer.dataSaver,
+    kind: input.kind, dataSaver: printer.dataSaver, qrSizePx: printer.qrSizePx ?? null,
   });
   return deliver(printer, model, input.sale.invoiceNumber, input.kind);
 }
