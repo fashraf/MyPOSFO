@@ -63,6 +63,9 @@ def main():
     lines = [f"## {meta['title']}", f"{meta['subtitle']}", "",
              f"**Major {sev['Major']} · Moderate {sev['Moderate']} · Minor {sev['Minor']}** · passed {sum(r.status == 'pass' for r in results)}/{len(results)}", ""]
     lines += [f"- **{r.check.id}** ({r.check.severity}, {r.check.area}) {r.check.title} — {r.detail}  \n  _Where to fix:_ {r.check.fix}" for r in fails] or ["No issues found."]
+    skipped = [r for r in results if r.status == "skip"]
+    if skipped:
+        lines += ["", f"Not run ({len(skipped)}):"] + [f"- {r.check.id} {r.check.title} — {r.detail}" for r in skipped]
     lines += ["", f"Report: `{pdf.name}` (download from this run's artifacts)."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
