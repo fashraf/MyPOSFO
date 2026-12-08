@@ -343,7 +343,7 @@ export default function RestockPage() {
 
           {/* Lines */}
           <div className="overflow-hidden rounded-lg border border-ink-200 bg-surface">
-            <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_5rem_5rem_6rem_5.5rem_2rem] gap-2 border-b border-ink-200 bg-ink-50/70 px-3 py-2 text-2xs font-semibold uppercase tracking-wide text-ink-500">
+            <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_4.5rem_5rem_5rem_6rem_5.5rem_2rem] gap-2 border-b border-ink-200 bg-ink-50/70 px-3 py-2 text-2xs font-semibold uppercase tracking-wide text-ink-500">
               <span>{t('restock.columns.product')}</span>
               <span className="text-end">{t('restock.columns.current')}</span>
               <span className="text-end">{t('restock.columns.quantity')}</span>
@@ -359,8 +359,13 @@ export default function RestockPage() {
               {resolved.map((entry) => (
                 <li
                   key={entry.line.key}
-                  className="grid grid-cols-[minmax(0,1fr)_4.5rem_5rem_5rem_6rem_5.5rem_2rem] items-center gap-2 px-3 py-2"
+                  /* Phones (SUNMI, 360 px): the product takes the whole first row and the figures go two by two
+                     under it with their labels. In one row the six fixed columns left the product picker ~40 px
+                     wide and receiving was blocked (OFF-03). */
+                  className="grid grid-cols-2 items-center gap-2 px-3 py-3 md:grid-cols-[minmax(0,1fr)_4.5rem_5rem_5rem_6rem_5.5rem_2rem] md:py-2"
+                  data-testid="restock-line"
                 >
+                  <div className="col-span-2 min-w-0 md:col-span-1">
                   <SearchableSelect
                     size="sm"
                     options={itemOptions}
@@ -369,11 +374,15 @@ export default function RestockPage() {
                     placeholder={t('restock.chooseProduct')}
                     isClearable
                   />
+                  </div>
 
+                  <MobileLabel label={t('restock.columns.current')}>
                   <span className="numeric text-end text-sm text-ink-500">
                     {entry.item ? formatNumber(entry.item.stockQuantity, { language }) : '—'}
                   </span>
+                  </MobileLabel>
 
+                  <MobileLabel label={t('restock.columns.quantity')}>
                   <Input
                     inputSize="sm"
                     type="number"
@@ -386,10 +395,12 @@ export default function RestockPage() {
                     }
                     placeholder="0"
                   />
+                  </MobileLabel>
 
                   {/* Current plus quantity. Shown in the accent colour once it
                       differs from current, so the change is visible at a glance
                       rather than needing mental arithmetic per row. */}
+                  <MobileLabel label={t('restock.columns.newStock')}>
                   <span
                     className={cn(
                       'numeric text-end text-sm font-medium',
@@ -403,7 +414,9 @@ export default function RestockPage() {
                         )
                       : '—'}
                   </span>
+                  </MobileLabel>
 
+                  <MobileLabel label={t('restock.columns.unitCost')}>
                   <PriceInput
                     inputSize="sm"
                     value={entry.line.unitCost}
@@ -412,7 +425,9 @@ export default function RestockPage() {
                     }
                     placeholder="0.00"
                   />
+                  </MobileLabel>
 
+                  <MobileLabel label={t('restock.columns.total')}>
                   <span className="text-end">
                     {entry.totalH > 0 ? (
                       <CurrencyDisplay
@@ -423,6 +438,7 @@ export default function RestockPage() {
                       <span className="text-sm text-ink-300">—</span>
                     )}
                   </span>
+                  </MobileLabel>
 
                   <Button
                     variant="ghost"
@@ -559,6 +575,16 @@ export default function RestockPage() {
           </div>
         </dl>
       </ConfirmModal>
+    </div>
+  );
+}
+
+/** A figure in a receiving line: labelled on phones (no column headers there), a plain cell in the desktop table. */
+function MobileLabel({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-2 md:block">
+      <span className="shrink-0 text-2xs font-medium uppercase tracking-wide text-ink-500 md:hidden">{label}</span>
+      <div className="min-w-0 max-md:w-28 max-md:text-end">{children}</div>
     </div>
   );
 }

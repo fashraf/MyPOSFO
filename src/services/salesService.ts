@@ -977,8 +977,8 @@ const baseSalesService = {
                 }
               : {
                   bucket: 'Current',
-                  amountH: customers.reduce((sum, c) => sum + Math.max(0, c.balanceH ?? 0), 0),
-                  customers: customers.filter((c) => (c.balanceH ?? 0) > 0).length,
+                  amountH: customers.map(liveCustomer).reduce((sum, c) => sum + Math.max(0, c.balanceH ?? 0), 0),
+                  customers: customers.map(liveCustomer).filter((c) => (c.balanceH ?? 0) > 0).length,
                 },
             { bucket: '31-60 days', amountH: 0, customers: 0 },
             { bucket: '61-90 days', amountH: 0, customers: 0 },
@@ -1264,6 +1264,34 @@ export interface RecordPaymentInput {
   receivedBy: string;
 }
 
+/**
+ * What a customer owes, from the same records the statement shows: opening balance + credit sales − payments −
+ * credit notes. The stored balanceH is only a running copy and can fall behind — an offline credit sale replayed later,
+ * or another device saving the customers module first (it then reloads the server copy and the increment is lost) —
+ * which showed SAR 0 owed next to a statement of SAR 5 (OFF-01).
+ */
+function ledgerH(id: string): number {
+  let total = 0;
+  for (const sale of sales) {
+    if (sale.customerId !== id || sale.status === 'voided') continue;
+    for (const payment of sale.payments) if (payment.method === 'credit') total += payment.amountH;
+  }
+  for (const payment of paymentsStore) if (payment.customerId === id) total -= payment.amountH;
+  for (const note of creditNotes) {
+    if (note.refundMethod !== 'credit') continue;
+    if (sales.find((sale) => sale.id === note.saleId)?.customerId === id) total -= note.totalH;
+  }
+  return total;
+}
+
+export function liveCustomer(customer: Customer): Customer {
+  const ledger = ledgerH(customer.id);
+  /* Customers added before the opening balance was kept: what the stored copy holds beyond the statement is the opening. */
+  const opening = customer.openingBalanceH ?? Math.max(0, customer.balanceH - ledger);
+  const balanceH = opening + ledger;
+  return balanceH === customer.balanceH ? customer : { ...customer, balanceH };
+}
+
 export const customerService = {
   async list(): Promise<Customer[]> {
     if (!USE_MOCKS) {
@@ -1274,7 +1302,7 @@ export const customerService = {
     }
 
     await delay(120);
-    return compareBy(customers, 'nameEn', 'asc');
+    return compareBy(customers.map(liveCustomer), 'nameEn', 'asc');
   },
 
   async get(id: string): Promise<Customer> {
@@ -1285,7 +1313,7 @@ export const customerService = {
     await delay(100);
     const customer = customers.find((candidate) => candidate.id === id);
     if (!customer) throw notFound('Customer', id);
-    return customer;
+    return liveCustomer(customer);
   },
 
   async create(input: CustomerInput): Promise<Customer> {
@@ -1343,6 +1371,7 @@ export const customerService = {
       phone,
       email: input.email.trim(),
       balanceH: input.openingBalanceH,
+      openingBalanceH: input.openingBalanceH,
       creditLimitH: input.creditLimitH,
       status: 'active',
       ...(input.vatNumber
@@ -1365,7 +1394,7 @@ export const customerService = {
     const existing = customers.find((candidate) => candidate.id === id);
     if (!existing) throw notFound('Customer', id);
 
-    if (input.creditLimitH < existing.balanceH) {
+    if (input.creditLimitH < liveCustomer(existing).balanceH) {
       throw new HttpError({
         status: 422,
         code: 'limit_below_balance',
@@ -1418,8 +1447,9 @@ export const customerService = {
 
     await delay(360);
 
-    const customer = customers.find((candidate) => candidate.id === input.customerId);
-    if (!customer) throw notFound('Customer', input.customerId);
+    const found = customers.find((candidate) => candidate.id === input.customerId);
+    if (!found) throw notFound('Customer', input.customerId);
+    const customer = liveCustomer(found);
 
     if (input.amountH <= 0) {
       throw new HttpError({
@@ -1552,11 +1582,11 @@ export const customerService = {
     }
 
     await delay(140);
-
+    const live = customers.map(liveCustomer);
     return {
-      outstandingH: customers.reduce((sum, customer) => sum + Math.max(0, customer.balanceH), 0),
-      withBalance: customers.filter((customer) => customer.balanceH > 0).length,
-      overLimit: customers.filter((customer) => customer.balanceH > customer.creditLimitH).length,
+      outstandingH: live.reduce((sum, customer) => sum + Math.max(0, customer.balanceH), 0),
+      withBalance: live.filter((customer) => customer.balanceH > 0).length,
+      overLimit: live.filter((customer) => customer.balanceH > customer.creditLimitH).length,
       collectedH: paymentsStore.reduce((sum, payment) => sum + payment.amountH, 0),
     };
   },
