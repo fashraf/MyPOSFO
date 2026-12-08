@@ -150,7 +150,23 @@ export function buildReceiptModel(ctx: ThermalContext): ReceiptModel {
 }
 
 /** A simple test page for a printer. */
-export function testModel(printerName: string, width: 58 | 80, language: 'ar' | 'en'): ReceiptModel {
+/**
+ * A sample ZATCA QR (tags 1–5: seller, VAT number, time, total, VAT) for testing the size: it scans like a real one and
+ * shows "Nazad test" as the seller, so nobody mistakes it for an invoice.
+ */
+export function sampleZatcaQr(): string {
+  const enc = new TextEncoder();
+  const tag = (n: number, v: string) => { const b = enc.encode(v); return [n, b.length, ...b]; };
+  const bytes = [
+    ...tag(1, 'Nazad test · اختبار'), ...tag(2, '300000000000003'), ...tag(3, new Date().toISOString().slice(0, 19) + 'Z'),
+    ...tag(4, '115.00'), ...tag(5, '15.00'),
+  ];
+  let bin = '';
+  for (const x of bytes) bin += String.fromCharCode(x);
+  return btoa(bin);
+}
+
+export function testModel(printerName: string, width: 58 | 80, language: 'ar' | 'en', qrSizePx?: number | null): ReceiptModel {
   const ar = language === 'ar';
   return {
     rtl: ar,
@@ -161,6 +177,9 @@ export function testModel(printerName: string, width: 58 | 80, language: 'ar' | 
       { t: 'pair', left: ar ? 'عرض الورق' : 'Paper', right: `${width} mm` },
       { t: 'pair', left: ar ? 'الوقت' : 'Time', right: new Date().toLocaleTimeString() },
       { t: 'text', text: 'PosComplete ✓', align: 'center', bold: true },
+      /* The QR at this printer's size, to check it scans (a sample, not an invoice). */
+      { t: 'text', text: `${ar ? 'رمز QR تجريبي' : 'Sample QR'} · ${qrSize(width, qrSizePx)} px`, align: 'center' },
+      { t: 'qr', data: sampleZatcaQr(), size: qrSizePx ?? undefined },
       { t: 'feed', lines: 3 },
     ],
   };

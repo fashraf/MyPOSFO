@@ -72,7 +72,6 @@ export function NotificationsPanel() {
 
   const set = <K extends keyof NotificationSettings>(k: K, v: NotificationSettings[K]) => setS((c) => (c ? { ...c, [k]: v } : c));
   const anyOrderEmail = s.newOrderEmail || s.orderEditedEmail || s.orderCancelledEmail || s.orderDeliveredEmail || s.refundEmail;
-  const anyOrderSms = s.newOrderSms || s.orderEventsSms;
 
   async function save() {
     setSaving(true);
@@ -91,7 +90,7 @@ export function NotificationsPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <Card>
           <CardBody className="space-y-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
@@ -112,6 +111,7 @@ export function NotificationsPanel() {
             <Checkbox checked={s.orderCancelledEmail} onChange={(e) => set('orderCancelledEmail', e.target.checked)} label={tk('cancelled')} />
             <Checkbox checked={s.orderDeliveredEmail} onChange={(e) => set('orderDeliveredEmail', e.target.checked)} label={tk('delivered')} />
             <Checkbox checked={s.refundEmail} onChange={(e) => set('refundEmail', e.target.checked)} label={tk('refund')} />
+            {!ready.email && <Alert tone="info" compact>{tk('setUpInAyn')}</Alert>}
             {anyOrderEmail && (
               <FormField label={tk('alertEmails')} hint={tk('listHint')}>
                 <Textarea rows={2} dir="ltr" value={s.alertEmails} onChange={(e) => set('alertEmails', e.target.value)} placeholder="owner@restaurant.sa" />
@@ -120,20 +120,13 @@ export function NotificationsPanel() {
           </CardBody>
         </Card>
 
+        {/* SMS is decided by the platform for every client (Ayn → Settings → Client notifications), not here. */}
         <Card>
-          <CardBody className="space-y-3">
+          <CardBody className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-              <MessageSquare className="h-4 w-4" /> {tk('sms')} <span className="flex-1" /> <Status on={ready.sms} />
+              <MessageSquare className="h-4 w-4" /> {tk('sms')}
             </h2>
-            <Checkbox checked={s.otpSms} onChange={(e) => set('otpSms', e.target.checked)} label={tk('otpSms')} />
-            <Checkbox checked={s.newOrderSms} onChange={(e) => set('newOrderSms', e.target.checked)} label={tk('newOrder')} />
-            <Checkbox checked={s.orderEventsSms} onChange={(e) => set('orderEventsSms', e.target.checked)} label={tk('orderEventsSms')} />
-            {anyOrderSms && (
-              <FormField label={tk('alertMobiles')} hint={tk('listHint')}>
-                <Textarea rows={2} dir="ltr" value={s.alertMobiles} onChange={(e) => set('alertMobiles', e.target.value)} placeholder="05xxxxxxxx" />
-              </FormField>
-            )}
-            {(!ready.email || !ready.sms) && <Alert tone="info" compact>{tk('setUpInAyn')}</Alert>}
+            <p className="text-sm text-ink-600">{tk('smsByPlatform')}</p>
           </CardBody>
         </Card>
       </div>

@@ -4614,6 +4614,9 @@ export const en = {
     copies: 'Copies',
     dataSaver: 'Data saver',
     dataSaverShort: 'data saver',
+    qrTest: 'Test QR',
+    qrHide: 'Hide QR',
+    qrTestHint: 'A sample ZATCA QR at this size. Scan it with your phone; Test print shows it on paper.',
     qrSize: 'QR code size (width × height, px)',
     qrSizeHelp: 'Printer dots: 8 px = 1 mm. Empty = {auto} px. From {min} to {max} px on this paper. Now about {mm} mm.',
     dataSaverHelp: 'Smaller receipts: compact layout, no item notes. Cloud jobs are sent as text when possible (about 1 KB).',
@@ -4758,6 +4761,7 @@ export const en = {
   },
   notifySettings: {
     otpAlways: "always sent by email to the person signing in. It cannot be switched off.",
+    smsByPlatform: 'Which messages also go by SMS (sign-in codes, new orders …) is set by the platform for every business. Ask Nazad support to change it.',
     otpSms: "Sign-in code by SMS too",
     withReceipt: "Include the receipt",
     withReceiptHint: "Items, VAT and total inside the email.",

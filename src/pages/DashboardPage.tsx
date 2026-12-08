@@ -501,6 +501,10 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </ChartCard>
 
+          </div>
+
+          {/* Money position: where it went, who owes it, and card money — one row of three (col-4 each) on desktop. */}
+          <div className={cn('grid gap-4 md:grid-cols-2', CREDIT_SALES ? 'xl:grid-cols-3' : 'xl:grid-cols-2')} data-testid="dash-money-row">
             <ChartCard
               title={t('dashboardCharts.expensesTitle')}
               description={t('dashboardCharts.expensesDesc')}

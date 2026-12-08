@@ -197,6 +197,6 @@ export const printerService = {
       await printHtml(`<!doctype html><html><body style="font-family:sans-serif;text-align:center"><h2>TEST PRINT</h2><p>${printer.name}</p></body></html>`);
       return { ok: true, printer, bytes: 0 };
     }
-    return deliver(printer, testModel(printer.name, printer.paperWidth, language), 'TEST', 'receipt');
+    return deliver(printer, testModel(printer.name, printer.paperWidth, language, printer.qrSizePx ?? null), 'TEST', 'receipt');
   },
 };
