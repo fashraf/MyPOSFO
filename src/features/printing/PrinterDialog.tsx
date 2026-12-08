@@ -8,7 +8,8 @@ import { bluetoothSupported, pairBluetooth } from '@/lib/printTransports';
 import { printerService } from '@/services';
 import { PRINT_DOC_KINDS, type PrintDocKind, type PrinterConfig, type PrinterConnection, type RenderMode } from '@/types/printers';
 import { CONNECTION_ICON } from './icons';
-import { QR_DEFAULT_PX, QR_MIN_PX, qrMaxPx, qrSize } from '@/lib/escpos';
+import { QR_DEFAULT_PX, QR_MIN_PX, qrMaxPx, qrSize, sampleZatcaQr } from '@/lib/escpos';
+import QRCode from 'qrcode';
 
 const CONNECTIONS: PrinterConnection[] = ['bluetooth', 'cloud', 'network', 'system', 'preview'];
 
@@ -35,6 +36,7 @@ export function PrinterDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const tk = (k: string, v?: Record<string, string | number>) => t(`printers.${k}` as TranslationKey, v);
+  const [showQr, setShowQr] = useState(false);
   const [draft, setDraft] = useState<Omit<PrinterConfig, 'id'> & { id?: string }>(blank(branchId));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,8 +153,10 @@ export function PrinterDialog({
                 onChange={(e) => set('qrSizePx', e.target.value === '' ? null : Number(e.target.value))}
                 onBlur={() => draft.qrSizePx && set('qrSizePx', qrSize(draft.paperWidth, draft.qrSizePx))} />
               <span className="text-sm text-ink-500" dir="ltr">× {qrSize(draft.paperWidth, draft.qrSizePx)} px</span>
+              <Button size="sm" variant="outline" onClick={() => setShowQr((v) => !v)} data-testid="printer-qr-test">{tk(showQr ? 'qrHide' : 'qrTest')}</Button>
             </div>
           </FormField>
+          {showQr && <QrSample size={qrSize(draft.paperWidth, draft.qrSizePx)} hint={tk('qrTestHint')} />}
         </div>
 
         {draft.connection === 'bluetooth' && (
@@ -244,5 +248,24 @@ export function PrinterDialog({
         </div>
       </div>
     </SizedDialog>
+  );
+}
+
+/**
+ * A sample ZATCA QR drawn now at the chosen size (the same number of px the printer gets), to scan with a phone and see
+ * whether that size reads well. Test print on the printer shows it on paper too.
+ */
+function QrSample({ size, hint }: { size: number; hint: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let live = true;
+    void QRCode.toDataURL(sampleZatcaQr(), { width: size, margin: 1, errorCorrectionLevel: 'M' }).then((url) => live && setSrc(url));
+    return () => { live = false; };
+  }, [size]);
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-ink-300 p-3" data-testid="printer-qr-sample">
+      {src && <img src={src} width={size} height={size} alt="Sample ZATCA QR" style={{ width: size, height: size, imageRendering: 'pixelated' }} />}
+      <p className="text-center text-xs text-ink-500">{hint}</p>
+    </div>
   );
 }
