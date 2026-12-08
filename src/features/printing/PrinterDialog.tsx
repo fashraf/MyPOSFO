@@ -8,6 +8,7 @@ import { bluetoothSupported, pairBluetooth } from '@/lib/printTransports';
 import { printerService } from '@/services';
 import { PRINT_DOC_KINDS, type PrintDocKind, type PrinterConfig, type PrinterConnection, type RenderMode } from '@/types/printers';
 import { CONNECTION_ICON } from './icons';
+import { QR_DEFAULT_PX, QR_MIN_PX, qrMaxPx, qrSize } from '@/lib/escpos';
 
 const CONNECTIONS: PrinterConnection[] = ['bluetooth', 'cloud', 'network', 'system', 'preview'];
 
@@ -142,6 +143,16 @@ export function PrinterDialog({
               <Input inputSize="sm" type="number" min="1" max="5" value={draft.copies} onChange={(e) => set('copies', Math.max(1, Math.min(5, Number(e.target.value) || 1)))} />
             </FormField>
           </div>
+          {/* The ZATCA QR's size on this printer. A QR is square, so one figure is its width and its height. */}
+          <FormField label={tk('qrSize')} hint={tk('qrSizeHelp', { auto: QR_DEFAULT_PX[draft.paperWidth], min: QR_MIN_PX, max: qrMaxPx(draft.paperWidth), mm: Math.round(qrSize(draft.paperWidth, draft.qrSizePx) / 8) })}>
+            <div className="flex items-center gap-2">
+              <Input inputSize="sm" type="number" min={QR_MIN_PX} max={qrMaxPx(draft.paperWidth)} step={8} dir="ltr" className="w-28 tabular"
+                value={draft.qrSizePx ?? ''} placeholder={String(QR_DEFAULT_PX[draft.paperWidth])} data-testid="printer-qr-size"
+                onChange={(e) => set('qrSizePx', e.target.value === '' ? null : Number(e.target.value))}
+                onBlur={() => draft.qrSizePx && set('qrSizePx', qrSize(draft.paperWidth, draft.qrSizePx))} />
+              <span className="text-sm text-ink-500" dir="ltr">× {qrSize(draft.paperWidth, draft.qrSizePx)} px</span>
+            </div>
+          </FormField>
         </div>
 
         {draft.connection === 'bluetooth' && (

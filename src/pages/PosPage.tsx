@@ -660,9 +660,11 @@ export default function PosPage() {
   }
 
   /* Fills the main region exactly (the shell gives it a definite height). No
-     page scrolling — only the product grid and the cart scroll, internally. */
+     page scrolling — only the product grid and the cart scroll, internally.
+     The 30 rem minimum is for tablets up only: on a phone the bars above (offline banner) leave less than that, and a
+     fixed minimum pushed the View cart / Charge bar under the bottom navigation (OFF-04). */
   return (
-    <div className="flex h-full min-h-[30rem] flex-col gap-2">
+    <div className="flex h-full flex-col gap-2 md:min-h-[30rem]" data-testid="pos-root">
       {restaurantClosed && <RestaurantClosedBanner onOpened={restaurant.reload} />}
       {!canSell && (
         <div className="flex shrink-0 items-center gap-2 rounded-md border border-ink-200 bg-surface px-3 py-2 text-sm text-ink-600">

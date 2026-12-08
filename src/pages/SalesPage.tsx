@@ -30,7 +30,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useDisclosure } from '@/hooks/useDisclosure';
 import { useSession } from '@/contexts/SessionContext';
 import { useToast } from '@/contexts/ToastContext';
-import { useI18n, useTranslation } from '@/i18n';
+import { useI18n, useTranslation, type TranslationKey } from '@/i18n';
 import { formatDate, formatNumber } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import { customerService, returnsService, safeCall, salesService } from '@/services';
@@ -153,6 +153,12 @@ export default function SalesPage() {
     return () => { alive = false; };
   }, [debouncedSearch, activeBranch, dataVersion]);
 
+  /* A split order shows every method it used (Cash + Card), not just the first one. */
+  const paymentLabel = (sale: Sale) => {
+    const methods = [...new Set(sale.payments.map((p) => p.method))];
+    if (methods.length === 0) return t('pos.payment.cash');
+    return methods.map((m) => t(`pos.payment.${m}` as TranslationKey)).join(' + ');
+  };
   const customerName = (id: string | null) => {
     if (!id) return t('pos.cart.walkIn');
     const customer = customers.find((candidate) => candidate.id === id);
@@ -344,9 +350,9 @@ export default function SalesPage() {
                           {customerName(sale.customerId)}
                         </span>
                         <span className="block truncate text-xs text-ink-500">
-                          {formatDate(sale.soldAt, { language, withTime: true })}
+                          {formatDate(sale.offlineAt ?? sale.soldAt, { language, withTime: true })}
                           {' · '}
-                          {t(`pos.payment.${sale.payments[0]?.method ?? 'cash'}`)}
+                          {paymentLabel(sale)}
                           {' · '}
                           <span className="numeric">×{formatNumber(itemCount, { language })}</span>
                         </span>
@@ -405,7 +411,7 @@ export default function SalesPage() {
                       {sale.invoiceNumber}
                     </TableCell>
                     <TableCell className="text-ink-600">
-                      {formatDate(sale.soldAt, { language, withTime: true })}
+                      {formatDate(sale.offlineAt ?? sale.soldAt, { language, withTime: true })}
                     </TableCell>
                     <TableCell className="text-ink-600">{customerName(sale.customerId)}</TableCell>
                     <TableCell numeric className="text-ink-600">
@@ -415,7 +421,7 @@ export default function SalesPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-ink-600">
-                      {t(`pos.payment.${sale.payments[0]?.method ?? 'cash'}`)}
+                      {paymentLabel(sale)}
                     </TableCell>
                     <TableCell numeric className="text-ink-500">
                       <CurrencyDisplay amount={sale.taxH} />

@@ -1,5 +1,6 @@
 name: Health check
-# Every hour: quick read-only check of PRODUCTION (site, API, database, disk, backup age).
+# Every hour: site, API, database, disk, backup age, plus the issue watch (qa/checks/watch.py): speed after a quiet
+# hour, ZATCA queue and warnings, SMS failures, receipt VAT label and the SUNMI phone-screen problems. Never sells.
 # A failure opens a GitHub issue ([HLT-MAJ-01] …) and GitHub emails you; it closes itself when healthy again.
 on:
   schedule:
@@ -30,6 +31,13 @@ jobs:
         env:
           QA_TRIGGER: hourly health check
           QA_TARGET: ${{ vars.DEPLOY_TARGET || 'linux' }}
+          # Optional: the issue watch signs in as the QA owner (staging test code) and, with these, reads Ayn's SMS log.
+          QA_SIGNIN_EMAIL: ${{ secrets.QA_SIGNIN_EMAIL }}
+          QA_SIGNIN_PASSWORD: ${{ secrets.QA_SIGNIN_PASSWORD }}
+          QA_OTP_CODE: ${{ secrets.QA_OTP_CODE }}
+          QA_AYN_EMAIL: ${{ secrets.QA_AYN_EMAIL }}
+          QA_AYN_PASSWORD: ${{ secrets.QA_AYN_PASSWORD }}
+          QA_AYN_OTP: ${{ secrets.QA_AYN_OTP }}
       - name: Sync issues
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }

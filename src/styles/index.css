@@ -359,3 +359,19 @@
   scroll-behavior: auto !important;
 }
 .lite [class*="shadow"] { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important; }
+
+/* Older Android WebViews (SUNMI handhelds ship Chrome < 108) do not know svh/dvh, so `h-svh` and `max-h-[97dvh]` were
+   dropped: the app shell lost its height (the till's View cart / Charge bar slid under the bottom navigation) and the
+   order confirmation sheet grew past the screen with Place order out of reach (OFF-04). Same sizes in vh there. */
+@supports not (height: 1svh) {
+  .h-svh { height: 100vh; }
+  .min-h-svh { min-height: 100vh; }
+  @media (max-width: 639.98px) {
+    .max-h-\[97dvh\] { max-height: 97vh; }
+    .h-\[97dvh\] { height: 97vh; }
+    .max-h-\[88svh\] { max-height: 88vh; }
+    .h-\[92svh\] { height: 92vh; }
+    .max-h-\[92svh\] { max-height: 92vh; }
+    .max-h-\[100svh\] { max-height: 100vh; }
+  }
+}

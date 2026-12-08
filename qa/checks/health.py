@@ -20,10 +20,19 @@ C = {c.id: c for c in [
 ]}
 
 
-def run(base: str, env: str) -> list[Result]:
+def run(base: str, env: str, out=None) -> list[Result]:
+    from pathlib import Path
+    from . import watch
+    res = _basic(base, env)
+    return res + watch.run(base.rstrip("/"), env, Path(out or "qa-out"))
+
+
+def _basic(base: str, env: str) -> list[Result]:
     base = base.rstrip("/"); out = []
     add = lambda cid, st, d: out.append(Result(C[cid], st, d))  # noqa: E731
-    st, ct, _, t1 = call(base, "/")
+    # A browser's Accept header: IIS answers 406 to "Accept: application/json" for an HTML page (HLT-MAJ-01 was the
+    # check's own header, not a down site).
+    st, ct, _, t1 = call(base, "/", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
     add("HLT-MAJ-01", "pass" if st == 200 else "fail", f"GET / returned {st or 'no answer'} in {t1 * 1000:.0f} ms.")
     st, ct, body, t2 = call(base, "/health")
     add("HLT-MAJ-02", "pass" if st == 200 and "json" in ct else "fail", f"GET /health returned {st or 'no answer'}: {body[:80].strip()}")

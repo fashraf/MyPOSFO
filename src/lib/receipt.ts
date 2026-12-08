@@ -1,6 +1,7 @@
 import { activeTax } from '@/types/tax';
 import QRCode from 'qrcode';
 import { isNativeApp, printInApp } from './nativeApp';
+import { qrSize } from './escpos';
 import type { Sale, SaleLine } from '@/types/sales';
 import { lineGrossH } from '@/types/sales';
 import type { CompanyProfile } from '@/types/company';
@@ -28,6 +29,9 @@ export interface PrintContext {
   copies: number;
   /** Overrides the registration number from Settings & Tax. */
   taxNumber?: string;
+  /** The printer's QR size in dots (px) and its paper: the QR is drawn at that size (8 dots = 1 mm). */
+  qrSizePx?: number | null;
+  paperWidth?: 58 | 80;
 }
 
 const esc = (value: string) =>
@@ -86,6 +90,8 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   /* Taken offline: the invoice number and the ZATCA QR come from the server when the order is sent, so this slip
      says so instead of printing numbers that will change. */
   const pending = Boolean(sale.pendingSync);
+  /* 34 mm (the old fixed size) unless the printer has its own QR size; 8 dots per mm on thermal paper. */
+  const qrMm = ctx.qrSizePx ? Math.round(qrSize(ctx.paperWidth ?? 58, ctx.qrSizePx) / 8) : 34;
   const qr = !pending && sale.zatca && (sale.tax?.enabled ?? true) && kind !== 'kitchen' && kind !== 'gift'
     ? await QRCode.toString(sale.zatca.qrBase64, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
     : '';
@@ -93,7 +99,8 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   const name = (e: { nameAr: string; nameEn: string }) => esc(language === 'ar' ? e.nameAr : e.nameEn);
   /* Old sales predate the snapshot: they were Saudi VAT 15 % inclusive. */
   const tax = sale.tax ?? { enabled: true, inclusive: true, name: 'VAT', registrationLabel: L.vat, lines: [{ label: L.vatAmount, name: 'VAT', percent: 15, taxableH: sale.subtotalH, taxH: sale.taxH }] };
-  const regLabel = sale.tax ? esc(tax.registrationLabel) : L.vat;
+  /* An empty label (tax settings saved without one) printed ": 3101…" with no name: fall back to "VAT number". */
+  const regLabel = sale.tax?.registrationLabel?.trim() ? esc(tax.registrationLabel) : L.vat;
 
   if (kind === 'kitchen') {
     return page('80mm', dir, `
@@ -154,10 +161,10 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
     ${qr ? `<div class="qr">${qr}</div>` : ''}
     <p class="center">${L.thanks}</p>`;
 
-  return page(kind === 'a4' ? 'A4' : '80mm', dir, header + table + totals + footer);
+  return page(kind === 'a4' ? 'A4' : '80mm', dir, header + table + totals + footer, qrMm);
 }
 
-function page(size: '80mm' | 'A4', dir: string, body: string): string {
+function page(size: '80mm' | 'A4', dir: string, body: string, qrMm = 34): string {
   const width = size === 'A4' ? '190mm' : '72mm';
   return `<!doctype html><html dir="${dir}"><head><meta charset="utf-8"><title>Print</title><style>
     @page { size: ${size === 'A4' ? 'A4' : '80mm auto'}; margin: ${size === 'A4' ? '12mm' : '3mm'}; }
@@ -174,7 +181,7 @@ function page(size: '80mm' | 'A4', dir: string, body: string): string {
     .mod { font-size: 10px; color: #333; }
     .kline { font-size: 15px; padding: 5px 0; border-bottom: 1px dashed #000; } .qty { font-size: 18px; }
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-    .qr { width: 34mm; height: 34mm; margin: 8px auto 4px; } .qr svg { width: 100%; height: 100%; }
+    .qr { width: ${qrMm}mm; height: ${qrMm}mm; margin: 8px auto 4px; } .qr svg { width: 100%; height: 100%; }
     .stamp { border: 3px double #000; text-align: center; font-weight: 800; font-size: 18px; margin: 6px 0; padding: 2px; }
   </style></head><body>${body}</body></html>`;
 }

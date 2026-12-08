@@ -35,7 +35,7 @@ def main():
 
     results = []
     if a.suite == "health":
-        print("· health checks"); results += health.run(a.base, a.env); areas = []
+        print("· health checks"); results += health.run(a.base, a.env, out); areas = []
     if "database" in areas:
         print("· database checks"); results += database.run(a.env)
     if "api" in areas:

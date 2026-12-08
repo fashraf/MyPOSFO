@@ -122,7 +122,8 @@ export default function ZatcaSetupPage() {
 function ProfileCard({ data, canManage, onSaved }: { data: ZatcaOverview; canManage: boolean; onSaved: (d: ZatcaOverview) => void }) {
   const { t, language } = useTranslation();
   const toast = useToast();
-  const [open, setOpen] = useState(!data.profileSaved);
+  const saved = Object.entries(data.profileErrors ?? {});
+  const [open, setOpen] = useState(!data.profileSaved || saved.length > 0);
   const [form, setForm] = useState<ZatcaProfile>(data.profile);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -156,6 +157,12 @@ function ProfileCard({ data, canManage, onSaved }: { data: ZatcaOverview; canMan
       </button>
       {open && (
         <div className="space-y-4 border-t border-ink-100 p-4">
+          {/* Saved details ZATCA warns about (e.g. a placeholder CR number): say so before the next invoice. */}
+          {saved.length > 0 && (
+            <Alert tone="warning" title={t('zatca2.profile.needsFix')} data-testid="zatca-profile-warning">
+              {saved.map(([k, v]) => <span key={k} className="block">{language === 'ar' ? v.ar : v.en}</span>)}
+            </Alert>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label={t('zatca2.fields.sellerNameAr')} required error={errors.sellerNameAr} hint={t('zatca2.fields.sellerNameHint')}>
               <Input dir="rtl" value={form.sellerNameAr} onChange={(e) => set('sellerNameAr', e.target.value)} disabled={!canManage} data-testid="zatca-sellerNameAr" />

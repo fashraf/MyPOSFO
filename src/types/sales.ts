@@ -188,6 +188,8 @@ export interface Customer extends Timestamped {
   email: string;
   /** Outstanding balance in halalas. Positive means the customer owes money. */
   balanceH: number;
+  /** What the customer owed when added. The live balance is this plus the statement (credit sales − payments − credit notes). */
+  openingBalanceH?: number;
   /** Credit ceiling in halalas. Zero means no credit allowed. */
   creditLimitH: number;
   status: 'active' | 'inactive';
@@ -284,7 +286,7 @@ export function taxSnapshot(totals: CartTotals, settings: TaxSettings = activeTa
     enabled: totals.taxEnabled,
     inclusive: totals.pricesIncludeTax,
     name: settings.taxName,
-    registrationLabel: settings.registrationLabel,
+    registrationLabel: settings.registrationLabel?.trim() || (settings.regime === 'gst' ? 'GSTIN' : 'VAT number'),
     lines: totals.taxLines,
   };
 }

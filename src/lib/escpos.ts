@@ -20,7 +20,8 @@ export type Row =
   | { t: 'text'; text: string; align?: 'start' | 'center' | 'end'; bold?: boolean; size?: 1 | 2 }
   | { t: 'pair'; left: string; right: string; bold?: boolean; size?: 1 | 2 }
   | { t: 'rule' }
-  | { t: 'qr'; data: string }
+  /** size: the QR's width and height in printer dots (px); empty = the paper's default. */
+  | { t: 'qr'; data: string; size?: number }
   | { t: 'feed'; lines: number };
 
 export interface ReceiptModel {
@@ -36,6 +37,19 @@ export interface ThermalContext {
   kind: Exclude<PrintDocKind, 'a4'>;
   dataSaver?: boolean;
   taxNumber?: string;
+  /** The printer's QR size in dots (px), width = height. Empty = the paper's default. */
+  qrSizePx?: number | null;
+}
+
+/** Default QR size in dots: about 32 mm on 58 mm paper and 38 mm on 80 mm (it was 22 mm, too small to scan reliably). */
+export const QR_DEFAULT_PX = { 58: 256, 80: 304 } as const;
+export const QR_MIN_PX = 120;
+/** The widest QR that still fits the printable width with a small margin. */
+export const qrMaxPx = (width: 58 | 80) => dotsPerLine(width) - 16;
+export function qrSize(width: 58 | 80, wanted?: number | null): number {
+  const n = Number(wanted);
+  if (!Number.isFinite(n) || n <= 0) return QR_DEFAULT_PX[width];
+  return Math.round(Math.min(qrMaxPx(width), Math.max(QR_MIN_PX, n)));
 }
 
 const L = {
@@ -93,7 +107,7 @@ export function buildReceiptModel(ctx: ThermalContext): ReceiptModel {
   const tax = sale.tax ?? { enabled: true, inclusive: true, name: 'VAT', registrationLabel: ar ? 'الرقم الضريبي' : 'VAT No.', lines: [{ label: 'VAT 15%', name: 'VAT', percent: 15, taxableH: sale.subtotalH, taxH: sale.taxH }] };
   rows.push({ t: 'text', text: (ar ? company.nameAr : company.nameEn) || company.nameEn, align: 'center', bold: true, size: 2 });
   rows.push({ t: 'text', text: ctx.branchName, align: 'center' });
-  if (tax.enabled) rows.push({ t: 'text', text: `${tax.registrationLabel}: ${ctx.taxNumber || company.vatNumber}`, align: 'center' });
+  if (tax.enabled) rows.push({ t: 'text', text: `${tax.registrationLabel?.trim() || (ar ? 'الرقم الضريبي' : 'VAT No.')}: ${ctx.taxNumber || company.vatNumber}`, align: 'center' });
   rows.push({ t: 'text', text: kind === 'gift' ? T.gift : tax.enabled ? T.simplified : T.receipt, align: 'center', bold: true });
   if (sale.orderNo) rows.push({ t: 'text', text: `${T.order} #${sale.orderNo}`, align: 'center', bold: true, size: 2 });
   if (sale.status === 'voided') rows.push({ t: 'text', text: T.cancelled, align: 'center', bold: true, size: 2 });
@@ -128,7 +142,7 @@ export function buildReceiptModel(ctx: ThermalContext): ReceiptModel {
       rows.push({ t: 'pair', left: T.tendered, right: money(sale.tenderedH) });
       rows.push({ t: 'pair', left: T.change, right: money(sale.changeH) });
     }
-    if (sale.zatca && tax.enabled) rows.push({ t: 'qr', data: sale.zatca.qrBase64 });
+    if (sale.zatca && tax.enabled) rows.push({ t: 'qr', data: sale.zatca.qrBase64, size: ctx.qrSizePx ?? undefined });
   }
   rows.push({ t: 'text', text: T.thanks, align: 'center' });
   rows.push({ t: 'feed', lines: ctx.dataSaver ? 2 : 4 });
@@ -198,11 +212,15 @@ class Bytes {
   }
 }
 
-function qrCommand(b: Bytes, data: string) {
+function qrCommand(b: Bytes, data: string, width: 58 | 80, size?: number) {
   const bytes = new TextEncoder().encode(data);
   const len = bytes.length + 3;
+  /* The printer draws the QR itself: its size is the module (dot square) size, 1–16. Pick the largest that keeps the
+     whole code within the chosen size. */
+  const modules = QRCode.create(data, { errorCorrectionLevel: 'M' }).modules.size;
+  const moduleDots = Math.max(1, Math.min(16, Math.floor(qrSize(width, size) / modules)));
   b.push(GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0x00); // model 2
-  b.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, 5); // module size
+  b.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, moduleDots); // module size
   b.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31); // error correction M
   b.push(GS, 0x28, 0x6b, len & 0xff, (len >> 8) & 0xff, 0x31, 0x50, 0x30, ...bytes);
   b.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30); // print
@@ -233,7 +251,7 @@ export function renderText(model: ReceiptModel, width: 58 | 80): Uint8Array {
       b.push(ESC, 0x64, row.lines);
     } else if (row.t === 'qr') {
       b.push(ESC, 0x61, 1);
-      qrCommand(b, row.data);
+      qrCommand(b, row.data, width, row.size);
       b.push(0x0a);
     } else if (row.t === 'text') {
       const big = row.size === 2;
@@ -305,7 +323,7 @@ export async function drawReceipt(model: ReceiptModel, width: 58 | 80): Promise<
       y += row.lines * 10;
     } else if (row.t === 'qr') {
       const q = document.createElement('canvas');
-      await QRCode.toCanvas(q, row.data, { margin: 0, width: Math.round(W * 0.45), errorCorrectionLevel: 'M' });
+      await QRCode.toCanvas(q, row.data, { margin: 0, width: qrSize(width, row.size), errorCorrectionLevel: 'M' });
       ctx.drawImage(q, (W - q.width) / 2, y + 6);
       y += q.height + 14;
     } else if (row.t === 'text') {

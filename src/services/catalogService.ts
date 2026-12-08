@@ -340,8 +340,13 @@ const mockCatalogService = {
     const now = timestamp();
 
     if (branch) {
-      const perBranch = { ...(branchStock[id] ?? {}) };
-      perBranch[branch] = Math.max(0, (perBranch[branch] ?? 0) + delta);
+      /* No per-branch figures for this item (hybrid: the server sends one figure per item and the map is emptied):
+         start from that figure. Starting from 0 turned an item with 10 in stock into 0 after one offline sale, and it
+         vanished from POS search until the next online refresh (OFF-02). */
+      const known = branchStock[id];
+      const perBranch = { ...(known ?? {}) };
+      const current = perBranch[branch] ?? (known === undefined ? existing.stockQuantity : 0);
+      perBranch[branch] = Math.max(0, current + delta);
       branchStock[id] = perBranch;
       items = items.map((candidate) => (candidate.id === id ? { ...candidate, updatedAt: now } : candidate));
       return inBranchView(items.find((candidate) => candidate.id === id) as Product, branch);

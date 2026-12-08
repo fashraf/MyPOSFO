@@ -45,6 +45,8 @@ export interface PrinterConfig {
   mode: RenderMode;
   /** Smaller output: no logo, compact spacing. Matters for cloud printing on mobile data. */
   dataSaver: boolean;
+  /** The ZATCA QR's width and height in printer dots (px). A QR is square, so one figure sets both. Empty = default. */
+  qrSizePx?: number | null;
   copies: number;
   /** Documents this printer is allowed to print. */
   documents: PrintDocKind[];

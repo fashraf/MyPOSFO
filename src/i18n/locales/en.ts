@@ -4614,6 +4614,8 @@ export const en = {
     copies: 'Copies',
     dataSaver: 'Data saver',
     dataSaverShort: 'data saver',
+    qrSize: 'QR code size (width × height, px)',
+    qrSizeHelp: 'Printer dots: 8 px = 1 mm. Empty = {auto} px. From {min} to {max} px on this paper. Now about {mm} mm.',
     dataSaverHelp: 'Smaller receipts: compact layout, no item notes. Cloud jobs are sent as text when possible (about 1 KB).',
     defaultFor: 'Default printer for {doc}',
     defaultSaved: '{name} is now the default for {doc}',
@@ -5214,6 +5216,7 @@ export const en = {
       save: 'Save business details',
       saved: 'Business details saved.',
       fix: 'Some details need fixing',
+      needsFix: 'ZATCA warns about these details on every invoice',
     },
     fields: {
       sellerNameAr: 'Business name (Arabic)',
