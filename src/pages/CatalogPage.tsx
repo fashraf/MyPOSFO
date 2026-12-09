@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Box, Package, Plus, Wrench } from 'lucide-react';
+import { AlertTriangle, Box, FileUp, Package, Plus, Wrench } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ROUTES } from '@/routes/paths';
 import {
   Button,
   ConfirmDialog,
@@ -172,6 +174,19 @@ export default function CatalogPage() {
     form.open();
   }
 
+  /* ?edit=<id> opens that item's editor (the import's "Customise" links). */
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const editId = params.get('edit');
+  useEffect(() => {
+    if (!editId) return;
+    void safeCall(() => catalogService.get(editId)).then((r) => {
+      if (r.ok) openEdit(r.data);
+      setParams((p) => { p.delete('edit'); return p; }, { replace: true });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
   /**
    * Returns true on success so the form knows whether to close. Validation
    * errors are re-thrown so the form can map them onto its fields.
@@ -266,6 +281,10 @@ export default function CatalogPage() {
         description={t('catalog.description')}
         actions={
           <>
+            {/* Photos of a printed menu or an Excel file → checked, matched, then saved (catalog/import). */}
+            <Button variant="outline" leadingIcon={<FileUp />} onClick={() => navigate(ROUTES.catalogImport)} data-testid="catalog-import">
+              {t('catalogImport.button')}
+            </Button>
             <Button variant="outline" leadingIcon={<Wrench />} onClick={() => openCreate('service')}>
               {t('catalog.addService')}
             </Button>

@@ -19,6 +19,7 @@ const DashboardPage = lazyPage(() => import('@/pages/DashboardPage'));
 const PosPage = lazyPage(() => import('@/pages/PosPage'));
 const SalesPage = lazyPage(() => import('@/pages/SalesPage'));
 const CatalogPage = lazyPage(() => import('@/pages/CatalogPage'));
+const MenuImportPage = lazyPage(() => import('@/features/catalog/import/MenuImportPage'));
 const CustomersPage = lazyPage(() => import('@/pages/CustomersPage'));
 const InventoryPage = lazyPage(() => import('@/pages/InventoryPage'));
 const IngredientsPage = lazyPage(() => import('@/pages/IngredientsPage'));
@@ -124,6 +125,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.pos.slice(1), element: <Page><PosPage /></Page> },
           { path: ROUTES.sales.slice(1), element: <Page><SalesPage /></Page> },
           { path: ROUTES.catalog.slice(1), element: <Page><CatalogPage /></Page> },
+          { path: ROUTES.catalogImport.slice(1), element: <Page><MenuImportPage /></Page> },
           { path: ROUTES.inventory.slice(1), element: <Page><InventoryPage /></Page> },
           { path: ROUTES.ingredients.slice(1), element: <Page><IngredientsPage /></Page> },
           { path: ROUTES.vendors.slice(1), element: <Page><VendorsPage /></Page> },

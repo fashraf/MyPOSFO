@@ -419,7 +419,7 @@ const baseSalesService = {
      * not spendable until the bank settles them; credit becomes a receivable.
      * COGS is posted alongside, so gross profit is a ledger figure rather than
      * something recomputed differently by each report. */
-    const cogsH = input.lines.reduce((sum, line) => sum + line.unitCostH * line.quantity, 0);
+    const cogsH = input.lines.reduce((sum, line) => sum + (line.unitCostH ?? 0) * line.quantity, 0);
 
     const cashH = input.payments
       .filter((payment) => payment.method === 'cash')
@@ -856,7 +856,9 @@ const baseSalesService = {
       const salesH = group.reduce((sum, sale) => sum + sale.totalH, 0);
       const costH = group.reduce(
         (sum, sale) =>
-          sum + sale.lines.reduce((lineSum, line) => lineSum + line.unitCostH * line.quantity, 0),
+          /* A line saved without its cost (older or imported sales) counts as cost 0, not NaN: one such line
+             turned gross profit into NaN and took the whole dashboard down. */
+          sum + sale.lines.reduce((lineSum, line) => lineSum + (line.unitCostH ?? 0) * line.quantity, 0),
         0,
       );
       /* Returns against these sales come off the net figure and, for goods put back on the shelf, off the cost
@@ -950,7 +952,7 @@ const baseSalesService = {
             const key = line.kind === 'service' ? 'Services' : 'Products';
             cats[key] ??= { revenueH: 0, costH: 0, quantity: 0 };
             cats[key].revenueH += line.unitPriceH * line.quantity - line.discountH;
-            cats[key].costH += line.unitCostH * line.quantity;
+            cats[key].costH += (line.unitCostH ?? 0) * line.quantity;
             cats[key].quantity += line.quantity;
           }
         }

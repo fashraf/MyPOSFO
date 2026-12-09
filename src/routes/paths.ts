@@ -8,6 +8,7 @@ export const ROUTES = {
   pos: '/pos',
   sales: '/sales',
   catalog: '/catalog',
+  catalogImport: '/catalog/import',
   inventory: '/inventory',
   ingredients: '/ingredients',
   restock: '/inventory/restock',
