@@ -4,13 +4,15 @@
  */
 import { blankRow, type ImportRow, type RowKind } from './importModel';
 
-type Col = 'categoryEn' | 'categoryAr' | 'nameEn' | 'nameAr' | 'kind' | 'price' | 'cost' | 'sku' | 'barcode' | 'stock' | 'description';
+type Col = 'categoryEn' | 'categoryAr' | 'nameEn' | 'nameAr' | 'variantEn' | 'variantAr' | 'kind' | 'price' | 'cost' | 'sku' | 'barcode' | 'stock' | 'description';
 
 const HEADERS: Record<Col, string[]> = {
   categoryEn: ['category en', 'category (en)', 'category english', 'category', 'section', 'group'],
   categoryAr: ['category ar', 'category (ar)', 'category arabic', 'التصنيف', 'الفئة', 'القسم', 'التصنيف (عربي)'],
   nameEn: ['name en', 'name (en)', 'name english', 'english name', 'item', 'item name', 'product', 'product name', 'name'],
   nameAr: ['name ar', 'name (ar)', 'name arabic', 'arabic name', 'الاسم', 'اسم الصنف', 'الصنف', 'الاسم (عربي)', 'اسم المنتج'],
+  variantEn: ['size', 'size (en)', 'option', 'option (en)', 'variant', 'variant (en)', 'size en', 'option en'],
+  variantAr: ['size (ar)', 'option (ar)', 'variant (ar)', 'الحجم', 'الخيار', 'الحجم (عربي)', 'الخيار (عربي)', 'size ar', 'option ar'],
   kind: ['type', 'kind', 'النوع'],
   price: ['price', 'price (sar)', 'selling price', 'sale price', 'السعر', 'سعر البيع', 'السعر (ريال)'],
   cost: ['cost', 'cost (sar)', 'cost price', 'التكلفة', 'سعر التكلفة'],
@@ -25,15 +27,17 @@ const clean = (h: unknown) => String(h ?? '').toLowerCase().replace(/\s+/g, ' ')
 export const TEMPLATE_COLUMNS: { col: Col; en: string; ar: string; sample: string[] }[] = [
   { col: 'categoryEn', en: 'Category (EN)', ar: 'التصنيف (EN)', sample: ['Hot drinks', 'Retail'] },
   { col: 'categoryAr', en: 'Category (AR)', ar: 'التصنيف (عربي)', sample: ['مشروبات ساخنة', 'منتجات'] },
-  { col: 'nameEn', en: 'Name (EN)', ar: 'الاسم (EN)', sample: ['Latte (Large)', 'Coffee beans 250 g'] },
-  { col: 'nameAr', en: 'Name (AR)', ar: 'الاسم (عربي)', sample: ['لاتيه (كبير)', 'حبوب قهوة 250 جم'] },
-  { col: 'kind', en: 'Type', ar: 'النوع', sample: ['menu item', 'product'] },
-  { col: 'price', en: 'Price (SAR)', ar: 'السعر (ريال)', sample: ['18', '45'] },
-  { col: 'cost', en: 'Cost (SAR)', ar: 'التكلفة', sample: ['', '28'] },
-  { col: 'sku', en: 'SKU', ar: 'الرمز', sample: ['', 'BEAN-250'] },
-  { col: 'barcode', en: 'Barcode', ar: 'الباركود', sample: ['', '6281234567890'] },
-  { col: 'stock', en: 'Stock', ar: 'المخزون', sample: ['', '40'] },
-  { col: 'description', en: 'Description', ar: 'الوصف', sample: ['Double shot', ''] },
+  { col: 'nameEn', en: 'Name (EN)', ar: 'الاسم (EN)', sample: ['Latte', 'Latte', 'Coffee beans 250 g'] },
+  { col: 'nameAr', en: 'Name (AR)', ar: 'الاسم (عربي)', sample: ['لاتيه', 'لاتيه', 'حبوب قهوة 250 جم'] },
+  { col: 'variantEn', en: 'Size (EN)', ar: 'الحجم (EN)', sample: ['Small', 'Large', ''] },
+  { col: 'variantAr', en: 'Size (AR)', ar: 'الحجم (عربي)', sample: ['صغير', 'كبير', ''] },
+  { col: 'kind', en: 'Type', ar: 'النوع', sample: ['menu item', 'menu item', 'product'] },
+  { col: 'price', en: 'Price (SAR)', ar: 'السعر (ريال)', sample: ['14', '18', '45'] },
+  { col: 'cost', en: 'Cost (SAR)', ar: 'التكلفة', sample: ['', '', '28'] },
+  { col: 'sku', en: 'SKU', ar: 'الرمز', sample: ['', '', 'BEAN-250'] },
+  { col: 'barcode', en: 'Barcode', ar: 'الباركود', sample: ['', '', '6281234567890'] },
+  { col: 'stock', en: 'Stock', ar: 'المخزون', sample: ['', '', '40'] },
+  { col: 'description', en: 'Description', ar: 'الوصف', sample: ['Double shot', 'Double shot', ''] },
 ];
 
 function kindOf(text: string, fallback: RowKind): RowKind {
@@ -64,6 +68,7 @@ export function rowsFromTable(table: string[][], fallbackKind: RowKind): { rows:
     const get = (c: Col) => (pos[c] >= 0 ? String(cells[pos[c]] ?? '').trim() : '');
     if (!cells.some((c) => String(c ?? '').trim())) return;
     const r = blankRow('excel', headerAt + i + 2, fallbackKind);
+    r.variantEn = get('variantEn'); r.variantAr = get('variantAr');
     r.nameEn = get('nameEn'); r.nameAr = get('nameAr'); r.categoryEn = get('categoryEn'); r.categoryAr = get('categoryAr');
     r.price = get('price'); r.cost = get('cost'); r.sku = get('sku'); r.barcode = get('barcode'); r.stock = get('stock'); r.description = get('description');
     r.kind = kindOf(get('kind'), r.sku || r.barcode || r.stock ? 'product' : fallbackKind);
@@ -123,6 +128,7 @@ export async function downloadTemplate(language: 'en' | 'ar'): Promise<void> {
     ['Name (EN) or Name (AR) is required; fill both if you can. / الاسم مطلوب بلغة واحدة على الأقل.'],
     ['Type: "menu item" (dishes, services, no stock) or "product" (stock items). / النوع: صنف قائمة أو منتج.'],
     ['Price in SAR, numbers only. / السعر بالريال، أرقام فقط.'],
+    ['Sizes or options (Small/Large, Shirt/Suit, Sedan/SUV): one row per option with the same name; the item gets one option per row. / الأحجام أو الخيارات: صف لكل خيار بنفس الاسم.'],
     ['SKU / barcode: used to recognise items you already have. / الرمز والباركود للتعرف على الأصناف الموجودة.'],
     ['Stock: products only. / المخزون للمنتجات فقط.'],
   ].forEach((r) => notes.addRow(r));

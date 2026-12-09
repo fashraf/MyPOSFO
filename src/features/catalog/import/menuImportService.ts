@@ -1,58 +1,93 @@
+/**
+ * AI menu import, talking to the server. Every limit (switches, the 12-file allowance, budgets, file checks) is decided
+ * there; this file only sends and fetches. Mock mode has no server: AI is off, and Excel/manual rows are saved through
+ * the normal catalog services so the screen still works end to end.
+ */
 import { DATA_SOURCE } from '@/config/env';
 import { api } from '@/services/apiClient';
 import { catalogService, categoryService } from '@/services';
-import type { CatalogItem, Category } from '@/types/catalog';
-import { blankRow, newItemInput, overwriteInput, type CheckedRow, type ImportPlan, type ImportRow, type RowKind } from './importModel';
+import type { CatalogItem, CatalogItemInput, Category, ModifierGroup } from '@/types/catalog';
+import { blocking, validateItem, type ImportDoc } from './importDoc';
 
-/** Whether this platform reads menu photos (Ayn has an AI key). Mock mode: no server, no photos. */
-export async function photoCapabilities(): Promise<{ photos: boolean; maxImages: number }> {
-  if (DATA_SOURCE === 'mock') return { photos: false, maxImages: 4 };
-  try { return await api.get<{ photos: boolean; maxImages: number }>('/api/catalog/import/capabilities'); }
-  catch { return { photos: false, maxImages: 4 }; }
+export interface ImportConfig {
+  aiEnabled: boolean;
+  reason?: string | null;
+  reasonText?: string | null;
+  maxUploads: number;
+  used: number;
+  remaining: number;
+  formats: string[];
+  maxFileMb: number;
+  maxPdfPages: number;
+  budgetBlocked: boolean;
+  budgetWarn?: boolean;
 }
 
-/** A phone photo is 3–12 MB; the reader needs ~1600 px. JPEG at 0.85 keeps menus sharp at ~300 KB. */
-async function shrink(file: File): Promise<{ mediaType: string; dataBase64: string; name: string }> {
+export interface UploadInfo {
+  uploadId: string; fileNo: number; fileName: string; fileType: string; fileSize: number; pages: number; status: string; stage: string;
+  attempts: number; error?: string | null; items?: number; categories?: number; variants?: number; failed?: number; successful?: number;
+}
+
+export interface Batch {
+  batchId: string; branchId?: string | null; importType: 'product' | 'service'; method: string; status: string;
+  uploads: UploadInfo[]; document: ImportDoc; draft?: ImportDoc | null;
+  result?: ImportResult | null;
+}
+
+export interface ImportResult {
+  batchId: string; created: number; updated: number; skipped: number; categoriesCreated: number; categoriesReused: number; variants: number;
+  items: { key: string; itemId: string; action: 'created' | 'updated' }[];
+}
+
+export interface HistoryRow { batchId: string; method: string; status: string; createdBy?: string; createdAtUtc: string; files: string[]; items: number; result?: ImportResult | null }
+
+const MOCK = DATA_SOURCE === 'mock';
+const BASE = '/api/catalog/import';
+
+export async function importConfig(): Promise<ImportConfig> {
+  if (MOCK) return { aiEnabled: false, reason: 'mock', maxUploads: 12, used: 0, remaining: 12, formats: [], maxFileMb: 10, maxPdfPages: 20, budgetBlocked: false };
+  return api.get<ImportConfig>(`${BASE}/config`);
+}
+
+/** A phone photo is 3–12 MB; ~1600 px is plenty to read a menu. Sent as JPEG, named .jpg (the server checks the bytes). */
+async function prepare(file: File): Promise<{ name: string; mediaType: string; dataBase64: string }> {
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return { name: file.name, mediaType: 'application/pdf', dataBase64: btoa(bin) };
+  }
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const url = canvas.toDataURL('image/jpeg', 0.85);
-  return { mediaType: 'image/jpeg', dataBase64: url.slice(url.indexOf(',') + 1), name: file.name };
+  return { name: file.name.replace(/\.[^.]+$/, '') + '.jpg', mediaType: 'image/jpeg', dataBase64: url.slice(url.indexOf(',') + 1) };
 }
 
-interface ReadAnswer { items: { categoryEn: string; categoryAr: string; nameEn: string; nameAr: string; description: string; price?: number | null; translated: string[]; unclear: boolean }[]; notes?: string; cut?: boolean }
+export async function uploadFiles(files: File[], branchId: string | null, importType: 'product' | 'service', method: 'image' | 'pdf' | 'camera'): Promise<Batch> {
+  const prepared = await Promise.all(files.map(prepare));
+  return api.post<Batch>(`${BASE}/uploads`, { branchId, importType, method, files: prepared });
+}
 
-/** Reads photos one at a time (two at once), so each answer is quick and one bad photo does not lose the others. */
-export async function readPhotos(files: File[], kind: RowKind, hint: string, onProgress: (done: number, total: number) => void):
-  Promise<{ rows: ImportRow[]; problems: { name: string; message: string }[]; notes: string[] }> {
-  const rows: ImportRow[] = [], problems: { name: string; message: string }[] = [], notes: string[] = [];
-  let done = 0, next = 0;
-  const results: (ImportRow[] | null)[] = new Array(files.length).fill(null);
-  async function worker() {
-    while (next < files.length) {
-      const i = next++;
-      try {
-        const photo = await shrink(files[i]);
-        const r = await api.post<ReadAnswer>('/api/catalog/import/read-photos', { images: [photo], hint });
-        results[i] = r.items.map((it) => {
-          const row = blankRow('photo', i + 1, kind);
-          Object.assign(row, { nameEn: it.nameEn, nameAr: it.nameAr, categoryEn: it.categoryEn, categoryAr: it.categoryAr, description: it.description,
-            price: it.price == null ? '' : String(it.price), translated: it.translated ?? [], unclear: !!it.unclear });
-          return row;
-        });
-        if (r.notes) notes.push(`${files[i].name}: ${r.notes}`);
-        if (r.cut) notes.push(`${files[i].name}: the photo had more items than one read can return; split it into two photos.`);
-      } catch (e) {
-        problems.push({ name: files[i].name, message: e instanceof Error ? e.message : String(e) });
-      }
-      onProgress(++done, files.length);
-    }
+export const getBatch = (batchId: string) => api.get<Batch>(`${BASE}/batches/${batchId}`);
+export const retryBatch = (batchId: string) => api.post<Batch>(`${BASE}/batches/${batchId}/retry`, {});
+export const saveDraft = (batchId: string, doc: ImportDoc) => (MOCK || batchId.startsWith('local') ? Promise.resolve() : api.put<void>(`${BASE}/batches/${batchId}/draft`, doc));
+export const history = () => (MOCK ? Promise.resolve([] as HistoryRow[]) : api.get<HistoryRow[]>(`${BASE}/batches`).catch(() => [] as HistoryRow[]));
+
+/** Excel or manual rows: the same review and save as AI. */
+export async function rowsBatch(doc: ImportDoc, branchId: string | null, importType: 'product' | 'service', method: 'excel' | 'manual', fileName?: string): Promise<Batch> {
+  if (MOCK) {
+    return { batchId: `local-${Date.now()}`, branchId, importType, method, status: 'review', uploads: [],
+      document: { ...doc, items: doc.items.map((i) => validateItem({ ...i, source: method })) } };
   }
-  await Promise.all([worker(), worker()]);
-  for (const r of results) if (r) rows.push(...r);
-  return { rows, problems, notes };
+  return api.post<Batch>(`${BASE}/batches`, { branchId, importType, method, document: doc, fileName });
+}
+
+export async function confirmBatch(batchId: string, body: { requestId: string; requiresPreparation: boolean; document: ImportDoc }): Promise<ImportResult> {
+  if (MOCK || batchId.startsWith('local')) return applyLocally(batchId, body.document, body.requiresPreparation);
+  return api.post<ImportResult>(`${BASE}/batches/${batchId}/confirm`, body);
 }
 
 export async function loadCatalog(): Promise<{ items: CatalogItem[]; categories: Category[] }> {
@@ -60,42 +95,53 @@ export async function loadCatalog(): Promise<{ items: CatalogItem[]; categories:
   return { items: page.items, categories };
 }
 
-export interface ImportResult { created: CatalogItem[]; updated: CatalogItem[]; categories: number; failed: { name: string; message: string }[] }
+/* ------------------------------------------------------------------ mock mode: same result, through the services */
 
-/** Saves the plan the person confirmed: categories first, then items, four at a time, through the normal services. */
-export async function applyPlan(plan: ImportPlan, onProgress: (done: number, total: number) => void): Promise<ImportResult> {
-  const result: ImportResult = { created: [], updated: [], categories: 0, failed: [] };
-  const total = plan.categories.length + plan.create.length + plan.overwrite.length;
-  let done = 0;
-  const catIds = new Map<string, string>();
+const halala = (sar: number) => Math.round(sar * 100);
+
+function sizeGroup(it: ImportDoc['items'][number], base: number, id: string): ModifierGroup {
+  return {
+    id: `size-${id}`, nameEn: it.variantGroupEn || 'Option', nameAr: it.variantGroupAr || 'الخيار', required: true, multiple: false, kind: 'size',
+    options: it.variants.map((v, n) => ({ id: `opt-${id}-${n + 1}`, nameEn: v.labelEn || v.labelAr, nameAr: v.labelAr || v.labelEn, priceDeltaH: halala(v.price ?? 0) - halala(base) })),
+  };
+}
+
+async function applyLocally(batchId: string, doc: ImportDoc, prepareItems: boolean): Promise<ImportResult> {
+  const keep = doc.items.filter((i) => i.action !== 'skip');
+  if (keep.some((i) => blocking(i).length)) throw new Error('Some rows need fixing before saving.');
   const existing = await categoryService.list();
   let order = existing.reduce((m, c) => Math.max(m, c.sortOrder ?? 0), 0);
-  for (const c of plan.categories) {
-    try {
-      const made = await categoryService.create({ nameEn: c.nameEn, nameAr: c.nameAr, appliesTo: 'both', sortOrder: ++order, status: 'active' });
-      catIds.set(c.key, made.id); result.categories++;
-    } catch (e) { result.failed.push({ name: c.nameEn || c.nameAr, message: e instanceof Error ? e.message : String(e) }); }
-    onProgress(++done, total);
+  const catIds = new Map<string, string>();
+  let made = 0, reused = 0;
+  for (const c of doc.categories) {
+    if (!keep.some((i) => i.categoryKey === c.key)) continue;
+    if (c.existingId) { catIds.set(c.key, c.existingId); reused++; continue; }
+    const cat = await categoryService.create({ nameEn: c.nameEn || c.nameAr, nameAr: c.nameAr || c.nameEn, appliesTo: 'both', sortOrder: ++order, status: 'active' });
+    catIds.set(c.key, cat.id); made++;
   }
-  const catFor = (c: CheckedRow) => (c.category ? c.category.id ?? catIds.get(c.category.createKey ?? '') ?? null : null);
-  const jobs: (() => Promise<void>)[] = [
-    ...plan.create.map((c) => async () => { result.created.push(await catalogService.create(newItemInput(c, catFor(c)))); }),
-    ...plan.overwrite.map((c) => async () => {
-      const { input, stockDelta } = overwriteInput(c, catFor(c));
-      let saved = await catalogService.update(c.match!.id, input);
-      if (stockDelta) saved = await catalogService.adjustStock(c.match!.id, stockDelta);
-      result.updated.push(saved);
-    }),
-  ];
-  const names = [...plan.create, ...plan.overwrite].map((c) => c.row.nameEn || c.row.nameAr);
-  let next = 0;
-  async function worker() {
-    while (next < jobs.length) {
-      const i = next++;
-      try { await jobs[i](); } catch (e) { result.failed.push({ name: names[i], message: e instanceof Error ? e.message : String(e) }); }
-      onProgress(++done, total);
+  const result: ImportResult = { batchId, created: 0, updated: 0, skipped: doc.items.length - keep.length, categoriesCreated: made, categoriesReused: reused, variants: 0, items: [] };
+  for (const it of keep) {
+    const base = it.variants.length ? Math.min(...it.variants.map((v) => v.price ?? 0)) : it.price ?? 0;
+    const categoryId = it.categoryKey ? catIds.get(it.categoryKey) ?? null : null;
+    result.variants += it.variants.length;
+    if (it.action === 'update' && it.matchItemId) {
+      const cur = await catalogService.get(it.matchItemId);
+      const others = (cur.modifierGroups ?? []).filter((g) => g.kind !== 'size');
+      const saved = await catalogService.update(cur.id, {
+        ...(cur as unknown as CatalogItemInput), nameEn: it.nameEn || cur.nameEn, nameAr: it.nameAr || cur.nameAr, priceH: halala(base),
+        categoryId: categoryId ?? cur.categoryId, modifierGroups: it.variants.length ? [sizeGroup(it, base, cur.id), ...others] : others,
+      });
+      result.items.push({ key: it.key, itemId: saved.id, action: 'updated' }); result.updated++;
+    } else {
+      const input = {
+        kind: it.kind, nameEn: it.nameEn || it.nameAr, nameAr: it.nameAr || it.nameEn, categoryId, description: it.descriptionEn || it.descriptionAr || '',
+        priceH: halala(base), costH: halala(it.cost ?? 0), showOnPos: true, status: 'active', requiresPreparation: it.kind === 'product' && prepareItems,
+        ...(it.kind === 'product' ? { sku: it.sku ?? '', barcode: it.barcode ?? '', unit: 'piece', trackInventory: it.stock != null, stockQuantity: it.stock ?? 0, minStockLevel: 0 } : {}),
+      } as CatalogItemInput;
+      const saved = await catalogService.create(input);
+      const final = it.variants.length ? await catalogService.update(saved.id, { ...(saved as unknown as CatalogItemInput), modifierGroups: [sizeGroup(it, base, saved.id)] }) : saved;
+      result.items.push({ key: it.key, itemId: final.id, action: 'created' }); result.created++;
     }
   }
-  await Promise.all([worker(), worker(), worker(), worker()]);
   return result;
 }
