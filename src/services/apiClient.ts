@@ -229,7 +229,7 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
         (currentLanguage === 'ar' ? 'حدث خطأ ما.' : 'Something went wrong.'),
       /* Field messages too, in the language on screen when the API sends both. */
       fieldErrors: (currentLanguage === 'ar' ? error?.fieldErrorsAr : undefined) ?? error?.fieldErrors,
-    });
+    }, payload);
   }
 
   return payload as T;

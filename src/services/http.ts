@@ -18,13 +18,16 @@ export class HttpError extends Error implements ApiError {
   readonly status: number;
   readonly code: string;
   readonly fieldErrors?: Record<string, string[]>;
+  /** The whole error body, for endpoints that send more than a message (e.g. the rows that need fixing). */
+  readonly body?: unknown;
 
-  constructor(error: ApiError) {
+  constructor(error: ApiError, body?: unknown) {
     super(error.message);
     this.name = 'HttpError';
     this.status = error.status;
     this.code = error.code;
     this.fieldErrors = error.fieldErrors;
+    this.body = body;
   }
 }
 

@@ -1,20 +1,21 @@
 """
-Menu import from Excel (mock mode, :5173): read → check → match → overwrite/skip → confirm → save → customise.
-  - columns found by header (English and Arabic), template downloads
-  - new items, a new category, an empty Arabic name (warning, copied), a bad price (blocked until fixed)
-  - an existing item matched by name with a new price: needs overwrite/skip; shows old → new
-  - an existing item unchanged: "same", nothing to do
-  - a SKU twice in the file: blocked
-  - nothing saved before Import now; then saved; the same file again → everything "same"
+Menu import in mock mode (:5173): Excel and typing in, through the same review as AI, saved through the services.
+  - AI methods (photo, PDF, camera) are off in demo mode with a note; Excel and typing work
+  - Excel: columns found by header; rows with the same name and a Size column become ONE item with options
+  - a row that matches an existing item is held until the person picks skip / update / add as new
+  - a row without a price blocks saving until a price is typed
+  - confirm → saved: one item with a required size group (base = lowest price), a new category
+  - typing: a service with its own options (Shirt / Suit), not S/M/L
+  - template downloads; no page errors
 """
-import os, random, sys, tempfile
+import random, sys, tempfile
 import openpyxl
 from playwright.sync_api import sync_playwright
 
 B = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173"
 fails = []
 def check(name, ok, detail=""):
-    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  → {detail}"))
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  → {str(detail)[:300]}"))
     if not ok: fails.append(name)
 
 def xlsx(rows, headers):
@@ -34,76 +35,63 @@ with sync_playwright() as p:
 
     WAIT = "for (let i=0;i<80&&!window.__pos;i++) await new Promise(r=>setTimeout(r,100)); const P = window.__pos;"
     pg.goto(B + "/catalog"); pg.wait_for_timeout(2500)
-    existing = pg.evaluate(f"async () => {{ {WAIT} const l = await P.catalogService.list({{pageSize: 500}}); return l.items.filter(i => i.kind === 'service' || i.kind === 'product').slice(0, 2).map(i => ({{id: i.id, en: i.nameEn, ar: i.nameAr, price: i.priceH / 100, kind: i.kind}})); }}")
-    a, s_ = existing[0], existing[1]
+    ex = pg.evaluate(f"async () => {{ {WAIT} const l = await P.catalogService.list({{pageSize: 500}}); const i = l.items[0]; return {{id: i.id, en: i.nameEn, ar: i.nameAr, priceH: i.priceH}}; }}")
     n = random.randint(1000, 9999)
-    head = ["Category (EN)", "التصنيف (عربي)", "Name (EN)", "الاسم (عربي)", "Type", "Price (SAR)", "SKU"]
+    head = ["Category (EN)", "التصنيف (عربي)", "Name (EN)", "الاسم (عربي)", "Size (EN)", "الحجم (عربي)", "Type", "Price (SAR)"]
     rows = [
-        [f"Import QA {n}", f"استيراد {n}", f"Mango juice {n}", f"عصير مانجو {n}", "menu item", "12", ""],
-        [f"Import QA {n}", f"استيراد {n}", f"Lemon mint {n}", "", "menu item", "10", ""],
-        [f"Import QA {n}", f"استيراد {n}", f"Broken price {n}", f"سعر خاطئ {n}", "menu item", "abc", ""],
-        ["", "", a["en"], a["ar"], "menu item" if a["kind"] == "service" else "product", f"{a['price'] + 1:.2f}", ""],
-        ["", "", s_["en"], s_["ar"], "menu item" if s_["kind"] == "service" else "product", f"{s_['price']:.2f}", ""],
-        [f"Import QA {n}", "", f"Beans A {n}", f"بن أ {n}", "product", "40", f"SKU{n}"],
-        [f"Import QA {n}", "", f"Beans B {n}", f"بن ب {n}", "product", "45", f"SKU{n}"],
+        [f"Import QA {n}", f"استيراد {n}", f"Mango juice {n}", f"عصير مانجو {n}", "Small", "صغير", "menu item", "12"],
+        [f"Import QA {n}", f"استيراد {n}", f"Mango juice {n}", f"عصير مانجو {n}", "Large", "كبير", "menu item", "16"],
+        [f"Import QA {n}", f"استيراد {n}", f"No price {n}", f"بلا سعر {n}", "", "", "menu item", ""],
+        ["", "", ex["en"], ex["ar"], "", "", "menu item", "99"],
     ]
     path = xlsx(rows, head)
 
-    pg.get_by_test_id("catalog-import").click(); pg.wait_for_selector("[data-testid=menu-import]")
-    check("Import items opens from the catalog", "/catalog/import" in pg.url, pg.url)
-    check("photos say they are not switched on in this mode", pg.get_by_test_id("import-photos").locator("text=not switched on").count() > 0)
-    with pg.expect_download() as dl: pg.get_by_role("button", name="Download template").click()
-    check("template downloads", dl.value.suggested_filename.endswith(".xlsx"), dl.value.suggested_filename)
+    pg.goto(B + "/catalog/import"); pg.wait_for_selector("[data-testid=menu-import]"); pg.wait_for_timeout(800)
+    check("demo mode: photo, PDF and camera off; Excel and typing on",
+          all(not pg.locator(f"[data-method={m}]").is_enabled() for m in ("image", "pdf", "camera")) and pg.locator("[data-method=excel]").is_enabled() and pg.locator("[data-method=manual]").is_enabled())
+    with pg.expect_download() as dl:
+        pg.get_by_role("button", name="Download Excel template").click()
+    check("template downloads", dl.value.suggested_filename.endswith(".xlsx"))
 
-    pg.get_by_test_id("excel-input").set_input_files(path); pg.wait_for_selector("[data-testid=menu-import-review]", timeout=20000); pg.wait_for_timeout(800)
-    status = lambda: pg.locator("[data-testid=import-row]").evaluate_all("rs => rs.map(r => r.dataset.status)")
-    st = status()
-    check("7 rows read; statuses new/new/error/changed/same/new/error (second use of a SKU blocked)", st == ["new", "new", "error", "changed", "same", "new", "error"], st)
-    before = pg.evaluate(f"async () => {{ {WAIT} return (await P.catalogService.list({{pageSize: 2000}})).items.length; }}")
-    check("next step blocked until overwrite/skip is chosen", pg.get_by_test_id("import-next").is_disabled())
-    details = pg.locator("[data-testid=import-row-details]").all_inner_texts()
-    check("the changed item shows old → new price", any(f"{a['price']:.2f}" in d and f"{a['price'] + 1:.2f}" in d for d in details), details)
-    check("duplicate SKU explained", any("also on line" in d for d in details), details)
-
-    # Fix the bad price in place; leave out the second Beans row.
-    pg.locator("[data-testid=import-row]").nth(2).locator("[data-field=price]").fill("9.5")
-    pg.locator("[data-testid=import-row]").nth(6).locator("input[type=checkbox]").uncheck()
-    pg.wait_for_timeout(300)
-    st = status()
-    check("fixed price → new; left-out row frees the SKU", st == ["new", "new", "new", "changed", "same", "new", "excluded"], st)
-
-    pg.get_by_test_id("overwrite-all").click(); pg.wait_for_timeout(200)
+    pg.get_by_test_id("excel-input").set_input_files(path)
+    pg.wait_for_selector("[data-testid=menu-import-review]", timeout=20000); pg.wait_for_timeout(600)
+    mango = pg.locator("[data-testid=import-row]", has_text=f"Mango juice {n}")
+    check("same name + Size column → one item with two options", mango.count() == 1 and "Small 12" in mango.inner_text() and "Large 16" in mango.inner_text(), mango.all_inner_texts())
+    check("category shown as a group", pg.locator("[data-testid=tree-category]", has_text="").count() >= 1 and pg.locator(f"[data-category='Import QA {n}']").count() == 1)
+    check("existing item held until decided", pg.get_by_test_id("dupes-alert").count() == 1 and not pg.get_by_test_id("import-next").is_enabled())
+    pg.locator("[data-testid=import-row]", has_text=ex["en"]).locator("[data-decision=skip]").first.click()
+    check("a row without a price blocks saving", pg.get_by_test_id("broken-alert").count() == 1 and not pg.get_by_test_id("import-next").is_enabled())
+    np_ = pg.locator("[data-testid=import-row]", has_text=f"No price {n}")
+    np_.get_by_test_id("row-toggle").click(); np_.locator("[data-field=price]").fill("8"); pg.wait_for_timeout(300)
+    check("price typed: saving allowed", pg.get_by_test_id("import-next").is_enabled())
     pg.get_by_test_id("import-next").click(); pg.wait_for_selector("[data-testid=import-summary]")
-    summ = pg.get_by_test_id("import-summary").inner_text()
-    check("summary: 1 category, 4 new, 1 overwrite, 1 same", "1\nnew categories" in summ and "4\nnew items" in summ and "1\nexisting items to overwrite" in summ and "1\nalready the same" in summ, summ)
-    after_review = pg.evaluate(f"async () => {{ {WAIT} return (await P.catalogService.list({{pageSize: 2000}})).items.length; }}")
-    check("nothing saved before Import now", after_review == before, (before, after_review))
-    pg.get_by_test_id("import-confirm").click(); pg.wait_for_selector("[data-testid=menu-import-done]", timeout=60000)
-    done = pg.get_by_test_id("imported-list").locator(":scope > div").count()
-    check("done list shows 5 items (4 added + 1 updated)", done == 5, done)
-    got = pg.evaluate(f"""async () => {{ {WAIT}
-      const items = (await P.catalogService.list({{pageSize: 2000}})).items; const cats = await P.categoryService.list();
-      const lemon = items.find(i => i.nameEn === 'Lemon mint {n}'); const cat = cats.find(c => c.nameEn === 'Import QA {n}');
-      const upd = items.find(i => i.id === '{a['id']}'); const beans = items.find(i => i.nameEn === 'Beans A {n}');
-      return {{ total: items.length, lemonAr: lemon && lemon.nameAr, lemonCat: lemon && cat && lemon.categoryId === cat.id, catAr: cat && cat.nameAr, price: upd.priceH, beans: beans && [beans.kind, beans.sku, beans.priceH] }}; }}""")
-    check("saved: items added, Arabic copied, new category used", got["total"] == before + 4 and got["lemonAr"] == f"Lemon mint {n}" and got["lemonCat"] and got["catAr"] == f"استيراد {n}", got)
-    check("saved: existing price overwritten; product with SKU", got["price"] == round((a["price"] + 1) * 100) and got["beans"] == ["product", f"SKU{n}", 4000], got)
+    pg.get_by_test_id("import-confirm").click(); pg.wait_for_selector("[data-testid=menu-import-done]", timeout=20000)
+    check("done: 2 items saved", pg.get_by_test_id("imported-list").locator("button").count() == 2, pg.get_by_test_id("imported-list").inner_text())
+    saved = pg.evaluate(f"async () => {{ {WAIT} const l = await P.catalogService.list({{pageSize: 5000, filters: {{status: 'all'}}}}); const m = l.items.find(i => i.nameEn === 'Mango juice {n}'); const e = l.items.find(i => i.id === '{ex['id']}'); const cats = await P.categoryService.list(); return {{m, e, cat: cats.find(c => c.nameEn === 'Import QA {n}')}}; }}")
+    g = (saved["m"] or {}).get("modifierGroups") or [{}]
+    check("saved with a required size group, base = lowest price", saved["m"] and saved["m"]["priceH"] == 1200 and g[0].get("kind") == "size" and g[0]["required"] and [o["priceDeltaH"] for o in g[0]["options"]] == [0, 400], saved["m"])
+    check("new category created and used", saved["cat"] and saved["m"]["categoryId"] == saved["cat"]["id"])
+    check("the existing item was not touched", saved["e"]["priceH"] == ex["priceH"])
 
-    # Customise opens the item editor.
-    pg.get_by_test_id("imported-list").get_by_role("button", name="Customise").first.click(); pg.wait_for_timeout(2500)
-    check("Customise opens the item's editor", "/catalog" in pg.url and pg.locator("[role=dialog]").count() > 0, pg.url)
-
-    # The same file again: everything already there.
-    pg.goto(B + "/catalog/import"); pg.wait_for_selector("[data-testid=menu-import]"); pg.wait_for_timeout(1500)
-    rows2 = [r for i, r in enumerate(rows) if i not in (2, 6)]
-    pg.get_by_test_id("excel-input").set_input_files(xlsx(rows2, head)); pg.wait_for_selector("[data-testid=menu-import-review]", timeout=20000); pg.wait_for_timeout(800)
-    st = status()
-    check("same file again → all 'same', nothing to import", set(st) == {"same"} and pg.get_by_test_id("import-next").is_disabled(), st)
-
-    # Phone width: page usable.
-    pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(500)
-    check("review page usable on a phone (table scrolls inside its card)", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"))
+    # Typing: a laundry-style service with its own options
+    pg.get_by_role("button", name="Import more").click(); pg.wait_for_selector("[data-testid=menu-import]")
+    pg.locator("[data-kind=service]").click(); pg.locator("[data-method=manual]").click()
+    pg.wait_for_selector("[data-testid=menu-import-review]")
+    row = pg.get_by_test_id("import-row").first
+    row.get_by_test_id("row-toggle").click()
+    row.locator("[data-field=nameEn]").fill(f"Suit {n}"); row.locator("[data-field=nameAr]").fill(f"بدلة {n}")
+    row.get_by_test_id("add-variant").click(); row.get_by_test_id("add-variant").click()
+    vr = row.get_by_test_id("variant-row")
+    for i, (en, ar, price) in enumerate([("Wash", "غسيل", "25"), ("Iron", "كي", "10")]):
+        vr.nth(i).locator("[data-field=labelEn]").fill(en); vr.nth(i).locator("[data-field=labelAr]").fill(ar); vr.nth(i).locator("[data-field=variantPrice]").fill(price)
+    pg.wait_for_timeout(300)
+    pg.get_by_test_id("import-next").click(); pg.wait_for_selector("[data-testid=import-summary]")
+    pg.get_by_test_id("import-confirm").click(); pg.wait_for_selector("[data-testid=menu-import-done]", timeout=20000)
+    suit = pg.evaluate(f"async () => {{ {WAIT} const l = await P.catalogService.list({{pageSize: 5000, filters: {{status: 'all'}}}}); return l.items.find(i => i.nameEn === 'Suit {n}'); }}")
+    sg = (suit or {}).get("modifierGroups") or [{}]
+    check("typed service saved with its own options (Wash 25 / Iron 10 → base 10)", suit and suit["kind"] == "service" and suit["priceH"] == 1000
+          and [o["nameEn"] for o in sg[0]["options"]] == ["Wash", "Iron"] and sg[0]["options"][0]["priceDeltaH"] == 1500, suit)
     check("no page errors", not errs, errs)
     b.close()
-print("PASS r21_menu_import" if not fails else f"FAIL r21_menu_import: {fails}")
-sys.exit(1 if fails else 0)
+
+print(f"\n{'ALL PASS' if not fails else f'{len(fails)} FAILED'}"); sys.exit(1 if fails else 0)
