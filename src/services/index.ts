@@ -102,6 +102,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       salesService: sales.salesService,
       salesSnapshot: sales.salesSnapshot,
       catalogService: catalog.catalogService,
+      categoryService: catalog.categoryService,
       ALL_PERMISSIONS: perms.ALL_PERMISSIONS,
       kitchenService: kitchen.kitchenService,
       taxService: tax.taxService,
