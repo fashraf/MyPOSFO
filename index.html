@@ -95,6 +95,30 @@
     </script>
   </head>
   <body>
+    <!-- Too-old browser (Android WebView / Chrome before 88): the app cannot run there. Plain ES5 so it works on any
+         browser; it says what to update instead of leaving a blank screen. "Try anyway" hides it. -->
+    <div id="old-browser" style="display:none;font-family:Arial,sans-serif;padding:24px;max-width:520px;margin:40px auto;line-height:1.5;color:#0f2030">
+      <h2 style="margin:0 0 8px">This device's browser is too old for Nazad</h2>
+      <p style="margin:0 0 8px">Open Google Play and update <b>Android System WebView</b> and <b>Google Chrome</b>, then open Nazad again. If the device has no Google Play, contact us and we will help.</p>
+      <p id="old-browser-ver" style="margin:0 0 16px;color:#556"></p>
+      <div dir="rtl" style="border-top:1px solid #dde;padding-top:12px">
+        <h2 style="margin:0 0 8px">متصفح هذا الجهاز قديم جدًا على نزاد</h2>
+        <p style="margin:0 0 16px">افتح متجر Google Play وحدّث <b>Android System WebView</b> و<b>Google Chrome</b> ثم افتح نزاد مرة أخرى. إذا لم يكن في الجهاز متجر Google Play تواصل معنا وسنساعدك.</p>
+      </div>
+      <a href="#" id="old-browser-try" style="color:#0b6">Try anyway · حاول على أي حال</a>
+    </div>
+    <script>
+      (function () {
+        var ok = false;
+        try { ok = !!(window.CSS && CSS.supports && CSS.supports('selector(:where(a))') && window.fetch && window.Promise && Object.fromEntries); } catch (e) { ok = false; }
+        if (ok) return;
+        var box = document.getElementById('old-browser');
+        var m = /(?:Chrome|CriOS)\/(\d+)/.exec(navigator.userAgent);
+        document.getElementById('old-browser-ver').textContent = m ? 'Chrome / WebView ' + m[1] + ' (Nazad needs 88 or newer)' : navigator.userAgent;
+        box.style.display = 'block';
+        document.getElementById('old-browser-try').onclick = function (e) { e.preventDefault(); box.style.display = 'none'; };
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { appAllows, IN_APP } from '@/config/appMode';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ShieldOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -47,9 +49,16 @@ export function HomeRedirect() {
   const { session } = useAuth();
   const { permissions, loading, user } = useSession();
 
+  /* After a reload the person can be known a moment before their permissions: wait (up to 3 s) rather than sending
+     everyone to their profile page. */
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { const h = window.setTimeout(() => setWaited(true), 3000); return () => window.clearTimeout(h); }, []);
   if (loading && !user) return <LoadingState className="py-24" />;
+  if (session && permissions.length === 0 && !waited) return <LoadingState className="py-24" />;
 
   const landing = session?.landingPath;
-  const allowed = landing && (accessFor(landing) ?? []).some((key) => permissions.includes(key));
+  const allowed = landing && (accessFor(landing) ?? []).some((key) => permissions.includes(key)) && (!IN_APP || appAllows(landing));
+  /* In the Android app the counter opens first (a kitchen-only person still lands on the kitchen). */
+  if (IN_APP && permissions.includes('pos.view' as never) && !(allowed && landing && /^\/(kitchen|collection)/.test(landing))) return <Navigate to="/pos" replace />;
   return <Navigate to={allowed ? landing : firstAllowedPath(permissions)} replace />;
 }

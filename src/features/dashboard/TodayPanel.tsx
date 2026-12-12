@@ -52,11 +52,12 @@ export function TodayPanel() {
   ].filter(Boolean) as { key: string; to: string; icon: typeof Store; label: string; primary?: boolean }[];
 
   return (
-    <section className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" data-testid="today-panel">
+    <section className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" data-testid="today-panel">
       {canSessions && !loading && (
         <div
           className={cn(
-            'flex items-center gap-3 rounded-2xl border p-4',
+            /* Very small phones (320 px): the button drops under the text instead of pushing past the edge. */
+            'flex flex-wrap items-center gap-3 rounded-2xl border p-3 min-[360px]:flex-nowrap min-[360px]:p-4',
             open ? 'border-success-200 bg-success-50/70' : 'border-danger-200 bg-danger-50/70',
             overDay && 'blink-alert',
           )}
@@ -85,12 +86,12 @@ export function TodayPanel() {
           </div>
           {open
             ? can('restaurant.session.close') && (
-                <button type="button" onClick={() => setDialog('close')} className="h-11 shrink-0 rounded-xl bg-danger-600 px-4 text-sm font-semibold text-white active:bg-danger-700" data-testid="today-close">
+                <button type="button" onClick={() => setDialog('close')} className="h-11 shrink-0 rounded-xl bg-danger-600 px-4 max-[359px]:w-full text-sm font-semibold text-white active:bg-danger-700" data-testid="today-close">
                   {r('actions.close')}
                 </button>
               )
             : can('restaurant.session.open') && (
-                <button type="button" onClick={() => setDialog('open')} className="h-11 shrink-0 rounded-xl bg-ink-900 px-4 text-sm font-semibold text-white active:bg-ink-800" data-testid="today-open">
+                <button type="button" onClick={() => setDialog('open')} className="h-11 shrink-0 rounded-xl bg-ink-900 px-4 max-[359px]:w-full text-sm font-semibold text-white active:bg-ink-800" data-testid="today-open">
                   {r('actions.open')}
                 </button>
               )}

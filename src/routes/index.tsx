@@ -39,6 +39,7 @@ const CompanyProfilePage = lazyPage(() => import('@/pages/company/CompanyProfile
 const BillBuilderPage = lazyPage(() => import('@/pages/company/BillBuilderPage'));
 const BillsPage = lazyPage(() => import('@/pages/company/BillsPage'));
 const SettingsPage = lazyPage(() => import('@/pages/SettingsPage'));
+const SubscriptionPage = lazyPage(() => import('@/features/subscription/SubscriptionPage'));
 const AuditPage = lazyPage(() => import('@/pages/AuditPage'));
 const BranchesPage = lazyPage(() => import('@/pages/BranchesPage'));
 const DevicesPage = lazyPage(() => import('@/pages/devices/DevicesPage'));
@@ -165,6 +166,7 @@ export const router = createBrowserRouter([
           { path: 'finance/periods/:id', element: <Page><BalancePeriodPage mode="view" /></Page> },
           { path: 'finance/profit-loss', element: <Page><ProfitLossPage /></Page> },
           { path: ROUTES.settings.slice(1), element: <Page><SettingsPage /></Page> },
+          { path: ROUTES.subscription.slice(1), element: <Page><SubscriptionPage /></Page> },
           { path: ROUTES.audit.slice(1), element: <Page><AuditPage /></Page> },
           { path: ROUTES.branches.slice(1), element: <Page><BranchesPage /></Page> },
           { path: ROUTES.devices.slice(1), element: <Page><DevicesPage /></Page> },

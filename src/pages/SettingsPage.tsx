@@ -190,7 +190,7 @@ export default function SettingsPage() {
         {t('settings.branchScoped')}
       </Alert>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* Checkout */}
         <Card>
           <CardBody className="space-y-3">
@@ -315,7 +315,7 @@ export default function SettingsPage() {
               <div className="flex items-end gap-2">
                 <SearchableSelect
                   size="sm"
-                  className="flex-1"
+                  className="min-w-0 flex-1"
                   value={copySource}
                   onChange={setCopySource}
                   options={otherBranches.map((branch) => ({

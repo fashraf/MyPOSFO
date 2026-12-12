@@ -2,6 +2,7 @@ import { activeTax } from '@/types/tax';
 import QRCode from 'qrcode';
 import { isNativeApp, printInApp } from './nativeApp';
 import { qrSize } from './escpos';
+import { platformQrSize } from '@/services/printDefaults';
 import type { Sale, SaleLine } from '@/types/sales';
 import { lineGrossH } from '@/types/sales';
 import type { CompanyProfile } from '@/types/company';
@@ -90,8 +91,11 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   /* Taken offline: the invoice number and the ZATCA QR come from the server when the order is sent, so this slip
      says so instead of printing numbers that will change. */
   const pending = Boolean(sale.pendingSync);
-  /* 34 mm (the old fixed size) unless the printer has its own QR size; 8 dots per mm on thermal paper. */
-  const qrMm = ctx.qrSizePx ? Math.round(qrSize(ctx.paperWidth ?? 58, ctx.qrSizePx) / 8) : 34;
+  /* The printer's own QR size, else the platform size from Ayn → Settings → QR code (the bill printed from Sales and
+     the browser print dialog never passed one, so they always printed the fixed 34 mm). 8 dots per mm. These HTML
+     layouts are 80 mm wide (or A4), so the size is limited by the 80 mm width; default 34 mm. */
+  const wanted = ctx.qrSizePx ?? (await platformQrSize());
+  const qrMm = wanted ? Math.round(qrSize(ctx.paperWidth ?? 80, wanted) / 8) : 34;
   const qr = !pending && sale.zatca && (sale.tax?.enabled ?? true) && kind !== 'kitchen' && kind !== 'gift'
     ? await QRCode.toString(sale.zatca.qrBase64, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
     : '';

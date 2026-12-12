@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { DATA_SOURCE } from '@/config/env';
+import { api } from './apiClient';
+
+/**
+ * The business's subscription. The server decides everything (status, features, limits, prices); this file only
+ * fetches and asks. Payments happen on Moyasar's own page and are confirmed by the server, never by this screen.
+ * Demo mode (no server): Management, active, and paying is switched off.
+ */
+export type SubStatus = 'trial' | 'active' | 'expired' | 'free' | 'suspended';
+export type SubWarning = 'none' | 'trial_ending' | 'expiring' | 'expired' | 'suspended' | 'sales_cap_near' | 'sales_cap_reached';
+export type Cycle = 'monthly' | 'annual';
+
+export interface PlanLimits { branches: number | null; registers: number | null; salesPerYear: number | null }
+
+export interface Subscription {
+  status: SubStatus;
+  planCode: string;
+  planNameEn: string;
+  planNameAr: string;
+  cycle: Cycle | null;
+  startsUtc: string | null;
+  endsUtc: string | null;
+  daysLeft: number | null;
+  features: string[];
+  limits: PlanLimits;
+  salesThisYear: number | null;
+  canOpenShift: boolean;
+  graceUntilUtc: string | null;
+  warning: SubWarning;
+  lockedPriceH: number | null;
+  lockedCycle: Cycle | null;
+  discountPct: number | null;
+  discountPriceH: number | null;
+  discountEndsUtc: string | null;
+  paymentsReady: boolean;
+  trialDays: number;
+  graceHours: number;
+  demo?: boolean;
+}
+
+export interface FeatureRow { key: string; nameEn: string; nameAr: string }
+export interface PlanCard {
+  code: string; nameEn: string; nameAr: string; descriptionEn?: string | null; descriptionAr?: string | null;
+  monthlyH: number | null; annualH: number | null; isFree: boolean; features: string[]; limits: PlanLimits;
+}
+export interface PlansView { features: FeatureRow[]; plans: PlanCard[] }
+
+export interface Quote {
+  planCode: string; cycle: Cycle; listPriceH: number; lockedPriceH: number; keepsOldPrice: boolean; clientDiscountH: number;
+  couponCode: string | null; couponDiscountH: number; couponError: string | null; creditH: number; amountH: number;
+  periodStartUtc: string; periodEndUtc: string; planChange: boolean; bonusDays: number;
+}
+
+export interface BillingInvoice {
+  invoiceId: string; plan: string; cycle: Cycle; amountH: number; status: 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
+  coupon?: string | null; periodStartUtc?: string | null; periodEndUtc?: string | null; createdAtUtc: string; paidAtUtc?: string | null;
+}
+
+const MOCK = DATA_SOURCE === 'mock';
+
+const F_ALL = ['demo', 'pos', 'receipts', 'past_sales', 'inventory_expenses', 'owner_summary', 'staff_permissions', 'purchasing', 'credit_sales', 'profit_reports', 'renewals_backup'];
+const F_BASE = F_ALL.slice(0, 4);
+
+/* Demo mode shows the approved proposal so the page can be seen without a server. */
+const DEMO_PLANS: PlansView = {
+  features: [
+    { key: 'demo', nameEn: 'Demo with sample data', nameAr: 'تجربة ببيانات نموذجية' },
+    { key: 'pos', nameEn: 'Live sales', nameAr: 'البيع المباشر' },
+    { key: 'receipts', nameEn: 'Receipts, returns & shift closing', nameAr: 'الإيصالات والمرتجعات وإغلاق الوردية' },
+    { key: 'past_sales', nameEn: 'View past sales', nameAr: 'عرض المبيعات السابقة' },
+    { key: 'inventory_expenses', nameEn: 'Basic inventory & expenses', nameAr: 'المخزون الأساسي والمصروفات' },
+    { key: 'owner_summary', nameEn: 'Daily owner summary & data export', nameAr: 'ملخص يومي للمالك وتصدير البيانات' },
+    { key: 'staff_permissions', nameEn: 'Advanced staff permissions', nameAr: 'صلاحيات متقدمة للموظفين' },
+    { key: 'purchasing', nameEn: 'Purchases, suppliers & stock counts', nameAr: 'المشتريات والموردون وجرد المخزون' },
+    { key: 'credit_sales', nameEn: 'Credit sales & collections', nameAr: 'البيع الآجل والتحصيل' },
+    { key: 'profit_reports', nameEn: 'Profit & commission reports', nameAr: 'تقارير الأرباح والعمولات' },
+    { key: 'renewals_backup', nameEn: 'Renewal reminders & cloud backup', nameAr: 'تذكير التجديد والنسخ الاحتياطي السحابي' },
+  ],
+  plans: [
+    { code: 'Free', nameEn: 'Free', nameAr: 'مجانية', monthlyH: 0, annualH: 0, isFree: true, features: F_BASE, limits: { branches: 1, registers: 1, salesPerYear: 1500 } },
+    { code: 'Basic', nameEn: 'Basic', nameAr: 'أساسية', monthlyH: 5900, annualH: 59000, isFree: false, features: [...F_BASE, 'inventory_expenses', 'owner_summary'], limits: { branches: 1, registers: 1, salesPerYear: null } },
+    { code: 'Management', nameEn: 'Management', nameAr: 'الإدارة', monthlyH: 9900, annualH: 99000, isFree: false, features: F_ALL, limits: { branches: 1, registers: 1, salesPerYear: null } },
+  ],
+};
+const DEMO_STATE: Subscription = {
+  status: 'active', planCode: 'Management', planNameEn: 'Management', planNameAr: 'الإدارة', cycle: 'annual', startsUtc: null, endsUtc: null, daysLeft: null,
+  features: F_ALL, limits: { branches: null, registers: null, salesPerYear: null }, salesThisYear: null, canOpenShift: true, graceUntilUtc: null, warning: 'none',
+  lockedPriceH: null, lockedCycle: null, discountPct: null, discountPriceH: null, discountEndsUtc: null, paymentsReady: false, trialDays: 15, graceHours: 24, demo: true,
+};
+
+let current: Subscription | null = MOCK ? DEMO_STATE : null;
+let loadedAt = 0;
+let loading: Promise<Subscription | null> | null = null;
+const listeners = new Set<(s: Subscription | null) => void>();
+
+function set(s: Subscription | null) { current = s; loadedAt = Date.now(); for (const l of listeners) l(s); }
+
+export const billingService = {
+  /** The status, refreshed at most every minute unless asked. Null until known (and on a single-business server). */
+  async state(fresh = false): Promise<Subscription | null> {
+    if (MOCK) return DEMO_STATE;
+    if (!fresh && current && Date.now() - loadedAt < 60_000) return current;
+    loading ??= api.get<Subscription & { singleBusiness?: boolean }>('/api/business/billing')
+      .then((s) => { const v = s.singleBusiness ? null : s; set(v); return v; })
+      .catch(() => current)
+      .finally(() => { loading = null; });
+    return loading;
+  },
+  plans: (): Promise<PlansView> => (MOCK ? Promise.resolve(DEMO_PLANS) : api.get<PlansView>('/api/business/billing/plans')),
+  quote: (plan: string, cycle: Cycle, coupon?: string) => api.post<Quote>('/api/business/billing/quote', { plan, cycle, coupon: coupon || undefined }),
+  /** Starts a payment: the server makes the Moyasar invoice and answers with the page to open (or paid, when nothing is due). */
+  checkout: (plan: string, cycle: Cycle, coupon?: string) =>
+    api.post<{ invoiceId: string; paid: boolean; url: string | null; quote: Quote }>('/api/business/billing/checkout',
+      { plan, cycle, coupon: coupon || undefined, returnUrl: window.location.origin }),
+  async verify(invoiceId: string) {
+    const r = await api.post<{ status: string; error?: string | null; state: Subscription }>(`/api/business/billing/invoices/${invoiceId}/verify`, {});
+    set(r.state);
+    return r;
+  },
+  invoices: () => (MOCK ? Promise.resolve([] as BillingInvoice[]) : api.get<BillingInvoice[]>('/api/business/billing/invoices')),
+  async continueFree() { const s = await api.post<Subscription>('/api/business/billing/free', {}); set(s); return s; },
+  subscribe(l: (s: Subscription | null) => void) { listeners.add(l); return () => { listeners.delete(l); }; },
+  peek: () => current,
+};
+
+/** The subscription for screens; refetches when the app regains focus. */
+export function useSubscription(): Subscription | null {
+  const [s, setS] = useState<Subscription | null>(current);
+  useEffect(() => {
+    const off = billingService.subscribe(setS);
+    void billingService.state().then(setS);
+    const onFocus = () => void billingService.state();
+    window.addEventListener('focus', onFocus);
+    return () => { off(); window.removeEventListener('focus', onFocus); };
+  }, []);
+  return s;
+}
+
+/** True when the plan includes the feature (or nothing is known yet: the server still checks). */
+export const hasFeature = (s: Subscription | null, feature: string | null | undefined) => !feature || !s || s.features.includes(feature);

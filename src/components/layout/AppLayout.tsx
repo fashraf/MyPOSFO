@@ -4,7 +4,7 @@ import { OfflineBar } from '@/components/shell/OfflineBar';
 import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PrintOnCompletion } from '@/features/printing/PrintOnCompletion';
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useDisclosure } from '@/hooks/useDisclosure';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
@@ -18,6 +18,12 @@ import { useSession } from '@/contexts/SessionContext';
 import { menuConfigService } from '@/services/menuConfigService';
 import { HelpPanel } from '@/features/help/HelpPanel';
 import { WelcomeTour } from '@/features/help/WelcomeTour';
+import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner';
+import { LockedFeature } from '@/features/subscription/LockedFeature';
+import { WebOnly } from '@/features/subscription/WebOnly';
+import { appAllows, IN_APP } from '@/config/appMode';
+import { featureForPath } from '@/config/planFeatures';
+import { hasFeature, useSubscription } from '@/services/billingService';
 
 /**
  * The application shell: sidebar, header, scrolling content region, and the
@@ -36,6 +42,10 @@ export function AppLayout() {
   /* The till needs every pixel on a laptop or landscape tablet: the menu
      folds to icons there (it can still be opened), and stays as set elsewhere. */
   const location = useLocation();
+  /* A page whose plan feature is missing shows an upgrade card instead (the server refuses its writes too). */
+  const subscription = useSubscription();
+  const lockedFeature = featureForPath(location.pathname);
+  const locked = !hasFeature(subscription, lockedFeature);
   const fullHeight = ['/pos', '/kitchen'].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
   const roomy = useMediaQuery('(min-width: 1440px)');
   const tightTill = location.pathname.startsWith('/pos') && !roomy;
@@ -73,12 +83,13 @@ export function AppLayout() {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-safe">
           <Header onOpenMobileNav={mobileNav.open} onToggleSidebar={toggleSidebar} />
           <OfflineBar />
+          <SubscriptionBanner />
 
           {/* The till and the kitchen board fill the height exactly (min-h-0). Every other page grows with its content, so
               the footer sits after it; with min-h-0 a long page spilled past the footer and the footer floated over it. */}
           <main id="main-content" className={`${fullHeight ? 'min-h-0' : 'shrink-0'} flex-1 px-3 py-3 sm:px-5 sm:py-5`}>
             <div className="mx-auto h-full w-full max-w-[1600px]">
-              <Outlet />
+              {IN_APP && location.pathname === '/dashboard' ? <Navigate to="/pos" replace /> : IN_APP && !appAllows(location.pathname) ? <WebOnly /> : locked && lockedFeature ? <LockedFeature feature={lockedFeature} /> : <Outlet />}
             </div>
           </main>
 

@@ -32,6 +32,7 @@ export const ROUTES = {
   company: '/company-profile',
   billBuilder: '/bill-builder',
   settings: '/settings',
+  subscription: '/subscription',
   audit: '/audit',
   branches: '/branches',
   devices: '/devices',

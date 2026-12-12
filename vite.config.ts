@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,7 +49,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    plugins: [react()],
+    plugins: [
+      react(),
+      /* Old terminals (SUNMI and similar) run older Android WebViews: polyfill what the code uses for them, in the
+         normal bundle (no second "legacy" build). The oldest supported is Chrome / WebView 88. */
+      legacy({ modernPolyfills: true, renderLegacyChunks: false, modernTargets: ['chrome >= 88', 'safari >= 14', 'firefox >= 90'] }),
+    ],
     resolve: {
       alias: { '@': path.resolve(dirname, './src') },
     },
@@ -66,6 +72,7 @@ export default defineConfig(({ mode }) => {
     preview: { port, strictPort: true, host: true, proxy: apiProxy },
     build: {
       outDir: 'dist',
+      target: ['es2020', 'chrome88', 'safari14', 'firefox90'],
       sourcemap: false,
       chunkSizeWarningLimit: 900,
       rollupOptions: {

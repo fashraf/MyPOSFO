@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  /* A grid with no column size of its own (e.g. "grid gap-3 md:grid-cols-2" on a phone) used to size its one column
+     to its widest content, so on 320–360 px screens cards ran past the edge. One shrinkable column instead; any
+     grid-cols-* utility still overrides this. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
   :root {
     /* Light — the default. A true neutral (zinc) scale, no blue cast: the
        Solvix reference reads as paper and ink, and lets the few coloured
