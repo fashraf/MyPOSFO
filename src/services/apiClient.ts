@@ -1,3 +1,4 @@
+import { notifyPlanBlock } from './planBlock';
 import { clientHeaders, rememberClient } from './clientCode';
 import { API_MAJOR } from '@/config/apiContract';
 import { deviceId } from '@/lib/deviceInfo';
@@ -219,6 +220,9 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
             : 'Too many attempts in a short time. Wait a minute and try again.',
       });
     }
+
+    /* The plan does not allow this (402): the shell shows why and where to upgrade. */
+    if (response.status === 402) notifyPlanBlock(payload);
 
     throw new HttpError({
       status: response.status,

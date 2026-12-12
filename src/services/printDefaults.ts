@@ -15,9 +15,9 @@ function read(): PrintDefaults {
   catch { return { qrSizePx: null }; }
 }
 
-/** The platform QR size in px, or null for each paper's default. Refreshes from the server at most every 5 minutes. */
+/** The platform QR size in px, or null for each paper's default. Refreshes from the server at most once a minute. */
 export async function platformQrSize(): Promise<number | null> {
-  if (DATA_SOURCE !== 'mock' && Date.now() - loaded > 5 * 60_000) {
+  if (DATA_SOURCE !== 'mock' && Date.now() - loaded > 60_000) {
     try {
       const r = await api.get<{ qrSizePx?: number | null }>('/api/business/print-defaults');
       current = { qrSizePx: typeof r?.qrSizePx === 'number' ? r.qrSizePx : null };

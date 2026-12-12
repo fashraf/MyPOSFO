@@ -1,4 +1,5 @@
 import { isRemovedPath } from './features';
+import { APP_MENU, IN_APP } from './appMode';
 import {
   Boxes,
   Carrot,
@@ -24,6 +25,7 @@ import {
   Wallet,
   QrCode,
   CalendarClock,
+  CreditCard,
 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 import type { PermissionKey, PermissionModule } from '@/types/permissions';
@@ -143,6 +145,7 @@ const ALL_NAVIGATION: NavSection[] = [
       { id: 'company', to: ROUTES.company, labelKey: 'nav.company', icon: Store, module: 'company' },
       { id: 'bills', to: '/bills', labelKey: 'nav.billBuilder', icon: FileText, module: 'bill_builder' },
       { id: 'settings', to: ROUTES.settings, labelKey: 'nav.settings', icon: Settings, module: 'settings' },
+      { id: 'subscription', to: ROUTES.subscription, labelKey: 'nav.subscription', icon: CreditCard, module: 'settings' },
       /* `module` selects the permission that gates the entry, so both hide
          themselves from anyone without the audit permissions. */
       { id: 'devices', to: ROUTES.devices, labelKey: 'nav.devices', icon: Smartphone, module: 'devices' },
@@ -185,7 +188,9 @@ export function visibleNavigation(permissions: PermissionKey[], hidden?: Readonl
         held.has(item.requires ?? (`${item.module}.view` as PermissionKey)) &&
         !(item.hideWhen && held.has(item.hideWhen)) &&
         /* Switched off for this kind of business (Settings → Menu). */
-        !hidden?.has(item.id),
+        !hidden?.has(item.id) &&
+        /* The Android app shows the counter's menu only; the rest is on the web. */
+        (!IN_APP || APP_MENU.has(item.id)),
     ),
   })).filter((section) => section.items.length > 0);
 }
@@ -222,6 +227,7 @@ export const ROUTE_ACCESS: { prefix: string; anyOf: PermissionKey[] }[] = [
   { prefix: '/company-profile', anyOf: ['company.view'] },
   { prefix: '/bills', anyOf: ['bill_builder.view'] },
   { prefix: '/settings', anyOf: ['settings.view'] },
+  { prefix: '/subscription', anyOf: ['settings.view'] },
   { prefix: '/devices', anyOf: ['devices.view'] },
   { prefix: '/audit', anyOf: ['audit.view'] },
   { prefix: '/api-performance', anyOf: ['audit.performance', 'audit.view'] },

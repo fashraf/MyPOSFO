@@ -52,7 +52,7 @@ export function DemoBar() {
   }
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-ink-200 bg-ink-900 px-3 text-2xs text-ink-300 sm:px-4 dark:bg-ink-100">
+    <div className="flex h-9 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-ink-200 bg-ink-900 px-2 text-2xs min-[360px]:px-3 text-ink-300 sm:px-4 dark:bg-ink-100">
       <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 font-medium text-white dark:text-ink-900">
         <FlaskConical aria-hidden className="h-3 w-3" />
         <span className="hidden sm:inline">{t('demo.badge')}</span>
@@ -67,12 +67,13 @@ export function DemoBar() {
 
       <Dropdown
         align="start"
-        panelClassName="w-80 max-h-[70vh] overflow-y-auto"
+        className="flex min-w-0 shrink"
+        panelClassName="w-80 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-y-auto"
         trigger={
           <button
             type="button"
             disabled={switching}
-            className="inline-flex min-w-0 items-center gap-1.5 rounded px-1.5 py-1 font-medium text-white transition-colors hover:bg-white/10 dark:text-ink-900"
+            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded px-1.5 py-1 font-medium text-white transition-colors hover:bg-white/10 dark:text-ink-900"
           >
             <Users aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-70" />
             <span className="truncate">
@@ -106,7 +107,7 @@ export function DemoBar() {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="inline-flex items-center gap-1.5 rounded px-2 py-1 font-medium text-white transition-colors hover:bg-white/10 dark:text-ink-900 lg:ms-2"
+        className="ms-auto inline-flex shrink-0 items-center gap-1.5 rounded px-2 py-1 font-medium text-white transition-colors hover:bg-white/10 dark:text-ink-900 lg:ms-2"
       >
         <RotateCcw aria-hidden className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{t('demo.reset')}</span>
