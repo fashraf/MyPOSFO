@@ -43,7 +43,7 @@ export function PrinterDialog({
   useEffect(() => { void platformQrSize().then(setPlatformQr); }, []);
   const [draft, setDraft] = useState<Omit<PrinterConfig, 'id'> & { id?: string }>(blank(branchId));
   /* The QR size this printer will use: its own, else Ayn's for every client, else the paper's default. */
-  const qrNow = qrSize(draft.paperWidth, draft.qrSizePx ?? platformQr);
+  const qrNow = qrSize(draft.paperWidth, platformQr ?? draft.qrSizePx);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -152,10 +152,10 @@ export function PrinterDialog({
             </FormField>
           </div>
           {/* The ZATCA QR's size on this printer. A QR is square, so one figure is its width and its height. */}
-          <FormField label={tk('qrSize')} hint={tk('qrSizeHelp', { auto: platformQr ?? QR_DEFAULT_PX[draft.paperWidth], min: QR_MIN_PX, max: qrMaxPx(draft.paperWidth), mm: Math.round(qrNow / 8) })}>
+          <FormField label={tk('qrSize')} hint={platformQr ? tk('qrSizeFromAyn', { px: qrNow, mm: Math.round(qrNow / 8) }) : tk('qrSizeHelp', { auto: platformQr ?? QR_DEFAULT_PX[draft.paperWidth], min: QR_MIN_PX, max: qrMaxPx(draft.paperWidth), mm: Math.round(qrNow / 8) })}>
             <div className="flex items-center gap-2">
               <Input inputSize="sm" type="number" min={QR_MIN_PX} max={qrMaxPx(draft.paperWidth)} step={8} dir="ltr" className="w-28 tabular"
-                value={draft.qrSizePx ?? ''} placeholder={String(platformQr ?? QR_DEFAULT_PX[draft.paperWidth])} data-testid="printer-qr-size"
+                value={platformQr ? '' : draft.qrSizePx ?? ''} disabled={!!platformQr} placeholder={String(platformQr ?? QR_DEFAULT_PX[draft.paperWidth])} data-testid="printer-qr-size"
                 onChange={(e) => set('qrSizePx', e.target.value === '' ? null : Number(e.target.value))}
                 onBlur={() => draft.qrSizePx && set('qrSizePx', qrSize(draft.paperWidth, draft.qrSizePx))} />
               <span className="text-sm text-ink-500" dir="ltr">× {qrNow} px</span>

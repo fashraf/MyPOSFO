@@ -1,5 +1,5 @@
 import { SERVER_CORE, USE_MOCKS } from '@/config/env';
-import { platformQrSize } from './printDefaults';
+import { receiptQrSize } from './printDefaults';
 import { orderTimelineApi } from './api/orderTimelineApi';
 import { api } from './apiClient';
 import { clone, delay, nextId, timestamp } from './mock/store';
@@ -123,7 +123,7 @@ async function printSaleNow(input: PrintSaleInput): Promise<PrintOutcome> {
   if (input.kind === 'a4' || printer.connection === 'system') {
     const html = await renderDocument(input.kind === 'a4' ? 'a4' : input.kind, {
       sale: input.sale, company, branchName: input.branchName, customer: input.customer ?? null, language: input.language, copies: printer.copies,
-      qrSizePx: printer.qrSizePx ?? (await platformQrSize()), paperWidth: printer.paperWidth,
+      qrSizePx: await receiptQrSize(printer.qrSizePx), paperWidth: printer.paperWidth,
     });
     await printHtml(html, printer.copies);
     touch(printer.id);
@@ -132,7 +132,7 @@ async function printSaleNow(input: PrintSaleInput): Promise<PrintOutcome> {
 
   const model = buildReceiptModel({
     sale: input.sale, company, branchName: input.branchName, language: input.language,
-    kind: input.kind, dataSaver: printer.dataSaver, qrSizePx: printer.qrSizePx ?? (await platformQrSize()),
+    kind: input.kind, dataSaver: printer.dataSaver, qrSizePx: await receiptQrSize(printer.qrSizePx),
   });
   return deliver(printer, model, input.sale.invoiceNumber, input.kind);
 }
@@ -198,6 +198,6 @@ export const printerService = {
       await printHtml(`<!doctype html><html><body style="font-family:sans-serif;text-align:center"><h2>TEST PRINT</h2><p>${printer.name}</p></body></html>`);
       return { ok: true, printer, bytes: 0 };
     }
-    return deliver(printer, testModel(printer.name, printer.paperWidth, language, printer.qrSizePx ?? (await platformQrSize())), 'TEST', 'receipt');
+    return deliver(printer, testModel(printer.name, printer.paperWidth, language, await receiptQrSize(printer.qrSizePx)), 'TEST', 'receipt');
   },
 };

@@ -8,6 +8,9 @@ export interface ZatcaQrProps {
   /** Rendered size in CSS pixels. */
   size?: number;
   className?: string;
+  /** Tap to show it full screen, so a customer can scan it from the cashier's screen. */
+  zoomLabel?: string;
+  closeLabel?: string;
 }
 
 /**
@@ -17,8 +20,9 @@ export interface ZatcaQrProps {
  * crisply on a 58mm thermal head. Error-correction M is what ZATCA's own
  * samples use: enough redundancy for a creased receipt, small enough to fit.
  */
-export function ZatcaQr({ payload, size = 132, className }: ZatcaQrProps) {
+export function ZatcaQr({ payload, size = 132, className, zoomLabel, closeLabel }: ZatcaQrProps) {
   const [svg, setSvg] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +38,7 @@ export function ZatcaQr({ payload, size = 132, className }: ZatcaQrProps) {
     };
   }, [payload]);
 
-  return (
+  const box = (
     <div
       role="img"
       aria-label="ZATCA QR code"
@@ -43,5 +47,19 @@ export function ZatcaQr({ payload, size = 132, className }: ZatcaQrProps) {
       // The markup comes from the qrcode library, built from our own payload.
       dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
     />
+  );
+  if (!zoomLabel) return box;
+  return (
+    <>
+      <button type="button" onClick={() => setZoom(true)} title={zoomLabel} aria-label={zoomLabel} className="shrink-0 cursor-zoom-in" data-testid="qr-zoom">{box}</button>
+      {zoom && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-4 bg-black/80 p-4"
+          onClick={() => setZoom(false)} data-testid="qr-zoomed">
+          <div className="rounded-xl bg-white p-4 [&>svg]:h-full [&>svg]:w-full" style={{ width: 'min(86vw, 70vh, 460px)', height: 'min(86vw, 70vh, 460px)' }}
+            dangerouslySetInnerHTML={svg ? { __html: svg } : undefined} />
+          <button type="button" className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-ink-900">{closeLabel ?? '×'}</button>
+        </div>
+      )}
+    </>
   );
 }

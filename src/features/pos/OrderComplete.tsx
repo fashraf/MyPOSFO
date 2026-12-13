@@ -4,6 +4,9 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ORDER_TYPE_ICON } from './OrderTypePicker';
 import { qrPhase } from '@/lib/zatca';
 import { ZatcaQr } from '@/components/ui/ZatcaQr';
+import { useEffect, useState } from 'react';
+import { platformQrSize } from '@/services/printDefaults';
+import { qrSize } from '@/lib/escpos';
 import { useI18n, useTranslation, type TranslationKey } from '@/i18n';
 import type { Sale } from '@/types/sales';
 import type { Discount } from '@/types/discounts';
@@ -70,6 +73,10 @@ export function OrderComplete({
   const { t } = useTranslation();
   const { language } = useI18n();
   const wide = useMediaQuery('(min-width: 1024px)');
+  /* On screen at the printed size (Ayn's QR size: 8 dots = 1 mm, about 3.8 CSS px per mm), never under 140 px.
+     It was a fixed 88 px, too small to scan from the screen. Tap it to show it full screen. */
+  const [screenQr, setScreenQr] = useState(140);
+  useEffect(() => { void platformQrSize().then((px) => setScreenQr(Math.max(140, Math.min(220, Math.round((qrSize(80, px) / 8) * 3.8))))); }, []);
 
   if (!sale) return null;
 
@@ -201,8 +208,8 @@ export function OrderComplete({
                   {t('checkout.done.zatcaTitle')}
                   <span className="text-xs text-ink-400 group-open:hidden">{t('today.show')}</span>
                 </summary>
-                <div className="mt-3 flex items-center gap-3 text-start">
-                  <ZatcaQr payload={sale.zatca.qrBase64} size={88} />
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-start">
+                  <ZatcaQr payload={sale.zatca.qrBase64} size={screenQr} zoomLabel={t('checkout.done.qrZoom')} closeLabel={t('common.close')} />
                   <div className="min-w-0 space-y-0.5 text-2xs text-ink-500" data-testid="order-zatca">
                     {(sale.zatca.phase ?? qrPhase(sale.zatca.qrBase64)) === 2 ? (
                       <>
