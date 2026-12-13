@@ -4,7 +4,8 @@ import { api } from './apiClient';
 
 /**
  * The business's subscription. The server decides everything (status, features, limits, prices); this file only
- * fetches and asks. Payments happen on Moyasar's own page and are confirmed by the server, never by this screen.
+ * fetches and asks. Payments happen in Moyasar's form (cards / mada, Apple Pay, STC Pay) or on Moyasar's invoice page, and
+ * are confirmed by the server with Moyasar, never by this screen.
  * Demo mode (no server): Management, active, and paying is switched off.
  */
 export type SubStatus = 'trial' | 'active' | 'expired' | 'free' | 'suspended';
@@ -55,6 +56,42 @@ export interface Quote {
 export interface BillingInvoice {
   invoiceId: string; plan: string; cycle: Cycle; amountH: number; status: 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
   coupon?: string | null; periodStartUtc?: string | null; periodEndUtc?: string | null; createdAtUtc: string; paidAtUtc?: string | null;
+  receiptNo?: string | null; mode?: 'form' | 'invoice' | null; method?: string | null; brand?: string | null; masked?: string | null;
+  reference?: string | null; authCode?: string | null; paymentId?: string | null; moyasarInvoiceId?: string | null; lastMessage?: string | null; error?: string | null;
+}
+
+/** One step of a payment, as the server recorded it (what we sent, what Moyasar answered, what the customer did). */
+export interface PaymentStep {
+  id: string; atUtc: string; side: 'nazad' | 'moyasar' | 'customer'; kind: string; ok: boolean; httpStatus?: number | null;
+  moyasarInvoiceId?: string | null; paymentId?: string | null; paymentStatus?: string | null; method?: string | null; brand?: string | null;
+  masked?: string | null; reference?: string | null; authCode?: string | null; amountH?: number | null; message?: string | null;
+}
+
+/** Moyasar's payment form, as the server set it up for one invoice. */
+export interface MoyasarForm {
+  amount: number; currency: string; description: string; publishableKey: string; callbackUrl: string;
+  methods: string[]; networks: string[]; applePayLabel: string; metadata: Record<string, string>;
+}
+export interface CheckoutResult { invoiceId: string; paid: boolean; url?: string | null; quote: Quote; mode?: 'form' | 'invoice'; form?: MoyasarForm }
+
+/* Moyasar's payment form library (their CDN; loaded only when someone pays). */
+export const MOYASAR_FORM_VERSION = '1.15.0';
+let moyasarLoading: Promise<void> | null = null;
+export function loadMoyasar(): Promise<void> {
+  const w = window as unknown as { Moyasar?: unknown };
+  if (w.Moyasar) return Promise.resolve();
+  moyasarLoading ??= new Promise<void>((resolve, reject) => {
+    const base = `https://cdn.moyasar.com/mpf/${MOYASAR_FORM_VERSION}`;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = `${base}/moyasar.css`;
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = `${base}/moyasar.js`; js.async = true;
+    js.onload = () => resolve();
+    js.onerror = () => { moyasarLoading = null; reject(new Error('moyasar_unavailable')); };
+    document.head.appendChild(js);
+  });
+  return moyasarLoading;
 }
 
 const MOCK = DATA_SOURCE === 'mock';
@@ -109,10 +146,16 @@ export const billingService = {
   },
   plans: (): Promise<PlansView> => (MOCK ? Promise.resolve(DEMO_PLANS) : api.get<PlansView>('/api/business/billing/plans')),
   quote: (plan: string, cycle: Cycle, coupon?: string) => api.post<Quote>('/api/business/billing/quote', { plan, cycle, coupon: coupon || undefined }),
-  /** Starts a payment: the server makes the Moyasar invoice and answers with the page to open (or paid, when nothing is due). */
+  /** Starts a payment: Moyasar's form settings (form), or the Moyasar page to open (invoice), or paid when nothing is due. */
   checkout: (plan: string, cycle: Cycle, coupon?: string) =>
-    api.post<{ invoiceId: string; paid: boolean; url: string | null; quote: Quote }>('/api/business/billing/checkout',
-      { plan, cycle, coupon: coupon || undefined, returnUrl: window.location.origin }),
+    api.post<CheckoutResult>('/api/business/billing/checkout', { plan, cycle, coupon: coupon || undefined, returnUrl: window.location.origin }),
+  /** Tells the server what Moyasar's form did; the server then checks the payment with Moyasar. */
+  async report(invoiceId: string, body: { stage: 'completed' | 'failed' | 'returned'; paymentId?: string | null; status?: string | null; message?: string | null; method?: string | null }) {
+    const r = await api.post<{ status: string; error?: string | null; state: Subscription }>(`/api/business/billing/invoices/${invoiceId}/payment`, body);
+    set(r.state);
+    return r;
+  },
+  timeline: (invoiceId: string) => api.get<PaymentStep[]>(`/api/business/billing/invoices/${invoiceId}/timeline`),
   async verify(invoiceId: string) {
     const r = await api.post<{ status: string; error?: string | null; state: Subscription }>(`/api/business/billing/invoices/${invoiceId}/verify`, {});
     set(r.state);
