@@ -2,7 +2,7 @@ import { activeTax } from '@/types/tax';
 import QRCode from 'qrcode';
 import { isNativeApp, printInApp } from './nativeApp';
 import { qrSize } from './escpos';
-import { platformQrSize } from '@/services/printDefaults';
+import { receiptQrSize } from '@/services/printDefaults';
 import type { Sale, SaleLine } from '@/types/sales';
 import { lineGrossH } from '@/types/sales';
 import type { CompanyProfile } from '@/types/company';
@@ -94,10 +94,10 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   /* The printer's own QR size, else the platform size from Ayn → Settings → QR code (the bill printed from Sales and
      the browser print dialog never passed one, so they always printed the fixed 34 mm). 8 dots per mm. These HTML
      layouts are 80 mm wide (or A4), so the size is limited by the 80 mm width; default 34 mm. */
-  const wanted = ctx.qrSizePx ?? (await platformQrSize());
+  const wanted = await receiptQrSize(ctx.qrSizePx);
   const qrMm = wanted ? Math.round(qrSize(ctx.paperWidth ?? 80, wanted) / 8) : 34;
   const qr = !pending && sale.zatca && (sale.tax?.enabled ?? true) && kind !== 'kitchen' && kind !== 'gift'
-    ? await QRCode.toString(sale.zatca.qrBase64, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })
+    ? await QRCode.toString(sale.zatca.qrBase64, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })
     : '';
   const cancelled = sale.status === 'voided' ? `<div class="stamp">${L.cancelled}</div>` : '';
   const name = (e: { nameAr: string; nameEn: string }) => esc(language === 'ar' ? e.nameAr : e.nameEn);

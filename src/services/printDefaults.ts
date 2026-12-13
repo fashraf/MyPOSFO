@@ -27,3 +27,12 @@ export async function platformQrSize(): Promise<number | null> {
   }
   return current.qrSizePx;
 }
+
+/**
+ * The QR size a receipt prints with. Ayn's size (Ayn → Settings → QR code) wins whenever it is set, so one change there
+ * reaches every bill; a printer's own size only applies while Ayn has none. (A printer saved with an old size used to
+ * override Ayn, so raising the size in Ayn changed nothing on those printers.)
+ */
+export async function receiptQrSize(printerPx?: number | null): Promise<number | null> {
+  return (await platformQrSize()) ?? printerPx ?? null;
+}

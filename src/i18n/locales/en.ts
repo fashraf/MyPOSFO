@@ -124,6 +124,38 @@ export const en = {
     backToPos: 'Back to the point of sale',
   },
   subscription: {
+    hero: {
+      title: 'Your package', includes: 'What your package includes', notIncluded: 'Not in your package ({n})', period: '{from} → {to}',
+      daysLeft: '{days} day(s) left', dayOf: 'Day {used} of {total}', branches: '{n} branch(es)', registers: '{n} register(s)', unlimited: 'No limit',
+      salesCap: 'Up to {n} sales a year', noSalesCap: 'No yearly sales cap', price: 'You pay {price} SAR a {cycle}', unlock: 'Upgrade to unlock {n} more feature(s)',
+      trialAll: 'During the trial you have every feature of {plan}.',
+    },
+    cards: { popular: 'Everything included', perMonthEq: '≈ {price} SAR a month', features: '{n} of {total} features', compare: 'Compare all features', yourPlan: 'Your plan', trialPlan: 'On trial' },
+    change: {
+      renewTitle: 'Renew {plan}', switchTitle: 'Change to {plan}', subscribeTitle: 'Subscribe to {plan}', now: 'Now', after: 'After paying',
+      gain: 'You gain', lose: 'You lose', keep: '{n} feature(s) stay the same.', noLose: 'You keep everything you have now.', when: 'Dates',
+      startsNow: 'Starts as soon as you pay ({date})', startsAfter: 'Starts when your current period ends ({date}) — no days are lost', endsOn: 'Runs until {date}',
+      currentStops: 'Your current {plan} stops when you pay. Its unused days are taken off the price below.',
+      trialStops: 'Your trial ends when you pay.', price: 'Price', limits: 'Limits', salesCapGone: 'Yearly sales cap: {n} → no cap', salesCapNew: 'Yearly sales cap: {n}',
+      branchesFrom: 'Branches: {from} → {to}', registersFrom: 'Registers: {from} → {to}',
+    },
+    payStep: {
+      title: 'Pay {amount} SAR', methods: 'mada · Visa · Mastercard · Apple Pay · STC Pay', secure: 'Secure payment by Moyasar. Nazad never sees your card.',
+      loading: 'Opening the payment form…', failedLoad: 'The payment form could not load. Check the internet connection and try again.',
+      processing: 'Confirming your payment with Moyasar…', declined: 'The payment did not go through: {message}', tryAgain: 'Try again',
+      inApp: 'If your bank opens a page in the browser, finish there; this screen updates by itself.',
+    },
+    method: { creditcard: 'Card', applepay: 'Apple Pay', stcpay: 'STC Pay', mada: 'mada', visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex' },
+    inv: {
+      receipt: 'Receipt {no}', invoiceNo: 'Invoice {no}', details: 'Details', hide: 'Hide', ref: 'Bank reference', auth: 'Authorisation', paymentId: 'Moyasar payment',
+      moyasarInvoice: 'Moyasar invoice', timeline: 'Payment steps', noSteps: 'No steps recorded.', period: 'Period', paidAt: 'Paid', problem: 'Problem',
+    },
+    step: {
+      checkout_created: 'Payment started', moyasar_request: 'Sent to Moyasar', moyasar_response: 'Moyasar answered', customer_completed: 'Payment made in the form',
+      customer_failed: 'Payment failed in the form', customer_returned: 'Back from the payment page', webhook_payment_paid: 'Moyasar confirmed the payment',
+      activated: 'Plan activated', error: 'Problem', other: 'Step',
+    },
+    side: { nazad: 'Nazad', moyasar: 'Moyasar', customer: 'You' },
     title: 'Plan & payment',
     description: 'Your plan, what it includes, and paying for it. Payments go through Moyasar.',
     demo: 'Demo mode: this shows the plans; paying needs the server.',
@@ -177,7 +209,7 @@ export const en = {
     q: {
       list: 'Price per {cycle}', kept: 'Your kept price', client: 'Your discount', coupon: 'Code {code}', credit: 'Unused days of your current plan',
       total: 'To pay', period: 'Covers {from} → {to}.', bonus: '({days} extra days from your unused balance.)',
-      moyasar: 'You will be taken to Moyasar to pay by mada, card or Apple Pay, then brought back here.',
+      moyasar: 'Pay by mada, Visa, Mastercard, Apple Pay or STC Pay through Moyasar.',
     },
     warn: {
       trial_ending: 'Your free trial ends in {days} day(s) ({date}). Choose a plan to keep every feature.',
@@ -2456,6 +2488,7 @@ export const en = {
       close: 'Close',
       giveBack: 'Give back to customer',
       zatcaTitle: 'ZATCA simplified tax invoice',
+      qrZoom: 'Show the QR code large for the customer to scan',
       zatcaNote: 'Stamped on this device; reported to ZATCA within 24 hours.',
       title: 'Order completed',
       order: 'Order',
@@ -4853,6 +4886,7 @@ export const en = {
     qrHide: 'Hide QR',
     qrTestHint: 'A sample ZATCA QR at this size. Scan it with your phone; Test print shows it on paper.',
     qrSize: 'QR code size (width × height, px)',
+    qrSizeFromAyn: 'Set for every client by the platform: {px} px (about {mm} mm). Ask support to change it.',
     qrSizeHelp: 'Printer dots: 8 px = 1 mm. Empty = {auto} px (the platform size). From {min} to {max} px on this paper. Now about {mm} mm.',
     dataSaverHelp: 'Smaller receipts: compact layout, no item notes. Cloud jobs are sent as text when possible (about 1 KB).',
     defaultFor: 'Default printer for {doc}',

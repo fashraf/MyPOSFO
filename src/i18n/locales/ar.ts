@@ -123,6 +123,38 @@ export const ar: Dictionary = {
     backToPos: 'العودة إلى نقطة البيع',
   },
   subscription: {
+    hero: {
+      title: 'باقتك', includes: 'ما تشمله باقتك', notIncluded: 'غير مشمول في باقتك ({n})', period: '{from} ← {to}',
+      daysLeft: 'باقٍ {days} يوم', dayOf: 'اليوم {used} من {total}', branches: '{n} فرع', registers: '{n} نقطة بيع', unlimited: 'بلا حد',
+      salesCap: 'حتى {n} عملية بيع في السنة', noSalesCap: 'بلا حد سنوي للمبيعات', price: 'تدفع {price} ريال لكل {cycle}', unlock: 'رقِّ باقتك لفتح {n} ميزة إضافية',
+      trialAll: 'خلال التجربة لديك كل مزايا {plan}.',
+    },
+    cards: { popular: 'كل المزايا', perMonthEq: '≈ {price} ريال شهريًا', features: '{n} من {total} ميزة', compare: 'قارن كل المزايا', yourPlan: 'خطتك', trialPlan: 'تجربة' },
+    change: {
+      renewTitle: 'تجديد {plan}', switchTitle: 'التغيير إلى {plan}', subscribeTitle: 'الاشتراك في {plan}', now: 'الآن', after: 'بعد الدفع',
+      gain: 'ستحصل على', lose: 'ستفقد', keep: '{n} ميزة تبقى كما هي.', noLose: 'تحتفظ بكل ما لديك الآن.', when: 'التواريخ',
+      startsNow: 'تبدأ فور الدفع ({date})', startsAfter: 'تبدأ عند انتهاء مدتك الحالية ({date}) — دون خسارة أي يوم', endsOn: 'تستمر حتى {date}',
+      currentStops: 'تتوقف خطتك الحالية {plan} عند الدفع، وتُخصم أيامها غير المستخدمة من السعر أدناه.',
+      trialStops: 'تنتهي تجربتك عند الدفع.', price: 'السعر', limits: 'الحدود', salesCapGone: 'الحد السنوي للمبيعات: {n} ← بلا حد', salesCapNew: 'الحد السنوي للمبيعات: {n}',
+      branchesFrom: 'الفروع: {from} ← {to}', registersFrom: 'نقاط البيع: {from} ← {to}',
+    },
+    payStep: {
+      title: 'ادفع {amount} ريال', methods: 'مدى · فيزا · ماستركارد · Apple Pay · STC Pay', secure: 'دفع آمن عبر ميسر. نزاد لا يرى بطاقتك أبدًا.',
+      loading: 'جارٍ فتح نموذج الدفع…', failedLoad: 'تعذر تحميل نموذج الدفع. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.',
+      processing: 'جارٍ تأكيد الدفع لدى ميسر…', declined: 'لم تتم عملية الدفع: {message}', tryAgain: 'حاول مرة أخرى',
+      inApp: 'إذا فتح البنك صفحة في المتصفح، أكمل هناك؛ ستتحدث هذه الشاشة تلقائيًا.',
+    },
+    method: { creditcard: 'بطاقة', applepay: 'Apple Pay', stcpay: 'STC Pay', mada: 'مدى', visa: 'فيزا', mastercard: 'ماستركارد', amex: 'أمريكان إكسبريس' },
+    inv: {
+      receipt: 'إيصال {no}', invoiceNo: 'فاتورة {no}', details: 'التفاصيل', hide: 'إخفاء', ref: 'مرجع البنك', auth: 'رمز التفويض', paymentId: 'رقم دفعة ميسر',
+      moyasarInvoice: 'فاتورة ميسر', timeline: 'خطوات الدفع', noSteps: 'لا توجد خطوات مسجلة.', period: 'المدة', paidAt: 'تاريخ الدفع', problem: 'مشكلة',
+    },
+    step: {
+      checkout_created: 'بدء الدفع', moyasar_request: 'أُرسل إلى ميسر', moyasar_response: 'رد ميسر', customer_completed: 'تم الدفع في النموذج',
+      customer_failed: 'فشل الدفع في النموذج', customer_returned: 'العودة من صفحة الدفع', webhook_payment_paid: 'أكد ميسر الدفع',
+      activated: 'تفعيل الخطة', error: 'مشكلة', other: 'خطوة',
+    },
+    side: { nazad: 'نزاد', moyasar: 'ميسر', customer: 'أنت' },
     title: 'الخطة والدفع',
     description: 'خطتك وما تشمله والدفع لها. يتم الدفع عبر ميسر.',
     demo: 'الوضع التجريبي: تُعرض الخطط فقط، والدفع يحتاج إلى الخادم.',
@@ -181,7 +213,7 @@ export const ar: Dictionary = {
     q: {
       list: 'السعر لكل {cycle}', kept: 'سعرك الثابت', client: 'خصمك', coupon: 'الرمز {code}', credit: 'الأيام غير المستخدمة من خطتك الحالية',
       total: 'المطلوب', period: 'يغطي {from} ← {to}.', bonus: '({days} يومًا إضافيًا من رصيدك غير المستخدم.)',
-      moyasar: 'ستنتقل إلى ميسر للدفع بمدى أو البطاقة أو Apple Pay ثم تعود إلى هنا.',
+      moyasar: 'ادفع بمدى أو فيزا أو ماستركارد أو Apple Pay أو STC Pay عبر ميسر.',
     },
     warn: {
       trial_ending: 'تنتهي تجربتك المجانية خلال {days} يوم ({date}). اختر خطة للاحتفاظ بكل المزايا.',
@@ -2444,6 +2476,7 @@ export const ar: Dictionary = {
       close: 'إغلاق',
       giveBack: 'أعد للعميل',
       zatcaTitle: 'فاتورة ضريبية مبسطة — زاتكا',
+      qrZoom: 'عرض رمز QR كبيراً ليمسحه العميل',
       zatcaNote: 'مختومة على هذا الجهاز وتُبلَّغ إلى زاتكا خلال ٢٤ ساعة.',
       title: 'تمّت الفاتورة',
       order: 'الفاتورة',
@@ -4822,6 +4855,7 @@ export const ar: Dictionary = {
     qrHide: 'إخفاء QR',
     qrTestHint: 'رمز QR تجريبي للزكاة بهذا الحجم. امسحه بجوالك؛ وطباعة الاختبار تعرضه على الورق.',
     qrSize: 'حجم رمز QR (العرض × الارتفاع، بكسل)',
+    qrSizeFromAyn: 'محدد لجميع العملاء من المنصة: {px} بكسل (حوالي {mm} مم). اطلب من الدعم تغييره.',
     qrSizeHelp: 'نقاط الطابعة: 8 بكسل = 1 مم. فارغ = {auto} بكسل (حجم المنصة). من {min} إلى {max} بكسل على هذا الورق. الآن حوالي {mm} مم.',
     dataSaverHelp: 'إيصالات أصغر: تخطيط مضغوط بدون ملاحظات الأصناف. تُرسل مهام السحابة كنص عند الإمكان (حوالي 1 ك.ب).',
     defaultFor: 'الطابعة الافتراضية لـ{doc}',
