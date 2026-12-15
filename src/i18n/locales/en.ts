@@ -159,7 +159,7 @@ export const en = {
     method: { creditcard: 'Card', applepay: 'Apple Pay', stcpay: 'STC Pay', mada: 'mada', visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex' },
     inv: {
       receipt: 'Receipt {no}', invoiceNo: 'Invoice {no}', details: 'Details', hide: 'Hide', ref: 'Bank reference', auth: 'Authorisation', paymentId: 'Moyasar payment',
-      moyasarInvoice: 'Moyasar invoice', timeline: 'Payment steps', noSteps: 'No steps recorded.', period: 'Period', paidAt: 'Paid', problem: 'Problem',
+      replaced: 'Replaced by a newer payment attempt.', moyasarInvoice: 'Moyasar invoice', timeline: 'Payment steps', noSteps: 'No steps recorded.', period: 'Period', paidAt: 'Paid', problem: 'Problem',
     },
     step: {
       checkout_created: 'Payment started', moyasar_request: 'Sent to Moyasar', moyasar_response: 'Moyasar answered', customer_completed: 'Payment made in the form',

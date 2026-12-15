@@ -58,7 +58,12 @@ export interface BillingInvoice {
   coupon?: string | null; periodStartUtc?: string | null; periodEndUtc?: string | null; createdAtUtc: string; paidAtUtc?: string | null;
   receiptNo?: string | null; mode?: 'form' | 'invoice' | null; method?: string | null; brand?: string | null; masked?: string | null;
   reference?: string | null; authCode?: string | null; paymentId?: string | null; moyasarInvoiceId?: string | null; lastMessage?: string | null; error?: string | null;
+  /** paid · processing · failed · cancelled · expired */
+  outcome?: string; attempts?: number; cancelReason?: string | null; diagnosis?: PaymentReason | null;
 }
+
+/** Why a payment did not go through, in plain words for the owner, and whether trying again can help. */
+export interface PaymentReason { code: string; side: string; customerEn: string; customerAr: string; retry: boolean }
 
 /** One step of a payment, as the server recorded it (what we sent, what Moyasar answered, what the customer did). */
 export interface PaymentStep {
@@ -151,7 +156,7 @@ export const billingService = {
     api.post<CheckoutResult>('/api/business/billing/checkout', { plan, cycle, coupon: coupon || undefined, returnUrl: window.location.origin }),
   /** Tells the server what Moyasar's form did; the server then checks the payment with Moyasar. */
   async report(invoiceId: string, body: { stage: 'completed' | 'failed' | 'returned'; paymentId?: string | null; status?: string | null; message?: string | null; method?: string | null }) {
-    const r = await api.post<{ status: string; error?: string | null; state: Subscription }>(`/api/business/billing/invoices/${invoiceId}/payment`, body);
+    const r = await api.post<{ status: string; error?: string | null; diagnosis?: PaymentReason | null; state: Subscription }>(`/api/business/billing/invoices/${invoiceId}/payment`, body);
     set(r.state);
     return r;
   },

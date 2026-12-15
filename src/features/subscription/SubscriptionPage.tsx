@@ -123,14 +123,18 @@ export default function SubscriptionPage() {
           try {
             const r = await billingService.report(invoiceId, { stage: 'completed', paymentId: p.id, status: p.status, message: p.source?.message, method: p.source?.type });
             if (r.status === 'paid') finish(true);
-            else if (r.status === 'failed') { setDeclined(r.error ?? p.source?.message ?? ''); setFormState('ready'); }
+            else if (r.status === 'failed') { setDeclined(r.diagnosis ? (ar ? r.diagnosis.customerAr : r.diagnosis.customerEn) : r.error ?? p.source?.message ?? ''); setFormState('ready'); }
             else if (IN_APP) setWaitingFor(invoiceId);
           } catch { if (IN_APP) setWaitingFor(invoiceId); }
         },
         on_failure: async (error: unknown) => {
           const message = typeof error === 'string' ? error : (error as { message?: string })?.message ?? '';
           setDeclined(message);
-          try { await billingService.report(invoiceId, { stage: 'failed', message }); } catch { /* recorded when possible */ }
+          try {
+            /* The server explains it in plain words (wrong code, card refused…): shown instead of Moyasar's text. */
+            const r = await billingService.report(invoiceId, { stage: 'failed', message });
+            if (r.diagnosis) setDeclined(ar ? r.diagnosis.customerAr : r.diagnosis.customerEn);
+          } catch { /* recorded when possible */ }
         },
       });
       setFormState('ready');
@@ -471,6 +475,7 @@ export default function SubscriptionPage() {
 }
 
 function InvoiceRow({ inv, tk, fmt, pname }: { inv: BillingInvoice; tk: (k: string, v?: Record<string, string | number>) => string; fmt: (iso?: string | null) => string; pname: (c: string) => string }) {
+  const { language } = useTranslation();
   const [open, setOpen] = useState(false);
   const [steps, setSteps] = useState<PaymentStep[] | null>(null);
   const toggle = () => {
@@ -490,7 +495,12 @@ function InvoiceRow({ inv, tk, fmt, pname }: { inv: BillingInvoice; tk: (k: stri
         <span className="text-xs text-ink-500">{inv.status === 'paid' ? `${fmt(inv.periodStartUtc)} → ${fmt(inv.periodEndUtc)}` : fmt(inv.createdAtUtc)}</span>
         <button type="button" onClick={toggle} className="text-xs font-medium text-brand-700 underline" data-testid="invoice-details">{tk(open ? 'inv.hide' : 'inv.details')}</button>
       </div>
-      {inv.status !== 'paid' && (inv.lastMessage || inv.error) && <p className="mt-1 text-xs text-danger-700">{inv.lastMessage || inv.error}</p>}
+      {inv.status !== 'paid' && (inv.diagnosis || inv.lastMessage || inv.error) && (
+        <p className="mt-1 text-xs text-danger-700" data-testid="invoice-reason">
+          {inv.diagnosis ? (language === 'ar' ? inv.diagnosis.customerAr : inv.diagnosis.customerEn) : inv.lastMessage || inv.error}
+        </p>
+      )}
+      {inv.status === 'cancelled' && inv.cancelReason && <p className="mt-1 text-xs text-ink-500">{tk('inv.replaced')}</p>}
       {open && (
         <div className="mt-2 space-y-3 rounded-lg bg-ink-50 p-3 text-xs" data-testid="invoice-timeline">
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
