@@ -69,6 +69,9 @@ export const en = {
     billBuilder: 'Bill Builder',
     settings: 'Settings & Tax',
     subscription: 'Plan & payment',
+    appInvoices: 'Invoices',
+    appStock: 'Stock',
+    activity: 'Activity log',
     audit: 'Audit trail',
     apiPerformance: 'API performance',
     reports: 'Reports',
@@ -122,6 +125,14 @@ export const en = {
     copy: 'Copy the web address',
     copied: 'Copied',
     backToPos: 'Back to the point of sale',
+  },
+  activityLog: {
+    title: 'Activity log', description: 'Everything this device did: sign-ins, orders, prints and problems. Kept on this device (last 800).',
+    all: 'All', problems: 'Problems only', search: 'Search the log', empty: 'Nothing recorded yet.', clear: 'Clear', clearConfirm: 'Clear the activity log on this device?',
+    share: 'Share with support', copied: 'Copied', ms: '{ms} ms',
+    kind: { auth: 'Sign-in', order: 'Order', print: 'Print', api: 'Server', network: 'Network', error: 'Error', app: 'App' },
+    orderOk: 'Order placed', orderOkDetail: 'Invoice {no} · {total}', orderFail: 'Order not placed',
+    signedIn: 'Signed in', signedOut: 'Signed out', signInFailed: 'Sign-in failed',
   },
   subscription: {
     hero: {

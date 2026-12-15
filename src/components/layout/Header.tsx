@@ -18,6 +18,7 @@ import { ThemeToggle } from '@/components/shell/ThemeToggle';
 import { useSession } from '@/contexts/SessionContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useI18n } from '@/i18n';
+import { IN_APP } from '@/config/appMode';
 
 export interface HeaderProps {
   onOpenMobileNav: () => void;
@@ -213,7 +214,7 @@ export function Header({ onOpenMobileNav, onToggleSidebar }: HeaderProps) {
 
         <QuickLinks />
 
-        <HelpButton />
+        {!IN_APP && <HelpButton />}
 
         <LanguageSwitcher variant="compact" className="hidden sm:inline-flex" />
 

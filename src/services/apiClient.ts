@@ -1,3 +1,4 @@
+import { logActivity } from '@/lib/appActivity';
 import { notifyPlanBlock } from './planBlock';
 import { clientHeaders, rememberClient } from './clientCode';
 import { API_MAJOR } from '@/config/apiContract';
@@ -166,6 +167,7 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
     });
   } catch (caught) {
     recordApiCall(options.method ?? 'GET', path, 0, elapsed());
+    logActivity('api', `${options.method ?? 'GET'} ${path.split('?')[0]}`, { ok: false, detail: 'server not reached', ms: elapsed() });
     /* A failed fetch is the network, not the server. Saying so is more useful
        than a generic error, because the fix is different. */
     throw new HttpError({
@@ -220,6 +222,9 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
             : 'Too many attempts in a short time. Wait a minute and try again.',
       });
     }
+
+    /* The device's activity log: which call failed and why (a 401 here is a session that ended). */
+    logActivity('api', `${options.method ?? 'GET'} ${path.split('?')[0]} → ${response.status}`, { ok: false, detail: error?.code ? `${error.code}: ${error.messageEn ?? ''}` : undefined, ms: elapsed() });
 
     /* The plan does not allow this (402): the shell shows why and where to upgrade. */
     if (response.status === 402) notifyPlanBlock(payload);

@@ -6,6 +6,9 @@
  * Protocol (MyPOSAPP lib/bridge/native_bridge.dart): post JSON { id, type, … }; the app answers by calling
  * window.PosAppBridgeResult(id, ok, error, data).
  */
+import { logActivity } from './appActivity';
+import { measureLayout, type PrintLayout } from './printLayout';
+
 interface Bridge { postMessage(message: string): void }
 type Pending = { resolve: (data: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
@@ -45,9 +48,53 @@ export function askApp<T = unknown>(type: string, payload: Record<string, unknow
   });
 }
 
-/** Print HTML through the app: the built-in printer on a SUNMI till, the system print dialog elsewhere. */
+/**
+ * Print through the app: the built-in printer on a SUNMI till, the system print dialog elsewhere.
+ *
+ * On a SUNMI till the receipt is measured here and sent as a layout the app draws directly (well under a second),
+ * instead of HTML the app must convert to PDF and then to a picture (18–20 s on a SUNMI V2). If the layout cannot be
+ * made or drawn, the HTML is sent as before. Every print goes to the activity log with how long it took.
+ */
+let lastLayout: { html: string; layout: PrintLayout } | null = null;
 export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4', title: string): Promise<void> {
-  await askApp('print', { html, paperSize, title, baseUrl: window.location.origin });
+  const started = performance.now();
+  const base = { paperSize, title, baseUrl: window.location.origin };
+  const dev = paperSize === 'A4' ? null : await appDeviceInfo();
+  if (dev?.sunmi && dev.printLayout) {
+    try {
+      const layout = lastLayout?.html === html ? lastLayout.layout : await measureLayout(html);
+      lastLayout = { html, layout };
+      const measured = performance.now() - started;
+      const steps = await askApp<{ check?: number; draw?: number; send?: number } | null>('print', { ...base, layout });
+      logActivity('print', `Printed ${title} (fast)`, {
+        ms: performance.now() - started,
+        detail: [`measured ${Math.round(measured)} ms`, steps?.check != null && `printer check ${steps.check} ms`, steps?.draw != null && `drawn ${steps.draw} ms`,
+          steps?.send != null && `printed ${steps.send} ms`, `${layout.texts.length} texts`].filter(Boolean).join(' · '),
+      });
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      /* Only a layout problem falls back; a printer problem (paper out, cover open) is the answer. */
+      if (message !== 'layout_failed' && !message.startsWith('layout_')) {
+        logActivity('print', `Print failed: ${title}`, { ok: false, detail: message, ms: performance.now() - started });
+        throw error;
+      }
+      logActivity('print', 'Fast print not possible, printing the slower way', { ok: false, detail: message });
+    }
+  }
+  try {
+    await askApp('print', { ...base, html });
+    logActivity('print', `Printed ${title}`, { ms: performance.now() - started, detail: dev?.sunmi ? 'html' : 'system print' });
+  } catch (error) {
+    logActivity('print', `Print failed: ${title}`, { ok: false, detail: error instanceof Error ? error.message : String(error), ms: performance.now() - started });
+    throw error;
+  }
+}
+
+/** A vibration and sound from the phone: success (order placed) or error (refused). Nothing in a browser. */
+export async function appFeedback(kind: 'success' | 'error'): Promise<void> {
+  if (isNativeApp()) { await askApp('feedback', { kind }, 3000).catch(() => undefined); return; }
+  try { navigator.vibrate?.(kind === 'success' ? 60 : [80, 60, 80]); } catch { /* not supported */ }
 }
 
 /** Save a file through the app (a WebView cannot download): the share sheet opens. */

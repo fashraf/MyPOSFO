@@ -68,6 +68,9 @@ export const ar: Dictionary = {
     billBuilder: 'مصمّم الفاتورة',
     settings: 'الإعدادات والضريبة',
     subscription: 'الخطة والدفع',
+    appInvoices: 'الفواتير',
+    appStock: 'المخزون',
+    activity: 'سجل النشاط',
     audit: 'سجل التدقيق',
     apiPerformance: 'أداء الواجهات',
     reports: 'التقارير',
@@ -121,6 +124,14 @@ export const ar: Dictionary = {
     copy: 'نسخ عنوان الموقع',
     copied: 'تم النسخ',
     backToPos: 'العودة إلى نقطة البيع',
+  },
+  activityLog: {
+    title: 'سجل النشاط', description: 'كل ما قام به هذا الجهاز: تسجيل الدخول والطلبات والطباعة والمشكلات. محفوظ على هذا الجهاز (آخر 800).',
+    all: 'الكل', problems: 'المشكلات فقط', search: 'ابحث في السجل', empty: 'لا يوجد شيء مسجل بعد.', clear: 'مسح', clearConfirm: 'مسح سجل النشاط على هذا الجهاز؟',
+    share: 'مشاركة مع الدعم', copied: 'تم النسخ', ms: '{ms} ملي ثانية',
+    kind: { auth: 'الدخول', order: 'طلب', print: 'طباعة', api: 'الخادم', network: 'الشبكة', error: 'خطأ', app: 'التطبيق' },
+    orderOk: 'تم تسجيل الطلب', orderOkDetail: 'فاتورة {no} · {total}', orderFail: 'لم يتم تسجيل الطلب',
+    signedIn: 'تم تسجيل الدخول', signedOut: 'تم تسجيل الخروج', signInFailed: 'فشل تسجيل الدخول',
   },
   subscription: {
     hero: {

@@ -5,6 +5,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, Monitor, Moon, Sun, User, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { visibleNavigation, type NavItem } from '@/config/navigation';
+import { APP_PRIORITY, IN_APP } from '@/config/appMode';
 import { useSession } from '@/contexts/SessionContext';
 import { useTheme, type ThemePreference } from '@/contexts/ThemeContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -44,6 +45,7 @@ const SHORT_LABELS: Record<string, { en: string; ar: string }> = {
   dashboard: { en: 'Home', ar: 'الرئيسية' },
   catalog: { en: 'Products', ar: 'المنتجات' },
   shift: { en: 'Shift', ar: 'الوردية' },
+  activity: { en: 'Activity', ar: 'السجل' },
 };
 
 const COPY = {
@@ -83,8 +85,9 @@ export function MobileNav() {
 
   const barItems = useMemo(() => {
     const ranked = [...allItems].sort((a, b) => {
-      const ra = PRIORITY.indexOf(a.id);
-      const rb = PRIORITY.indexOf(b.id);
+      const order = IN_APP ? APP_PRIORITY : PRIORITY;
+      const ra = order.indexOf(a.id);
+      const rb = order.indexOf(b.id);
       return (ra === -1 ? 99 : ra) - (rb === -1 ? 99 : rb);
     });
     const chosen = new Set(ranked.slice(0, SLOTS).map((item) => item.id));

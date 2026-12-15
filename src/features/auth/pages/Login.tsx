@@ -3,7 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, AtSign, ChevronDown, Grid3x3, KeyRound, Mail, WifiOff } from 'lucide-react';
 import { Alert, Button, FormField, Input } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { DATA_SOURCE, DEMO_TOOLS } from '@/config/env';
+import { DATA_SOURCE, DEMO_TOOLS as WEB_DEMO_TOOLS } from '@/config/env';
+import { IN_APP } from '@/config/appMode';
+
+/* The Nazad POS app signs in staff only: no demo personas, no sign-up, no marketing. */
+const DEMO_TOOLS = WEB_DEMO_TOOLS && !IN_APP;
 import { AuthLayout } from '../components/AuthLayout';
 import { PersonaIcon } from '../components/PersonaIcon';
 import { PinPad } from '../components/PinPad';
@@ -108,14 +112,14 @@ export default function Login() {
       title={t('auth.signInTitle')}
       subtitle={mode === 'pin' ? t('demo.pinSubtitle') : t('demo.signInSubtitle')}
       wide={DEMO_TOOLS}
-      footer={
+      footer={IN_APP ? undefined : (
         <>
           {t('auth.noAccount')}{' '}
           <Link to="/register" className="font-medium text-ink-900 underline-offset-4 hover:underline">
             {t('auth.createAccount')}
           </Link>
         </>
-      }
+      )}
     >
       <div className={cn(DEMO_TOOLS && 'grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]')}>
         {/* ---------------- Sign-in form ---------------- */}

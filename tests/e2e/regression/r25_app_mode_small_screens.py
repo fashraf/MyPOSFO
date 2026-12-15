@@ -1,6 +1,6 @@
 """
 Android app mode, old browsers and small screens (mock :5173).
-  - In the app (user agent NazadPOSApp/…): opens on the POS; the menu has only POS, kitchen, collection, sales,
+  - In the app (user agent NazadPOSApp/…): opens on the POS; the menu has only POS, invoices (sales), stock, settings, the business day, shift, plan and activity log;
     business day, cash shift, stock, items, settings and plan; other pages say "use the web for this".
   - A browser too old for the app (no :where) sees a plain bilingual notice instead of a blank page.
   - 320 px and 360 px: no page content runs past the right edge (clipped or not), on the main pages.
@@ -42,13 +42,13 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="More").last.click(); pg.wait_for_timeout(800)
     menu = pg.locator("body").inner_text()
     check("app menu: no finance, users or audit", all(x not in menu for x in ("Finance", "Users & Roles", "Audit")), menu[:300])
-    check("app menu: stock, settings and plan are there", all(x in menu for x in ("Inventory", "Settings", "Plan & payment")), menu[:400])
+    check("app menu: stock, settings and plan are there", all(x in menu for x in ("Stock", "Settings", "Plan & payment")), menu[:400])
     pg.keyboard.press("Escape")
     pg.goto(B + "/finance"); pg.wait_for_timeout(2000)
-    check("app: finance says use the web", pg.get_by_test_id("web-only").count() == 1)
+    check("app: finance is not in the app (opens the POS)", pg.url.rstrip("/").endswith("/pos"), pg.url)
     for path, tid in (("/settings", None), ("/subscription", "subscription-page"), ("/inventory", None), ("/sales", None)):
         pg.goto(B + path); pg.wait_for_timeout(2000)
-        check(f"app: {path} opens", pg.get_by_test_id("web-only").count() == 0 and (tid is None or pg.get_by_test_id(tid).count() == 1))
+        check(f"app: {path} opens", pg.url.rstrip("/").endswith(path) and (tid is None or pg.get_by_test_id(tid).count() == 1), pg.url)
     ctx.close()
 
     # ---------------------------------------------------------------- a browser too old for the app

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { logActivity, orderSignal } from '@/lib/appActivity';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Eye, PencilLine, ScanLine, ShoppingBag, X } from 'lucide-react';
 import { Input } from '@/components/ui';
@@ -476,10 +477,17 @@ export default function PosPage() {
 
     if (!saleResult.ok) {
       toast.error(t('pos.toast.failed'), saleResult.error.message);
+      logActivity('order', t('activityLog.orderFail'), { ok: false, detail: saleResult.error.message });
+      orderSignal.emit({ ok: false, title: t('activityLog.orderFail'), detail: saleResult.error.message });
       return false;
     }
 
     const sale = saleResult.data;
+    {
+      const detail = t('activityLog.orderOkDetail', { no: sale.invoiceNumber, total: `${(sale.totalH / 100).toFixed(2)} SAR` });
+      logActivity('order', t('activityLog.orderOk'), { detail: `${detail}${editing ? ' (edited)' : ''}` });
+      orderSignal.emit({ ok: true, title: t('activityLog.orderOk'), detail });
+    }
 
     if (cart.discountId && !cart.discountId.startsWith('original:')) await discountService.recordUsage(cart.discountId);
 

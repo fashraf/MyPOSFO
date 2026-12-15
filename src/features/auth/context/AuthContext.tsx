@@ -1,4 +1,5 @@
 import { DATA_SOURCE } from '@/config/env';
+import { logActivity } from '@/lib/appActivity';
 import {
   createContext,
   useCallback,
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const requestOtp = useCallback(
     async (identifier: string, purpose: OtpPurpose, password?: string) => {
-      const result = await authService.requestOtp(identifier, purpose, password);
+      const result = await logged('password', identifier, () => authService.requestOtp(identifier, purpose, password), (r) => isAuthSession(r));
 
       if (isAuthSession(result)) {
         setSession(result);
@@ -120,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('No verification is in progress.');
       }
 
-      const result = await authService.verifyOtp(pending, code);
+      const result = await logged('code', pending.destination ?? '', () => authService.verifyOtp(pending, code), () => true);
 
       /* On the server, verifying a sign-up creates the new client and signs its owner in (the token is already
          stored), so the session starts here. The offline demo still sends a new owner to a first sign-in. */
@@ -139,12 +140,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authService.signOut();
+    logActivity('auth', 'activityLog.signedOut');
     setSession(null);
     setPending(null);
   }, []);
 
   const signInWithPin = useCallback(async (pin: string, identifier?: string) => {
-    const result = await authService.signInWithPin(pin, identifier);
+    const result = await logged('passkey', identifier ?? '', () => authService.signInWithPin(pin, identifier), () => true);
     setPending(null);
     setSession(result);
     return result;
@@ -193,4 +195,17 @@ export function useAuth(): AuthContextValue {
     throw new Error('useAuth must be used inside <AuthProvider>.');
   }
   return context;
+}
+
+/** Sign-in steps for the device's activity log: who (email or mobile, masked) and whether it worked. Never the password or code. */
+async function logged<T>(how: string, who: string, run: () => Promise<T>, signedIn: (r: T) => boolean): Promise<T> {
+  const masked = who.includes('@') ? who.replace(/^(.{2}).*(@.*)$/, '$1•••$2') : who.replace(/^(\d{3})\d+(\d{2})$/, '$1•••$2');
+  try {
+    const r = await run();
+    if (signedIn(r)) logActivity('auth', 'activityLog.signedIn', { detail: `${masked} · ${how}` });
+    return r;
+  } catch (error) {
+    logActivity('auth', 'activityLog.signInFailed', { ok: false, detail: `${masked} · ${how} · ${error instanceof Error ? error.message : String(error)}` });
+    throw error;
+  }
 }
