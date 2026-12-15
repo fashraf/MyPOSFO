@@ -1,5 +1,5 @@
 import { isRemovedPath } from './features';
-import { APP_MENU, IN_APP } from './appMode';
+import { APP_LABELS, APP_MENU, IN_APP } from './appMode';
 import {
   Boxes,
   Carrot,
@@ -26,6 +26,7 @@ import {
   QrCode,
   CalendarClock,
   CreditCard,
+  ListChecks,
 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 import type { PermissionKey, PermissionModule } from '@/types/permissions';
@@ -50,6 +51,8 @@ export interface NavItem {
   hideWhen?: PermissionKey;
   /** Gate on a specific permission instead of `<module>.view`. */
   requires?: PermissionKey;
+  /** Only in the Nazad POS app (the device's activity log). */
+  appOnly?: boolean;
 }
 
 export interface NavSection {
@@ -146,6 +149,7 @@ const ALL_NAVIGATION: NavSection[] = [
       { id: 'bills', to: '/bills', labelKey: 'nav.billBuilder', icon: FileText, module: 'bill_builder' },
       { id: 'settings', to: ROUTES.settings, labelKey: 'nav.settings', icon: Settings, module: 'settings' },
       { id: 'subscription', to: ROUTES.subscription, labelKey: 'nav.subscription', icon: CreditCard, module: 'settings' },
+      { id: 'activity', to: '/activity', labelKey: 'nav.activity', icon: ListChecks, module: 'pos', requires: 'pos.view', appOnly: true },
       /* `module` selects the permission that gates the entry, so both hide
          themselves from anyone without the audit permissions. */
       { id: 'devices', to: ROUTES.devices, labelKey: 'nav.devices', icon: Smartphone, module: 'devices' },
@@ -183,14 +187,15 @@ export function visibleNavigation(permissions: PermissionKey[], hidden?: Readonl
 
   return NAVIGATION.map((section) => ({
     ...section,
-    items: section.items.filter(
+    items: section.items.map((item) => (IN_APP && APP_LABELS[item.id] ? { ...item, labelKey: APP_LABELS[item.id] } : item)).filter(
       (item) =>
         held.has(item.requires ?? (`${item.module}.view` as PermissionKey)) &&
         !(item.hideWhen && held.has(item.hideWhen)) &&
         /* Switched off for this kind of business (Settings → Menu). */
         !hidden?.has(item.id) &&
         /* The Android app shows the counter's menu only; the rest is on the web. */
-        (!IN_APP || APP_MENU.has(item.id)),
+        (!IN_APP || APP_MENU.has(item.id)) &&
+        (IN_APP || !item.appOnly),
     ),
   })).filter((section) => section.items.length > 0);
 }
@@ -206,6 +211,7 @@ export function visibleNavigation(permissions: PermissionKey[], hidden?: Readonl
 export const ROUTE_ACCESS: { prefix: string; anyOf: PermissionKey[] }[] = [
   { prefix: '/dashboard', anyOf: ['dashboard.view'] },
   { prefix: '/pos', anyOf: ['pos.view'] },
+  { prefix: '/activity', anyOf: ['pos.view', 'settings.view'] },
   { prefix: '/kitchen', anyOf: ['kitchen.view'] },
   { prefix: '/collection', anyOf: ['kitchen.view'] },
   { prefix: '/restaurant', anyOf: ['restaurant.session.view'] },

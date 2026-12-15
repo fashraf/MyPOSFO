@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { installActivityWatchers } from '@/lib/appActivity';
 import { createRoot } from 'react-dom/client';
 import { lockViewport } from '@/lib/lockViewport';
 import { reloadForNewVersion } from '@/lib/lazyPage';
@@ -32,6 +33,9 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 applyLiteMode();
+
+/* The device's activity log (errors, offline/online); shown at /activity in the Nazad POS app. */
+installActivityWatchers();
 
 createRoot(container).render(
   <StrictMode>

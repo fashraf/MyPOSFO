@@ -9,6 +9,7 @@ import { companyService } from './companyService';
 import { buildReceiptModel, renderReceipt, testModel, toBase64, type ReceiptModel } from '@/lib/escpos';
 import { PrintError, sendBluetooth, sendNetwork } from '@/lib/printTransports';
 import { printHtml, renderDocument } from '@/lib/receipt';
+import { IN_APP } from '@/config/appMode';
 import type { Customer, Sale } from '@/types/sales';
 import type { PrintDocKind, PrintJob, PrintOutcome, PrinterConfig } from '@/types/printers';
 
@@ -111,10 +112,15 @@ function touch(id: string) {
 async function printSaleNow(input: PrintSaleInput): Promise<PrintOutcome> {
   const branchId = input.sale.branchId;
   const list = forBranch(branchId);
-  const printer =
+  const chosen =
     (input.printerId ? list.find((p) => p.id === input.printerId) : undefined) ??
     list.find((p) => p.status === 'active' && p.defaultFor.includes(input.kind)) ??
     null;
+  /* In the Nazad POS app the till has a printer of its own (the SUNMI's, or the phone's print service): a receipt set
+     to "Screen preview" prints there instead of only showing on screen. */
+  const printer = IN_APP && chosen?.connection === 'preview'
+    ? list.find((p) => p.status === 'active' && p.connection === 'system') ?? chosen
+    : chosen;
   if (!printer) return { ok: false, printer: null, bytes: 0, error: 'No printer is set for this document.', errorCode: 'NO_PRINTER' };
 
   const company = await companyService.get();

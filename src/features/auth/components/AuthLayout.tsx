@@ -4,6 +4,7 @@ import { IndustryTiles } from '@/features/help/industries';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { useTranslation } from '@/i18n';
 import { APP_VERSION } from '@/lib/version';
+import { IN_APP } from '@/config/appMode';
 import { DriftingDots } from './DriftingDots';
 import { Typewriter } from './Typewriter';
 
@@ -31,7 +32,7 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
     <div className="flex min-h-svh bg-ink-50">
       {/* Brand panel — desktop only. The sign-in page belongs to the platform, not to one business: the Nazad mark
           sits on top (the size it had at the bottom), and the business's own logo only appears once signed in. */}
-      <aside className="relative hidden w-2/5 max-w-lg flex-col justify-between overflow-hidden border-e border-dashed border-ink-200 bg-gradient-to-br from-white via-[#f5f7ff] to-[#eef6ff] p-10 lg:flex">
+      <aside className={`relative hidden w-2/5 max-w-lg flex-col justify-between overflow-hidden border-e border-dashed border-ink-200 bg-gradient-to-br from-white via-[#f5f7ff] to-[#eef6ff] p-10 ${IN_APP ? "" : "lg:flex"}`}>
         {/* Alive, quietly: drifting dots behind everything. */}
         <DriftingDots className="pointer-events-none absolute inset-0 h-full w-full" />
         {/* A soft brand glow behind the copy; decorative only. */}
@@ -84,11 +85,11 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
         {/* A long business name shortens with "…"; the language button always stays whole (APP-MIN-01). */}
         <header className="flex items-center justify-between gap-3 px-5 py-3 sm:px-8">
           {/* Phones and tablets: the Nazad mark and "More than a POS" up here; nothing at the bottom. */}
-          <span className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
+          {IN_APP ? <span className="flex-1" /> : <span className="flex min-w-0 flex-1 items-center gap-2.5 lg:hidden">
             <img src="/nazad-mark.svg" alt="" className="h-10 w-10 shrink-0 rounded-[10px]" />
             <span className="text-sm font-bold uppercase tracking-[0.25em] text-[#0f2030]">Nazad</span>
             <span className="truncate rounded-full bg-[#1e3a8a] px-2.5 py-0.5 text-2xs font-semibold text-white">{t('auth.moreThanPos')}</span>
-          </span>
+          </span>}
           <span className="ms-auto shrink-0">
             <LanguageSwitcher />
           </span>
@@ -98,6 +99,13 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             Tablets: a centred card, wider in portrait so two columns fit. */}
         <div className="flex flex-1 items-start justify-center pb-safe sm:items-center sm:px-8 sm:pb-8">
           <div className={wide ? 'w-full max-w-3xl' : 'w-full max-w-md'}>
+            {/* The app: the Nazad mark large and alone above the form. */}
+            {IN_APP && (
+              <div className="mb-5 flex flex-col items-center gap-2" data-testid="app-brand">
+                <img src="/nazad-mark.svg" alt="Nazad" className="h-20 w-20 rounded-2xl shadow-sm" />
+                <span className="text-base font-bold uppercase tracking-[0.3em] text-[#0f2030] dark:text-white">Nazad POS</span>
+              </div>
+            )}
             <div className="mb-4 space-y-1 px-5 text-center sm:px-0">
               <h1 className="text-2xl font-semibold tracking-tight text-ink-900 sm:text-xl">{title}</h1>
               {subtitle && <p className="text-sm text-ink-500">{subtitle}</p>}
@@ -110,11 +118,13 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
             {footer && <div className="mt-5 text-center text-sm text-ink-500">{footer}</div>}
 
             {/* Phones and tablets: the same "every business" tiles, under the form (the brand panel is desktop only). */}
-            <div className="mt-6 space-y-2 px-5 pb-6 sm:px-0 lg:hidden" data-testid="auth-industries-mobile">
+            {IN_APP ? (
+              <p className="mt-6 pb-6 text-center text-2xs text-ink-400" data-testid="app-version">{t('common.version')} <span className="numeric">{APP_VERSION}</span></p>
+            ) : <div className="mt-6 space-y-2 px-5 pb-6 sm:px-0 lg:hidden" data-testid="auth-industries-mobile">
               <p className="text-center text-2xs font-semibold uppercase tracking-wider text-ink-400">{t('auth.forEvery')}</p>
               <IndustryTiles columns={3} dense />
               <p className="pt-3 text-center text-2xs text-ink-400">{t('auth.madeInKsa')} · {t('common.version')} <span className="numeric">{APP_VERSION}</span></p>
-            </div>
+            </div>}
           </div>
         </div>
 

@@ -20,7 +20,7 @@ import { HelpPanel } from '@/features/help/HelpPanel';
 import { WelcomeTour } from '@/features/help/WelcomeTour';
 import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner';
 import { LockedFeature } from '@/features/subscription/LockedFeature';
-import { WebOnly } from '@/features/subscription/WebOnly';
+import { OrderSignalOverlay } from '@/components/shell/OrderSignalOverlay';
 import { appAllows, IN_APP } from '@/config/appMode';
 import { featureForPath } from '@/config/planFeatures';
 import { hasFeature, useSubscription } from '@/services/billingService';
@@ -59,7 +59,7 @@ export function AppLayout() {
        page, so the shell starts below it. The bottom inset is the bar's job. */
     <HelpProvider>
     <div className="flex h-svh flex-col overflow-hidden bg-canvas pt-safe">
-      <DemoBar />
+      {!IN_APP && <DemoBar />}
       <div className="flex min-h-0 flex-1">
       <a
         href="#main-content"
@@ -89,7 +89,7 @@ export function AppLayout() {
               the footer sits after it; with min-h-0 a long page spilled past the footer and the footer floated over it. */}
           <main id="main-content" className={`${fullHeight ? 'min-h-0' : 'shrink-0'} flex-1 px-3 py-3 sm:px-5 sm:py-5`}>
             <div className="mx-auto h-full w-full max-w-[1600px]">
-              {IN_APP && location.pathname === '/dashboard' ? <Navigate to="/pos" replace /> : IN_APP && !appAllows(location.pathname) ? <WebOnly /> : locked && lockedFeature ? <LockedFeature feature={lockedFeature} /> : <Outlet />}
+              {IN_APP && !appAllows(location.pathname) ? <Navigate to="/pos" replace /> : locked && lockedFeature ? <LockedFeature feature={lockedFeature} /> : <Outlet />}
             </div>
           </main>
 
@@ -103,7 +103,8 @@ export function AppLayout() {
           )}
         </div>
 
-        <MobileNav />
+        {IN_APP && <OrderSignalOverlay />}
+      <MobileNav />
         <PrintOnCompletion />
       </div>
       </div>
