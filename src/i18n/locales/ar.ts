@@ -158,7 +158,7 @@ export const ar: Dictionary = {
     method: { creditcard: 'بطاقة', applepay: 'Apple Pay', stcpay: 'STC Pay', mada: 'مدى', visa: 'فيزا', mastercard: 'ماستركارد', amex: 'أمريكان إكسبريس' },
     inv: {
       receipt: 'إيصال {no}', invoiceNo: 'فاتورة {no}', details: 'التفاصيل', hide: 'إخفاء', ref: 'مرجع البنك', auth: 'رمز التفويض', paymentId: 'رقم دفعة ميسر',
-      moyasarInvoice: 'فاتورة ميسر', timeline: 'خطوات الدفع', noSteps: 'لا توجد خطوات مسجلة.', period: 'المدة', paidAt: 'تاريخ الدفع', problem: 'مشكلة',
+      replaced: 'استُبدلت بمحاولة دفع أحدث.', moyasarInvoice: 'فاتورة ميسر', timeline: 'خطوات الدفع', noSteps: 'لا توجد خطوات مسجلة.', period: 'المدة', paidAt: 'تاريخ الدفع', problem: 'مشكلة',
     },
     step: {
       checkout_created: 'بدء الدفع', moyasar_request: 'أُرسل إلى ميسر', moyasar_response: 'رد ميسر', customer_completed: 'تم الدفع في النموذج',

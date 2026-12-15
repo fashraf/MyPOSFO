@@ -112,7 +112,7 @@ with sync_playwright() as p:
           and cfg["networks"] == ["mada", "visa", "mastercard"] and cfg["key"] == PK and "/subscription?pay=" in cfg["cb"] and cfg["meta"]["nazad_invoice"] and cfg["ap"]["label"] == "Nazad", cfg)
     pg.screenshot(path="/tmp/r27_form.png")
     pg.locator("[data-mysr='Declined card']").click(); pg.wait_for_selector("[data-testid=pay-declined]", timeout=20000)
-    check("declined card: the reason is shown, still Free", "Insufficient funds" in pg.get_by_test_id("pay-declined").inner_text() and status(pg) == "free", pg.get_by_test_id("pay-declined").inner_text())
+    check("declined card: the plain reason (not the bank text) is shown, still Free", "Not enough balance on the card" in pg.get_by_test_id("pay-declined").inner_text() and status(pg) == "free", pg.get_by_test_id("pay-declined").inner_text())
     pg.locator("[data-mysr='Pay with mada']").click()
     pg.wait_for_function("document.querySelector('[data-testid=sub-status]')?.dataset.status === 'active'", timeout=40000); pg.wait_for_timeout(1500)
     check("paid by mada in the form: Basic active", "Basic" in pg.get_by_test_id("sub-plan-name").inner_text())
