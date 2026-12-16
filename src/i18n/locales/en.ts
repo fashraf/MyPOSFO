@@ -5733,6 +5733,58 @@ export const en = {
       toggleHint: 'Their sales become standard tax invoices with their VAT number, cleared by ZATCA.',
     },
   },
+  /* Terms of use, shown at sign-in, in the footer and as a 10-point summary (text from the server, edited in Ayn). */
+  legal: {
+    terms: 'Terms of use', cancellation: 'Cancellation policy', agreeStart: 'By signing in you agree to the', and: 'and the',
+    title: 'Terms of use', version: 'Version {v}', updated: 'Updated {date}', summarise: 'Summarise', fullText: 'Full terms',
+    summaryTitle: 'The terms in 10 points', summaryHint: 'A quick read of what matters most. The full terms apply.',
+    gateTitle: 'Please read and accept the terms', gateBody: 'Before you continue, here is the summary of the Nazad terms of use (version {v}).',
+    changed: 'What changed: {note}', readFull: 'Read the full terms', accept: 'I have read and accept the terms of use and the cancellation policy.',
+    acceptBtn: 'Accept and continue', signOut: 'Sign out', loading: 'Loading the terms…', failed: 'The terms could not be loaded. Check the connection and try again.',
+    retry: 'Try again', close: 'Close', accepted: 'You accepted version {v} on {date}.', print: 'Print',
+  },
+  /* Cancelling the subscription: their time with Nazad, what changes, the refund (back to the card or wallet they paid with). */
+  cancel: {
+    open: 'Cancel subscription', title: 'Cancel your subscription',
+    steps: { journey: 'Your time with Nazad', lose: 'What changes', refund: 'Refund and confirm' },
+    journey: {
+      since: 'With Nazad since', days: '{n} days', orders: 'Orders', sales: 'Sales', average: 'Average order', users: 'Active users', branches: 'Branches',
+      items: 'Items', zatca: 'ZATCA invoices', best: 'Best month', paid: 'Paid to Nazad', thanks: 'Thank you for growing your business with Nazad.',
+    },
+    excel: 'Download your activity report (Excel)', excelHint: 'Sales by month, every invoice, users, items and branches. Keep a copy before you go.',
+    excelFailed: 'The report could not be downloaded. Try again.',
+    lose: {
+      title: 'Features you will lose', none: 'None: your plan has no paid-only features.', keepTitle: 'What stays',
+      keep1: 'Your account, your sales history and your data stay.', keep2: 'You move to the {plan} plan.', keep3: 'You can subscribe again at any time.',
+    },
+    refund: {
+      now: 'Cancel now', nowRefund: 'Cancel now and get {amount} SAR back', nowNone: 'Cancel now (no refund is due)',
+      end: 'Keep my plan until {date}, then stop', endHint: 'No refund. Your plan keeps working until its end date and does not renew. You can undo this before then.',
+      paid: 'Paid', used: 'Used ({days} of {total} days)', fee: 'Cancellation fee ({pct}%)', back: 'Comes back to you',
+      to: 'Back to {method} {masked}', toSame: 'Back to the card or wallet you paid with', when: 'Banks usually show it within a few working days.',
+      review: 'Our team checks the refund within 1 working day, then sends it.', moneyBack: 'You are within the first {days} days: full refund, no fee.',
+      below: 'The refund would be under {min} SAR, so none is sent.', policy: 'How this is worked out',
+      rules: {
+        money_back: 'Full refund (first days)', not_started: 'Not started yet: full refund', used_months: 'Months used, at the monthly price',
+        prorata: 'Unused days come back', period_end: 'No refund for the period in progress',
+      },
+      period: '{from} → {to}',
+    },
+    reason: {
+      label: 'Why are you leaving?', pick: 'Choose a reason', comment: 'Anything we could do better? (optional)',
+      too_expensive: 'Too expensive', missing_feature: 'Missing a feature I need', hard_to_use: 'Hard to use', closing_business: 'Closing or pausing my business',
+      switching: 'Moving to another system', temporary: 'I only needed it for a while', support: 'Support did not help enough', other: 'Something else',
+    },
+    confirmNow: 'I understand my {plan} features stop now.', confirmEnd: 'I understand my {plan} features stop on {date}.',
+    back: 'Back', next: 'Next', keep: 'Keep my subscription', submit: 'Cancel subscription', submitting: 'Cancelling…',
+    done: {
+      now: 'Your subscription is cancelled.', refund: '{amount} SAR comes back to the card or wallet you paid with.',
+      review: 'Our team checks the refund within 1 working day, then sends it.', end: 'Your plan stays active until {date}, then moves to {plan}.', close: 'Done',
+    },
+    scheduled: 'Your plan ends on {date} and will not renew.', undo: 'Keep my subscription', undone: 'Your subscription will renew as usual.',
+    changed: 'The refund amount changed. Please check it again.', unavailable: 'Cancelling needs the connection to the server.',
+    trialNow: 'Stop the trial now and move to the {plan} plan.',
+  },
 };
 
 /**

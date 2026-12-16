@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MadeInKsa, PoweredByNazad } from '@/components/shell/PoweredByNazad';
+import { LegalLinks } from '@/features/legal/TermsDialog';
+import { TermsGate } from '@/features/legal/TermsGate';
 import { OfflineBar } from '@/components/shell/OfflineBar';
 import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -98,12 +100,14 @@ export function AppLayout() {
           {!fullHeight && (
             <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-200/70 px-3 py-2 sm:px-5">
               <PoweredByNazad variant="inline" />
+              <LegalLinks />
               <MadeInKsa />
             </footer>
           )}
         </div>
 
         {IN_APP && <OrderSignalOverlay />}
+        <TermsGate />
       <MobileNav />
         <PrintOnCompletion />
       </div>
