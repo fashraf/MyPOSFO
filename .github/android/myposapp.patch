@@ -1,7 +1,7 @@
 From 42bd2282d9dd4b33595b0c3d714335fb1a3d179c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 1/6] chore: server addresses by domain, http only where
+Subject: [PATCH 1/7] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,7 +230,7 @@ index bbb437e..b3fd659 100644
 From 29b98da4a292c0832d8102e8a4c7da758fcfa65a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 2/6] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
+Subject: [PATCH 2/7] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
  =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
  =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -514,7 +514,7 @@ index b3fd659..382f0ea 100644
 From cdb9e94c90cb2eb6b45f0f90b40dfd98f766f494 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 3/6] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
+Subject: [PATCH 3/7] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
  =?UTF-8?q?reen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20build?=
  =?UTF-8?q?s=20(smaller,=20faster)?=
 MIME-Version: 1.0
@@ -726,7 +726,7 @@ index de25078..3628663 100644
 From 7801ec9c6f6a3cd6a95433a424d7b2cb200aa24f Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 4/6] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
+Subject: [PATCH 4/7] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
  =?UTF-8?q?instead=20of=20closing=20when=20the=20page=20renderer=20is=20ki?=
  =?UTF-8?q?lled=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
@@ -25656,7 +25656,7 @@ index 0000000..7b61e5c
 From 04802d2be07488ee7df7322e8cfe2368e60403ce Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 5/6] feat: Nazad logo, order feedback, faster SUNMI printing,
+Subject: [PATCH 5/7] feat: Nazad logo, order feedback, faster SUNMI printing,
  APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
@@ -30687,7 +30687,7 @@ index 9524f67..def9cc2 100644
 From 693b1c342ef3ae0a13390429344ed7f3c89ed78a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 6/6] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
+Subject: [PATCH 6/7] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
  =?UTF-8?q?ogo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm32?=
  =?UTF-8?q?=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
@@ -31553,6 +31553,208 @@ index 1d5858f..45eb90b 100644
    webview_flutter: ^4.14.1
    webview_flutter_android: ^4.14.1
    webview_flutter_wkwebview: ^3.27.0
+-- 
+2.43.0
+
+
+From e06262e109bebba0d9b912ef6b6e3172a49f508d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 16 Dec 2026 10:42:47 +0300
+Subject: [PATCH 7/7] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
+ =?UTF-8?q?=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
+ =?UTF-8?q?=2003);=20report=20paper=20width?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ lib/bridge/native_bridge.dart         |  2 +
+ lib/bridge/sunmi_receipt_printer.dart | 60 +++++++++++++++++++++++++++
+ pubspec.yaml                          |  2 +-
+ test/layout_draw_test.dart            | 58 ++++++++++++++++++++++++++
+ 4 files changed, 121 insertions(+), 1 deletion(-)
+
+diff --git a/lib/bridge/native_bridge.dart b/lib/bridge/native_bridge.dart
+index 015293b..06a67ab 100644
+--- a/lib/bridge/native_bridge.dart
++++ b/lib/bridge/native_bridge.dart
+@@ -167,6 +167,8 @@ class NativeBridge {
+       'printer': sunmi ? await SunmiReceiptPrinter.status() : null,
+       /* This app draws a print layout itself (see SunmiReceiptPrinter.printLayout). */
+       'printLayout': true,
++      /* The print head's width in dots, so the page sizes the QR for it. */
++      if (sunmi) 'paperDots': await SunmiReceiptPrinter.paperDots(),
+     };
+   }
+ 
+diff --git a/lib/bridge/sunmi_receipt_printer.dart b/lib/bridge/sunmi_receipt_printer.dart
+index 07ce5a4..104c63a 100644
+--- a/lib/bridge/sunmi_receipt_printer.dart
++++ b/lib/bridge/sunmi_receipt_printer.dart
+@@ -1,3 +1,4 @@
++import 'dart:convert';
+ import 'dart:io';
+ import 'dart:ui' as ui;
+ 
+@@ -164,6 +165,53 @@ class SunmiReceiptPrinter {
+     }
+   }
+ 
++  /// Draws a QR from its module grid ({n, quiet, bits}: base64, row by row,
++  /// 1 = black) centred in [box], each module a whole number of dots (at
++  /// least 1). False when the grid cannot be read (the picture is used then).
++  static bool drawQr(Canvas canvas, Map<String, dynamic> qr, Rect box) {
++    try {
++      final n = (qr['n'] as num).toInt();
++      final quiet = ((qr['quiet'] as num?) ?? 4).toInt();
++      final bits = base64Decode(qr['bits'] as String);
++      if (n <= 0 || bits.length * 8 < n * n) return false;
++      final total = n + 2 * quiet;
++      final side = box.width < box.height ? box.width : box.height;
++      final k = (side / total).floor();
++      if (k < 1) return false;
++      final size = (k * total).toDouble();
++      final left = (box.left + (box.width - size) / 2).roundToDouble();
++      final top = (box.top + (box.height - size) / 2).roundToDouble();
++      canvas.drawRect(
++        Rect.fromLTWH(left, top, size, size),
++        Paint()..color = const Color(0xFFFFFFFF),
++      );
++      final black = Paint()
++        ..color = const Color(0xFF000000)
++        ..isAntiAlias = false;
++      for (var y = 0; y < n; y++) {
++        for (var x = 0; x < n; x++) {
++          final i = y * n + x;
++          if (bits[i >> 3] & (0x80 >> (i & 7)) == 0) continue;
++          canvas.drawRect(
++            Rect.fromLTWH(
++              left + (x + quiet) * k,
++              top + (y + quiet) * k,
++              k.toDouble(),
++              k.toDouble(),
++            ),
++            black,
++          );
++        }
++      }
++      return true;
++    } catch (_) {
++      return false;
++    }
++  }
++
++  /// The paper width in print dots (384 on 58 mm, 576 on 80 mm).
++  static Future<int> paperDots() => _dots();
++
+   /// The layout drawn black on white, [dots] wide, as PNG.
+   static Future<Uint8List> drawLayout(
+     Map<String, dynamic> layout,
+@@ -188,6 +236,18 @@ class SunmiReceiptPrinter {
+     final pictures = <Rect>[];
+     for (final raw in (layout['images'] as List? ?? const [])) {
+       final image = raw as Map<String, dynamic>;
++      /* The ZATCA QR with its module grid: drawn module by module, each a
++         whole number of dots, so no module is narrower than its neighbours
++         (defect 03, SUNMI V2: the shrunk picture did not scan from paper). */
++      if (image['qr'] is Map) {
++        final box = Rect.fromLTWH(
++          n(image['x']) * scale,
++          n(image['y']) * scale,
++          n(image['w']) * scale,
++          n(image['h']) * scale,
++        );
++        if (drawQr(canvas, image['qr'] as Map<String, dynamic>, box)) continue;
++      }
+       final bytes = await _imageBytes(image['src'] as String? ?? '', baseUrl);
+       if (bytes == null) continue;
+       final codec = await ui.instantiateImageCodec(bytes);
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 45eb90b..c036ec2 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.0+230
++version: 2.3.1+231
+ 
+ environment:
+   sdk: ^3.13.5
+diff --git a/test/layout_draw_test.dart b/test/layout_draw_test.dart
+index def9cc2..dd43ba1 100644
+--- a/test/layout_draw_test.dart
++++ b/test/layout_draw_test.dart
+@@ -1,3 +1,4 @@
++import 'dart:convert';
+ import 'dart:typed_data';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:image/image.dart' as im;
+@@ -93,4 +94,61 @@ void main() {
+     }
+     expect(differ, 0);
+   });
++
++  testWidgets('a QR module grid is drawn with whole dots per module', (
++    tester,
++  ) async {
++    /* A 21-module grid: a checkerboard, so every module edge shows. */
++    const n = 21;
++    final bytes = Uint8List((n * n + 7) ~/ 8);
++    for (var i = 0; i < n * n; i++) {
++      if ((i ~/ n + i % n).isEven) bytes[i >> 3] |= 0x80 >> (i & 7);
++    }
++    final layout = <String, dynamic>{
++      'width': 192.0,
++      'height': 200.0,
++      'texts': <Object>[],
++      'rules': <Object>[],
++      'images': [
++        {
++          'src': '',
++          'x': 21.0,
++          'y': 10.0,
++          'w': 150.0,
++          'h': 150.0,
++          'crisp': true,
++          'qr': {'n': n, 'quiet': 4, 'bits': base64Encode(bytes)},
++        },
++      ],
++    };
++    final png = await tester.runAsync(
++      () => SunmiReceiptPrinter.drawLayout(layout, 384, null),
++    );
++    final image = im.decodePng(png!)!;
++    /* 150 css px = 300 dots for 29 modules: 10 dots a module. */
++    final runs = <int>[];
++    var y = 0;
++    for (var row = 0; row < image.height; row++) {
++      if (image.getPixel(192, row).r == 0) {
++        y = row;
++        break;
++      }
++    }
++    var run = 0;
++    int? last;
++    for (var x = 0; x < image.width; x++) {
++      final v = image.getPixel(x, y + 2).r;
++      if (last != null && v != last) {
++        runs.add(run);
++        run = 0;
++      }
++      run++;
++      last = v;
++    }
++    final inner = runs.sublist(1, runs.length - 1);
++    expect(inner, isNotEmpty);
++    for (final r in inner) {
++      expect(r % 10, 0, reason: 'module run $r is not a whole number of modules');
++    }
++  });
+ }
 -- 
 2.43.0
 

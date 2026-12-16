@@ -22,7 +22,7 @@ jobs:
         with:
           repository: fashraf/MyPOSAPP
           path: app
-      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.0)
+      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.1)
         working-directory: app
         run: |
           git config user.email ci@example.invalid && git config user.name ci
