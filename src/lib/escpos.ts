@@ -1,3 +1,4 @@
+import { same, sellerVat, vatLabel } from './sellerIdentity';
 import QRCode from 'qrcode';
 import type { Sale, SaleLine } from '@/types/sales';
 import { lineGrossH } from '@/types/sales';
@@ -106,8 +107,9 @@ export function buildReceiptModel(ctx: ThermalContext): ReceiptModel {
 
   const tax = sale.tax ?? { enabled: true, inclusive: true, name: 'VAT', registrationLabel: ar ? 'الرقم الضريبي' : 'VAT No.', lines: [{ label: 'VAT 15%', name: 'VAT', percent: 15, taxableH: sale.subtotalH, taxH: sale.taxH }] };
   rows.push({ t: 'text', text: (ar ? company.nameAr : company.nameEn) || company.nameEn, align: 'center', bold: true, size: 2 });
-  rows.push({ t: 'text', text: ctx.branchName, align: 'center' });
-  if (tax.enabled) rows.push({ t: 'text', text: `${tax.registrationLabel?.trim() || (ar ? 'الرقم الضريبي' : 'VAT No.')}: ${ctx.taxNumber || company.vatNumber}`, align: 'center' });
+  if (!same(ctx.branchName, company.nameEn) && !same(ctx.branchName, company.nameAr)) rows.push({ t: 'text', text: ctx.branchName, align: 'center' });
+  const vatNo = sellerVat(sale.zatca?.qrBase64, ctx.taxNumber, company.vatNumber);
+  if (tax.enabled && vatNo) rows.push({ t: 'text', text: `${vatLabel(tax.registrationLabel, ar, 'الرقم الضريبي', 'VAT No.')}: ${vatNo}`, align: 'center' });
   rows.push({ t: 'text', text: kind === 'gift' ? T.gift : tax.enabled ? T.simplified : T.receipt, align: 'center', bold: true });
   if (sale.orderNo) rows.push({ t: 'text', text: `${T.order} #${sale.orderNo}`, align: 'center', bold: true, size: 2 });
   if (sale.status === 'voided') rows.push({ t: 'text', text: T.cancelled, align: 'center', bold: true, size: 2 });

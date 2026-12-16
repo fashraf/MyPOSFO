@@ -379,3 +379,9 @@
     .max-h-\[100svh\] { max-height: 100vh; }
   }
 }
+
+/* While the on-screen keyboard is open on a phone, bars pinned to the bottom would sit on top of the search
+   results (SUNMI V2 defect 04): hide them until the keyboard closes. See src/lib/keyboardAware.ts. */
+@media (max-width: 767px) {
+  html.kb-open [data-kb-hide] { display: none !important; }
+}

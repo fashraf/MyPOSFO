@@ -107,6 +107,7 @@ export function MobileNav() {
   return (
     <>
       <nav
+        data-kb-hide
         aria-label={t('nav.mainNavigation')}
         className="z-header shrink-0 border-t border-ink-200 bg-surface/95 px-safe pb-safe backdrop-blur-md lg:hidden print:hidden"
       >

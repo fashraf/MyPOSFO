@@ -701,7 +701,7 @@ export default function PosPage() {
           />
         </div>
 
-        <div className="col-span-12 min-w-0 sm:col-span-7">
+        <div className="col-span-12 min-w-0 sm:col-span-7" data-kb-hide>
           <CategoryScroller options={categoryOptions} value={filter} onChange={setFilter} />
         </div>
       </header>
@@ -777,7 +777,7 @@ export default function PosPage() {
 
       {/* Phone / handheld: a thumb-height bar that flips to the cart. */}
       {mobilePane === 'items' && !cart.isEmpty && (
-        <div className="flex shrink-0 gap-2 md:hidden" data-testid="phone-cart-bar">
+        <div className="flex shrink-0 gap-2 md:hidden" data-testid="phone-cart-bar" data-kb-hide>
           <button
             type="button"
             onClick={() => setMobilePane('cart')}

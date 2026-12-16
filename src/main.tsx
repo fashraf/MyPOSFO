@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { installActivityWatchers } from '@/lib/appActivity';
 import { createRoot } from 'react-dom/client';
+import { installKeyboardAware } from './lib/keyboardAware';
 import { lockViewport } from '@/lib/lockViewport';
 import { reloadForNewVersion } from '@/lib/lazyPage';
 import { applyLiteMode } from '@/lib/liteMode';
@@ -37,6 +38,7 @@ applyLiteMode();
 /* The device's activity log (errors, offline/online); shown at /activity in the Nazad POS app. */
 installActivityWatchers();
 
+installKeyboardAware();
 createRoot(container).render(
   <StrictMode>
     <App />

@@ -1,4 +1,4 @@
-import { activeTax } from '@/types/tax';
+import { same, sellerVat, vatLabel } from './sellerIdentity';
 import QRCode from 'qrcode';
 import { isNativeApp, printInApp } from './nativeApp';
 import { qrSize } from './escpos';
@@ -41,6 +41,8 @@ const esc = (value: string) =>
 const sar = (h: number) => (h / 100).toFixed(2);
 
 function bilingual(ar: string, en: string, language: 'ar' | 'en') {
+  /* Same name in both languages: print it once (defect 02 printed the seller twice). */
+  if (same(ar, en) || !ar?.trim() || !en?.trim()) return esc((language === 'ar' ? ar : en) || ar || en);
   return language === 'ar' ? `${ar}<br><span class="sub">${esc(en)}</span>` : `${esc(en)}<br><span class="sub" dir="rtl">${ar}</span>`;
 }
 
@@ -104,7 +106,8 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   /* Old sales predate the snapshot: they were Saudi VAT 15 % inclusive. */
   const tax = sale.tax ?? { enabled: true, inclusive: true, name: 'VAT', registrationLabel: L.vat, lines: [{ label: L.vatAmount, name: 'VAT', percent: 15, taxableH: sale.subtotalH, taxH: sale.taxH }] };
   /* An empty label (tax settings saved without one) printed ": 3101…" with no name: fall back to "VAT number". */
-  const regLabel = sale.tax?.registrationLabel?.trim() ? esc(tax.registrationLabel) : L.vat;
+  const regLabel = esc(vatLabel(sale.tax?.registrationLabel, language === 'ar', L.vat, L.vat));
+  const vatNo = sellerVat(sale.zatca?.qrBase64, ctx.taxNumber, company.vatNumber);
 
   if (kind === 'kitchen') {
     return page('80mm', dir, `
@@ -119,8 +122,8 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   const header = `
     <div class="center">
       <h1>${bilingual(company.nameAr, company.nameEn, language)}</h1>
-      <div class="sub">${esc(ctx.branchName)}</div>
-      ${tax.enabled ? `<div class="sub">${regLabel}: ${esc(ctx.taxNumber ?? (activeTax().registrationNumber || company.vatNumber))}${company.crNumber ? ` · ${L.cr}: ${esc(company.crNumber)}` : ''}</div>` : company.crNumber ? `<div class="sub">${L.cr}: ${esc(company.crNumber)}</div>` : ''}
+      ${same(ctx.branchName, company.nameEn) || same(ctx.branchName, company.nameAr) ? '' : `<div class="sub">${esc(ctx.branchName)}</div>`}
+      ${tax.enabled && vatNo ? `<div class="sub">${regLabel}: <span dir="ltr">${esc(vatNo)}</span>${company.crNumber ? ` · ${L.cr}: ${esc(company.crNumber)}` : ''}</div>` : company.crNumber ? `<div class="sub">${L.cr}: ${esc(company.crNumber)}</div>` : ''}
       <h2>${kind === 'gift' ? L.gift : !tax.enabled ? L.receipt : kind === 'a4' ? L.tax : L.simplified}</h2>
     </div>
     ${cancelled}
@@ -162,7 +165,7 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
     ${sale.refundH ? `<div class="row"><span>${L.refund}</span><span>${sar(sale.refundH)}</span></div>` : ''}` : `<p class="center sub">${L.giftNote}</p>`;
 
   const footer = `
-    ${qr ? `<div class="qr">${qr}</div>` : ''}
+    ${qr ? `<div class="qr" data-qr="${esc(sale.zatca!.qrBase64)}">${qr}</div>` : ''}
     <p class="center">${L.thanks}</p>`;
 
   return page(kind === 'a4' ? 'A4' : '80mm', dir, header + table + totals + footer, qrMm);
