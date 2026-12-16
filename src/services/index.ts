@@ -97,7 +97,10 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     import('./settingsService'),
     import('./ledgerReconcile'),
     import('./printDefaults'),
-  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings, reconcile, printDefaults]) => {
+    import('../lib/printLayout'),
+    import('../lib/sellerIdentity'),
+    import('../lib/receipt'),
+  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings, reconcile, printDefaults, printLayout, sellerIdentity, receipt]) => {
     (window as unknown as Record<string, unknown>).__pos = {
       restaurantSessionService: rs.restaurantSessionService,
       salesService: sales.salesService,
@@ -121,6 +124,9 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       saleLedgerLines: sales.saleLedgerLines,
       reconcile,
       printDefaults,
+      printLayout,
+      sellerIdentity,
+      receipt,
     };
   });
 }

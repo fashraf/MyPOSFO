@@ -131,27 +131,24 @@ export default function SalesPage() {
   /* Status and method are narrowed here rather than in the service because the
      mock list endpoint only supports a text search; the real API will filter
      server-side and this block goes away. */
-  const visible = useMemo(
-    () =>
-      sales.filter((sale) => {
-        if (status !== 'all' && statusOf(sale) !== status) return false;
-        if (method !== 'all' && !sale.payments.some((payment) => payment.method === method)) {
-          return false;
-        }
-        return true;
-      }),
-    [sales, status, method, statusOf],
-  );
+  const keep = useCallback((sale: Sale) => {
+    if (status !== 'all' && statusOf(sale) !== status) return false;
+    if (method !== 'all' && !sale.payments.some((payment) => payment.method === method)) return false;
+    return true;
+  }, [status, method, statusOf]);
+  const visible = useMemo(() => sales.filter(keep), [sales, keep]);
 
-  /* WEB-04: the headline covers every page of the list (same branch and search), not only the page on screen. */
+  /* WEB-04: the headline covers every page of the list (same branch and search), not only the page on screen.
+     Defect 01 (SUNMI V2): it ignored the status and payment filters, so "Card" showed no invoices under
+     "1 invoice · SAR 5.00". The summary now counts exactly the invoices the list keeps. */
   const [summary, setSummary] = useState({ netH: 0, invoices: 0, averageH: 0, returned: 0 });
   useEffect(() => {
     let alive = true;
-    void safeCall(() => salesService.summary({ search: debouncedSearch, branchId: activeBranch?.id ?? null })).then((result) => {
+    void safeCall(() => salesService.summary({ search: debouncedSearch, branchId: activeBranch?.id ?? null, keep })).then((result) => {
       if (alive && result.ok) setSummary(result.data);
     });
     return () => { alive = false; };
-  }, [debouncedSearch, activeBranch, dataVersion]);
+  }, [debouncedSearch, activeBranch, dataVersion, keep]);
 
   /* A split order shows every method it used (Cash + Card), not just the first one. */
   const paymentLabel = (sale: Sale) => {
@@ -248,16 +245,18 @@ export default function SalesPage() {
           value={<CurrencyDisplay amount={summary.netH} />}
           icon={<TrendingUp />}
         />
+        <div className="contents" data-testid="sum-invoices">
         <KpiCard
           compact
           label={t('sales.summary.invoices')}
           value={<span className="numeric">{formatNumber(summary.invoices, { language })}</span>}
           icon={<Receipt />}
         />
+        </div>
         <KpiCard
           compact
           label={t('sales.summary.averageSale')}
-          value={<CurrencyDisplay amount={summary.averageH} />}
+          value={summary.invoices === 0 ? <span className="numeric">—</span> : <CurrencyDisplay amount={summary.averageH} />}
         />
         <KpiCard
           compact
@@ -278,7 +277,7 @@ export default function SalesPage() {
 
         <div className="flex flex-1 items-center gap-3">
           <Select
-            className="sm:max-w-[12rem]"
+            className="min-w-0 flex-1 sm:max-w-[12rem]"
             value={status}
             onChange={(value) => setStatus(value as OrderStatus | 'all')}
             options={[
@@ -288,7 +287,7 @@ export default function SalesPage() {
           />
 
           <Select
-            className="sm:max-w-[11rem]"
+            className="min-w-0 flex-1 sm:max-w-[11rem]"
             value={method}
             onChange={(value) => setMethod(value as PaymentMethod | 'all')}
             options={[

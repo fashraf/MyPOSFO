@@ -156,10 +156,16 @@ export function SearchableSelect(props: SearchableSelectProps) {
     /* Flip above when there is not room below but there is above. */
     const dropUp = spaceBelow < panelHeight && rect.top > spaceBelow;
 
+    /* Defect 06 (SUNMI V2): the panel took the control's width, and a control holding a short value ("Card")
+       shrank, so options read "Ca…" and the search "Sear…". Keep at least 14rem (never wider than the screen),
+       aligned to the control's start edge and kept inside the viewport. */
+    const width = Math.min(Math.max(rect.width, 224), window.innerWidth - 16);
+    const rtl = getComputedStyle(control).direction === 'rtl';
+    const start = rtl ? rect.right - width : rect.left;
     setPanelStyle({
       position: 'fixed',
-      left: rect.left,
-      width: rect.width,
+      left: Math.max(8, Math.min(start, window.innerWidth - width - 8)),
+      width,
       ...(dropUp
         ? { bottom: window.innerHeight - rect.top + 6 }
         : { top: rect.bottom + 6 }),

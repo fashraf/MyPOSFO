@@ -6,6 +6,8 @@
  * Protocol (MyPOSAPP lib/bridge/native_bridge.dart): post JSON { id, type, … }; the app answers by calling
  * window.PosAppBridgeResult(id, ok, error, data).
  */
+import { qrSize } from './escpos';
+import { receiptQrSize } from '@/services/printDefaults';
 import { logActivity } from './appActivity';
 import { measureLayout, type PrintLayout } from './printLayout';
 
@@ -62,7 +64,10 @@ export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4'
   const dev = paperSize === 'A4' ? null : await appDeviceInfo();
   if (dev?.sunmi && dev.printLayout) {
     try {
-      const layout = lastLayout?.html === html ? lastLayout.layout : await measureLayout(html);
+      /* The head's width in dots (app 2.3.1 says; a SUNMI V2 is 58 mm = 384) and the QR size wanted on it. */
+      const dots = dev.paperDots ?? (paperSize === '80mm' ? 576 : 384);
+      const qrDots = qrSize(dots >= 576 ? 80 : 58, await receiptQrSize(null));
+      const layout = lastLayout?.html === html ? lastLayout.layout : await measureLayout(html, { dots, qrDots });
       lastLayout = { html, layout };
       const measured = performance.now() - started;
       const steps = await askApp<{ check?: number; draw?: number; send?: number } | null>('print', { ...base, layout });
@@ -108,7 +113,7 @@ export function tellAppLanguage(lang: string): void {
   if (isNativeApp()) void askApp('setLanguage', { lang }, 10_000).catch(() => undefined);
 }
 
-export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean }
+export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean; paperDots?: number }
 
 let info: Promise<AppDeviceInfo | null> | null = null;
 /** The phone or till the app runs on (model, app version, SUNMI printer), asked once. */

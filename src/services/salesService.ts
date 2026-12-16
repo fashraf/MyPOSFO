@@ -585,7 +585,8 @@ const baseSalesService = {
    * WEB-04: the headline figures for everything the list is showing across all its pages (same branch and search),
    * never just the current page.
    */
-  async summary(query?: { search?: string; branchId?: string | null }): Promise<{ netH: number; invoices: number; averageH: number; returned: number }> {
+  /** `keep` narrows the invoices exactly as the list does (status, payment method), so the totals match what is shown. */
+  async summary(query?: { search?: string; branchId?: string | null; keep?: (sale: Sale) => boolean }): Promise<{ netH: number; invoices: number; averageH: number; returned: number }> {
     let all: Sale[];
     if (!USE_MOCKS) {
       const page = await salesApi.list({ branchId: query?.branchId ?? undefined, search: query?.search, page: 1, pageSize: 5000 });
@@ -594,6 +595,7 @@ const baseSalesService = {
       const scoped = sales.filter((sale) => inBranch(sale.branchId, query?.branchId) && saleInScope(sale, query?.branchId));
       all = query?.search ? scoped.filter((sale) => matches(sale.invoiceNumber, query.search ?? '')) : scoped;
     }
+    if (query?.keep) all = all.filter(query.keep);
     const live = all.filter((sale) => sale.status !== 'voided');
     /* Net = what was sold minus what was refunded on those sales (credit notes); cancelled sales count for nothing. */
     const ids = new Set(live.map((sale) => sale.id));
