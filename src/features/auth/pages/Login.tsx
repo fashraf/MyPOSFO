@@ -1,3 +1,4 @@
+import { LegalLinks } from '@/features/legal/TermsDialog';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, AtSign, ChevronDown, Grid3x3, KeyRound, Mail, WifiOff } from 'lucide-react';
@@ -247,6 +248,11 @@ export default function Login() {
               )}
             </div>
           )}
+          {/* Signing in means accepting the terms: both are one tap away, with a 10-point summary. */}
+          <p className="text-center text-xs leading-5 text-ink-500" data-testid="signin-terms">
+            {t('legal.agreeStart')}{' '}
+            <LegalLinks sentence className="inline-flex flex-wrap items-center justify-center gap-x-1 font-medium text-ink-700" />
+          </p>
         </div>
 
         {/* ---------------- Predefined personas (mock mode only) ---------------- */}

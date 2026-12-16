@@ -128,8 +128,19 @@ class Run:
         self.finish_otp(page)
         page.wait_for_url(lambda u: "/login" not in u, timeout=15000)
         page.wait_for_load_state("networkidle")
+        self.accept_terms(page)
         if open_day:
             self.ensure_open(page)
+
+    def accept_terms(self, page: Page):
+        """A new version of the terms of use asks every user once after sign-in: tick and accept, like a person."""
+        try:
+            page.wait_for_selector("[data-testid=terms-gate]", timeout=4000)
+        except PWTimeout:
+            return
+        page.get_by_test_id("terms-tick").check(force=True)
+        page.get_by_test_id("terms-accept").click()
+        page.wait_for_timeout(800)
 
     def finish_otp(self, page: Page):
         """Server sign-in asks for a one-time code (staging accepts the fixed test code)."""
@@ -201,6 +212,7 @@ class Run:
             self.login_email(page, self.PIN_EMAIL.get(pin, "cashier@alnoor.sa"), open_day=False)
             return
         page.wait_for_load_state("networkidle")
+        self.accept_terms(page)
 
     def add_item(self, page: Page, name="Butter Croissant"):
         page.get_by_role("button", name=name).first.click()

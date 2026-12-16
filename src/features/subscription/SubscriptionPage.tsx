@@ -8,6 +8,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { IN_APP } from '@/config/appMode';
 import { cn } from '@/lib/cn';
+import { CancelSubscription } from './CancelSubscription';
 import {
   billingService, loadMoyasar, useSubscription, type BillingInvoice, type CheckoutResult, type Cycle, type PaymentStep, type PlanCard, type PlansView, type Quote,
 } from '@/services/billingService';
@@ -261,6 +262,7 @@ export default function SubscriptionPage() {
             {(sub.status === 'expired' || sub.status === 'trial') && !sub.demo && (
               <Button size="sm" variant="ghost" onClick={() => void goFree()} disabled={!!busy} data-testid="go-free">{tk('continueFree')}</Button>
             )}
+            {<CancelSubscription sub={sub} onChanged={() => { refreshInvoices(); void billingService.state(true); }} />}
           </CardBody>
         </Card>
       )}

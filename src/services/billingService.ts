@@ -15,6 +15,8 @@ export type Cycle = 'monthly' | 'annual';
 export interface PlanLimits { branches: number | null; registers: number | null; salesPerYear: number | null }
 
 export interface Subscription {
+  /** The client cancelled: the plan ends on its end date and does not renew. */
+  cancelAtPeriodEnd?: boolean;
   status: SubStatus;
   planCode: string;
   planNameEn: string;
@@ -61,6 +63,29 @@ export interface BillingInvoice {
   /** paid · processing · failed · cancelled · expired */
   outcome?: string; attempts?: number; cancelReason?: string | null; diagnosis?: PaymentReason | null;
 }
+
+/** One paid period in a cancellation quote. */
+export interface QuoteLine {
+  invoiceId: number; cycle: Cycle; startUtc: string; endUtc: string; paidH: number; usedH: number; refundableH: number;
+  rule: 'money_back' | 'not_started' | 'used_months' | 'prorata' | 'period_end'; usedDays: number; totalDays: number;
+  method?: string | null; masked?: string | null;
+}
+export interface CancelQuote {
+  canCancel: boolean; status: SubStatus; planCode: string; cycle?: Cycle | null; endsUtc?: string | null; moneyBack: boolean; lines: QuoteLine[];
+  paidH: number; usedH: number; refundableH: number; feeH: number; refundH: number; belowMinimum: boolean; modes: Array<'now' | 'period_end'>;
+  recommended: 'now' | 'period_end' | ''; reviewRefunds: boolean; scheduledAtPeriodEnd: boolean;
+}
+export interface Journey {
+  sinceUtc?: string | null; days: number; orders: number; salesH: number; averageH: number; users: number; branches: number; items: number;
+  zatcaInvoices: number; firstSaleUtc?: string | null; lastSaleUtc?: string | null; bestMonth?: string | null; bestMonthH: number; paidToNazadH: number;
+}
+export interface CancelScreen {
+  quote: CancelQuote | null; scheduled?: { cancelId: number; effectiveAtUtc: string; reason?: string } | null; reasons: string[];
+  freePlan?: { code: string; nameEn: string; nameAr: string } | null; plan?: { code: string; nameEn: string; nameAr: string } | null;
+  lostFeatures: Array<{ key: string; nameEn: string; nameAr: string }>; journey: Journey;
+  policy: { moneyBackDays: number; monthly: string; annual: string; countMonthAfterDays: number; feePct: number; feeFixedH: number; minRefundH: number; dataDays: number };
+}
+export interface CancelResult { cancelId: number; mode: 'now' | 'period_end'; refundH: number; review: boolean }
 
 /** Why a payment did not go through, in plain words for the owner, and whether trying again can help. */
 export interface PaymentReason { code: string; side: string; customerEn: string; customerAr: string; retry: boolean }
@@ -143,11 +168,15 @@ export const billingService = {
   async state(fresh = false): Promise<Subscription | null> {
     if (MOCK) return DEMO_STATE;
     if (!fresh && current && Date.now() - loadedAt < 60_000) return current;
-    loading ??= api.get<Subscription & { singleBusiness?: boolean }>('/api/business/billing')
-      .then((s) => { const v = s.singleBusiness ? null : s; set(v); return v; })
+    /* A forced refresh (after paying or cancelling) never reuses a request that started before the change: its older
+       answer would land last and undo what the screen just showed. */
+    if (loading && !fresh) return loading;
+    const mine: Promise<Subscription | null> = api.get<Subscription & { singleBusiness?: boolean }>('/api/business/billing')
+      .then((s) => { const v = s.singleBusiness ? null : s; if (loading === mine) set(v); return v; })
       .catch(() => current)
-      .finally(() => { loading = null; });
-    return loading;
+      .finally(() => { if (loading === mine) loading = null; });
+    loading = mine;
+    return mine;
   },
   plans: (): Promise<PlansView> => (MOCK ? Promise.resolve(DEMO_PLANS) : api.get<PlansView>('/api/business/billing/plans')),
   quote: (plan: string, cycle: Cycle, coupon?: string) => api.post<Quote>('/api/business/billing/quote', { plan, cycle, coupon: coupon || undefined }),
@@ -167,6 +196,24 @@ export const billingService = {
     return r;
   },
   invoices: () => (MOCK ? Promise.resolve([] as BillingInvoice[]) : api.get<BillingInvoice[]>('/api/business/billing/invoices')),
+  /* Cancelling (server only). */
+  cancelScreen: () => api.get<CancelScreen>('/api/business/billing/cancel'),
+  async cancel(body: { mode: 'now' | 'period_end'; reason: string; comment?: string; confirmRefundH?: number }) {
+    const r = await api.post<CancelResult>('/api/business/billing/cancel', body);
+    await billingService.state(true);
+    return r;
+  },
+  async undoCancel() { const r = await api.post<{ undone: boolean }>('/api/business/billing/cancel/undo', {}); await billingService.state(true); return r; },
+  /** The activity report as an Excel file, saved by the browser. */
+  async downloadReport() {
+    const blob = await api.blob('/api/business/billing/export.xlsx');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `nazad-activity-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+  canCancel: () => !MOCK,
   async continueFree() { const s = await api.post<Subscription>('/api/business/billing/free', {}); set(s); return s; },
   subscribe(l: (s: Subscription | null) => void) { listeners.add(l); return () => { listeners.delete(l); }; },
   peek: () => current,

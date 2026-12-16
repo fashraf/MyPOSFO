@@ -244,7 +244,20 @@ async function send<T>(path: string, options: ApiRequestOptions, retry: boolean)
   return payload as T;
 }
 
+/** A file from the API (an Excel report): signed in like any other call, returned as a Blob. */
+async function fetchBlob(path: string): Promise<Blob> {
+  assertNetworkAllowed('GET', path);
+  const headers: Record<string, string> = { Accept: '*/*', 'Accept-Language': currentLanguage, 'X-Api-Major': String(API_MAJOR), 'X-Device-Id': deviceId(), ...clientHeaders(path) };
+  const token = tokenStore.getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(buildUrl(path), { headers });
+  if (!response.ok) throw new HttpError({ status: response.status, code: 'download_failed', message: currentLanguage === 'ar' ? 'تعذر التنزيل.' : 'The download failed.' });
+  return response.blob();
+}
+
 export const api = {
+  blob: fetchBlob,
+
   get: <T>(path: string, options: Omit<ApiRequestOptions, 'method' | 'body'> = {}) =>
     send<T>(path, { ...options, method: 'GET' }, true),
 
