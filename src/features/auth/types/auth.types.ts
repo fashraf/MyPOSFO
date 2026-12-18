@@ -37,6 +37,10 @@ export interface PendingVerification {
   attemptsRemaining: number;
   /** The email result if the mail server answered quickly: sent, failed (with why), or still sending. */
   delivery?: { status: 'sent' | 'failed' | 'sending' | 'skipped'; error: string | null } | null;
+  /** Seconds before "Resend code" may be used (the server holds the same rule). */
+  resendAfterSeconds?: number;
+  /** When this code was asked for (the countdown starts from it, also after a page refresh). */
+  issuedAt?: number;
 }
 
 export interface RegistrationOwner {

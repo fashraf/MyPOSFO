@@ -25,6 +25,16 @@ jobs:
         with: { python-version: "3.12" }
       - name: Install Playwright
         run: pip install -q -r qa/requirements.txt && python -m playwright install --with-deps chromium
+      # A demo build of this commit, for the reported-issue screen checks that need a signed-in till
+      # (staging sign-in codes are emailed, so those checks run here with the demo's own accounts).
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - name: Start the demo build
+        run: |
+          npm ci --no-audit --no-fund
+          VITE_DATA_SOURCE=mock nohup npx vite --port 5173 --strictPort > demo.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5173/ > /dev/null && break; sleep 2; done
+          echo "QA_BUILD_URL=http://localhost:5173" >> "$GITHUB_ENV"
       - name: Server access (for database checks)
         run: |
           mkdir -p ~/.ssh && printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id && chmod 600 ~/.ssh/id

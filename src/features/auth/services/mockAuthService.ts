@@ -184,7 +184,9 @@ export const mockAuthService = {
     if (purpose === 'login' && password) {
       const account = findByIdentifier(identifier);
       if (!account || account.password !== password) throw invalidCredentials();
-      return establish(account, 'password');
+      /* The server signs in in two steps (password, then an emailed code). The demo does too when asked
+         (localStorage 'mock.twoStep' = '1'), so the code screen and its resend countdown can be tested without a server. */
+      if (!(typeof localStorage !== 'undefined' && localStorage.getItem('mock.twoStep') === '1')) return establish(account, 'password');
     }
 
     if (kind === 'mobile' && !isValidSaudiMobile(identifier)) {
@@ -210,6 +212,8 @@ export const mockAuthService = {
       destination: identifier.trim(),
       kind,
       maskedDestination: kind === 'email' ? maskEmail(identifier.trim()) : maskMobile(identifier),
+      resendAfterSeconds: 30,
+      issuedAt: Date.now(),
       attemptsRemaining: 5,
     };
   },
@@ -242,7 +246,7 @@ export const mockAuthService = {
 
   async resendOtp(pending: PendingVerification): Promise<PendingVerification> {
     await delay(360);
-    return { ...pending, attemptsRemaining: 5 };
+    return { ...pending, attemptsRemaining: 5, resendAfterSeconds: 30, issuedAt: Date.now() };
   },
 
   /** Verify a code. For a login this returns and stores the session. */
@@ -315,6 +319,8 @@ export const mockAuthService = {
       destination: draft.owner.mobile,
       kind: 'mobile',
       maskedDestination: maskMobile(draft.owner.mobile),
+      resendAfterSeconds: 30,
+      issuedAt: Date.now(),
       attemptsRemaining: 5,
     };
   },
