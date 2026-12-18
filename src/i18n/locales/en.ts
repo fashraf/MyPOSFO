@@ -1971,6 +1971,7 @@ export const en = {
       verifying: 'Verifying…',
       notReceived: 'Did not receive it?',
       resend: 'Resend code',
+      resendIn: 'Resend code in {time}',
       resent: 'A new code is on its way.',
       changeIdentifier: 'Use a different email or number',
       verify: 'Verify',

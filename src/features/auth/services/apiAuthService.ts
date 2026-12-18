@@ -31,6 +31,7 @@ interface ChallengeResponse {
   /** Where the code really went (the account's own email, masked), and whether the mail server took it. */
   sentTo?: string | null;
   delivery?: PendingVerification['delivery'];
+  resendAfterSeconds?: number;
 }
 
 /* Kept in memory only, for "Send a new code" (step one checks the password again). */
@@ -176,6 +177,8 @@ export const apiAuthService = {
       maskedDestination: response.sentTo ?? mask(trimmed, kind),
       attemptsRemaining: OTP_MAX_ATTEMPTS,
       delivery: response.delivery ?? null,
+      resendAfterSeconds: response.resendAfterSeconds ?? 30,
+      issuedAt: Date.now(),
     };
   },
 
@@ -231,6 +234,8 @@ export const apiAuthService = {
       maskedDestination: response.sentTo ?? mask(email, 'email'),
       attemptsRemaining: OTP_MAX_ATTEMPTS,
       delivery: response.delivery ?? null,
+      resendAfterSeconds: response.resendAfterSeconds ?? 30,
+      issuedAt: Date.now(),
     };
   },
 

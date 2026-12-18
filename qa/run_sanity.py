@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from checks import api, database, frontend, health  # noqa: E402
+from checks import api, database, frontend, health, reported  # noqa: E402
 from checks.common import SUITE_VERSION  # noqa: E402
 import report  # noqa: E402
 
@@ -27,11 +27,13 @@ def main():
     ap.add_argument("--base", default=os.environ.get("QA_BASE_URL", "http://localhost:5173"))
     ap.add_argument("--env", default=os.environ.get("QA_ENV", "staging"))
     ap.add_argument("--out", default="qa-out")
-    ap.add_argument("--only", choices=["frontend", "api", "database"], action="append")
+    ap.add_argument("--only", choices=["frontend", "api", "database", "reported"], action="append")
+    ap.add_argument("--build-base", default=os.environ.get("QA_BUILD_URL"),
+                    help="a demo build of this commit (sign-in works there) for the reported-issue screen checks")
     ap.add_argument("--suite", choices=["sanity", "health"], default="sanity", help="health = the quick hourly check")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    areas = a.only or ["database", "api", "frontend"]
+    areas = a.only or ["database", "api", "frontend", "reported"]
 
     results = []
     if a.suite == "health":
@@ -42,6 +44,8 @@ def main():
         print("· API checks"); results += api.run(a.base)
     if "frontend" in areas:
         print("· front-end checks (desktop + 360×720 phone)"); results += frontend.run(a.base, out)
+    if "reported" in areas:
+        print("· reported issues (testers' reports: staging, demo build, device retests)"); results += reported.run(a.base, out, a.build_base)
 
     riyadh = datetime.now(timezone.utc) + timedelta(hours=3)
     web_v = fetch(a.base.rstrip("/") + "/version.txt")

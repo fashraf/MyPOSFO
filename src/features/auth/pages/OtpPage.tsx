@@ -25,6 +25,18 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
   const [verifying, setVerifying] = useState(false);
   const [verified, setVerified] = useState(false);
 
+  /* "Resend code" waits 30 seconds after each code (the server refuses sooner, so a double tap or a script cannot
+     fill the inbox). The count starts from when the code was asked for, so a refresh does not reset it. */
+  const waitFor = (p: typeof pending) => (p ? Math.max(0, Math.ceil(((p.issuedAt ?? Date.now()) + (p.resendAfterSeconds ?? 30) * 1000 - Date.now()) / 1000)) : 0);
+  const [left, setLeft] = useState(() => waitFor(pending));
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  useEffect(() => {
+    setLeft(waitFor(pending));
+    const timer = window.setInterval(() => setLeft(waitFor(pending)), 500);
+    return () => window.clearInterval(timer);
+  }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* Landing here without a pending verification means a refresh or a deep
      link. Send them back to the start rather than showing an empty screen. */
   useEffect(() => {
@@ -69,9 +81,20 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
   }
 
   async function resend() {
-    await resendOtp();
-    setCode('');
-    setError(null);
+    if (left > 0 || resending) return;
+    setResending(true);
+    try {
+      await resendOtp();
+      setCode('');
+      setError(null);
+      setResent(true);
+    } catch (caught) {
+      /* The server's own wait (another tab, another device): show its message; the countdown carries on. */
+      const e = caught as { message?: string; details?: { retryAfterSeconds?: number } };
+      setError(e.message ?? t('auth.otp.invalid'));
+    } finally {
+      setResending(false);
+    }
   }
 
   return (
@@ -146,16 +169,25 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
               {verifying ? t(purpose === 'register' ? 'auth.otp.settingUp' : 'auth.otp.verifying') : t('auth.otp.verify')}
             </Button>
 
-            <div className="flex items-center justify-center gap-1.5 text-sm text-ink-500">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm text-ink-500" data-testid="otp-resend-row">
               {t('auth.otp.notReceived')}
-              <button
-                type="button"
-                onClick={resend}
-                className="font-medium text-brand-600 hover:text-brand-700"
-              >
-                {t('auth.otp.resend')}
-              </button>
+              {left > 0 ? (
+                <span className="numeric font-medium text-ink-400" data-testid="otp-resend-wait" data-left={left} aria-live="polite">
+                  {t('auth.otp.resendIn', { time: `0:${String(left).padStart(2, '0')}` })}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void resend()}
+                  disabled={resending}
+                  data-testid="otp-resend"
+                  className="font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50"
+                >
+                  {t('auth.otp.resend')}
+                </button>
+              )}
             </div>
+            {resent && left > 0 && <p className="text-center text-xs text-success-700" data-testid="otp-resent">{t('auth.otp.resent')}</p>}
 
             {/* Only the offline demo uses 1234 (APP-MAJ-04: the hint showed while real emailed codes were required). */}
             {DATA_SOURCE === 'mock' && (

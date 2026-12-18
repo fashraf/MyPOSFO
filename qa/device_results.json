@@ -1,0 +1,19 @@
+{
+  "_how": "Device retests of reported issues (qa/checks/reported.py, kind=device). result: pass | fail | retest (fix shipped, not yet retested). After a retest on the real device set pass or fail with the date, build and a short note; the next sanity run reports it and opens or closes the GitHub issue.",
+  "REP-MAJ-07": {
+    "result": "retest",
+    "fixedIn": "app 2.3.1",
+    "date": "2026-12-15",
+    "by": "QA (SUNMI V2 defect report)",
+    "build": "2.3.0",
+    "note": "the printed QR did not scan from paper (defect 03)."
+  },
+  "REP-MAJ-03": {
+    "result": "retest",
+    "fixedIn": "app 2.3.2",
+    "date": "2026-12-16",
+    "by": "QA (login diagnosis)",
+    "build": "2.3.1 (1231)",
+    "note": "blank screen after relaunch."
+  }
+}

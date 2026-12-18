@@ -1962,6 +1962,7 @@ export const ar: Dictionary = {
       verifying: 'جارٍ التحقق…',
       notReceived: 'لم يصلك الرمز؟',
       resend: 'إعادة إرسال الرمز',
+      resendIn: 'إعادة الإرسال بعد {time}',
       resent: 'رمز جديد في طريقه إليك.',
       changeIdentifier: 'استخدم بريدًا أو رقمًا آخر',
       verify: 'تحقّق',
