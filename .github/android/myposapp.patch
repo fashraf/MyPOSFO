@@ -1,7 +1,7 @@
-From 42bd2282d9dd4b33595b0c3d714335fb1a3d179c Mon Sep 17 00:00:00 2001
+From 90c144c6c8d9c1f0800d97b8f9fbe982b09fb147 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 1/7] chore: server addresses by domain, http only where
+Subject: [PATCH 1/8] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -227,10 +227,10 @@ index bbb437e..b3fd659 100644
 2.43.0
 
 
-From 29b98da4a292c0832d8102e8a4c7da758fcfa65a Mon Sep 17 00:00:00 2001
+From d55ed99013dcb8f089ded60ff67992951c123a53 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 2/7] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
+Subject: [PATCH 2/8] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
  =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
  =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -511,10 +511,10 @@ index b3fd659..382f0ea 100644
 2.43.0
 
 
-From cdb9e94c90cb2eb6b45f0f90b40dfd98f766f494 Mon Sep 17 00:00:00 2001
+From 013e2e5cc9a6a4f6d378f3892c5a2ca7dec8f05d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 3/7] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
+Subject: [PATCH 3/8] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
  =?UTF-8?q?reen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20build?=
  =?UTF-8?q?s=20(smaller,=20faster)?=
 MIME-Version: 1.0
@@ -723,10 +723,10 @@ index de25078..3628663 100644
 2.43.0
 
 
-From 7801ec9c6f6a3cd6a95433a424d7b2cb200aa24f Mon Sep 17 00:00:00 2001
+From 03c0376c965af3f846f09520db97b64745246994 Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 4/7] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
+Subject: [PATCH 4/8] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
  =?UTF-8?q?instead=20of=20closing=20when=20the=20page=20renderer=20is=20ki?=
  =?UTF-8?q?lled=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
@@ -25653,10 +25653,10 @@ index 0000000..7b61e5c
 2.43.0
 
 
-From 04802d2be07488ee7df7322e8cfe2368e60403ce Mon Sep 17 00:00:00 2001
+From 420ea68ccf06376563bb8b3b57b938dc1cffcc00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 5/7] feat: Nazad logo, order feedback, faster SUNMI printing,
+Subject: [PATCH 5/8] feat: Nazad logo, order feedback, faster SUNMI printing,
  APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
@@ -30684,10 +30684,10 @@ index 9524f67..def9cc2 100644
 2.43.0
 
 
-From 693b1c342ef3ae0a13390429344ed7f3c89ed78a Mon Sep 17 00:00:00 2001
+From d3a16068027647da1f330911817ff2e94ad5f8e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 6/7] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
+Subject: [PATCH 6/8] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
  =?UTF-8?q?ogo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm32?=
  =?UTF-8?q?=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
@@ -31557,10 +31557,10 @@ index 1d5858f..45eb90b 100644
 2.43.0
 
 
-From 3b0429c6a178d9deae873c7aaf53d48890b0acd1 Mon Sep 17 00:00:00 2001
+From c769cabd28151226970064b950433ef9d91c0bc1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 16 Dec 2026 10:42:47 +0300
-Subject: [PATCH 7/7] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
+Subject: [PATCH 7/8] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
  =?UTF-8?q?=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
  =?UTF-8?q?=2003);=20report=20paper=20width?=
 MIME-Version: 1.0
@@ -31755,6 +31755,625 @@ index def9cc2..01c2db6 100644
 +    }
 +  });
  }
+-- 
+2.43.0
+
+
+From 3b79eedd95072d34fab4b1099c272736dcefb286 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 05:23:30 +0300
+Subject: [PATCH 8/8] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20st?=
+ =?UTF-8?q?art=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names,?=
+ =?UTF-8?q?=20type=20kept=20before=20the=20file,=20empty=20kept=20files=20?=
+ =?UTF-8?q?refetched,=20compressed=20answers=20never=20kept;=20start-up=20?=
+ =?UTF-8?q?watchdog=20(refetch,=20then=20load=20the=20server=20directly,?=
+ =?UTF-8?q?=20then=20a=20clear=20screen=20with=20diagnostics=20sent=20to?=
+ =?UTF-8?q?=20Ayn)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ lib/app_version.dart           |   2 +-
+ lib/gateway/local_gateway.dart |  85 ++++++++++++++---
+ lib/screens/web_shell.dart     | 170 ++++++++++++++++++++++++++++++++-
+ lib/shell_strings.dart         |   8 ++
+ pubspec.yaml                   |   5 +-
+ test/gateway_test.dart         |  98 +++++++++++++++++++
+ 6 files changed, 350 insertions(+), 18 deletions(-)
+ create mode 100644 test/gateway_test.dart
+
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+index 7fa2d40..d41daa3 100644
+--- a/lib/app_version.dart
++++ b/lib/app_version.dart
+@@ -8,7 +8,7 @@ import 'dart:io';
+ /// (`minMobileApp` from GET /api/version); an older app is asked to update. The check never blocks selling: with
+ /// no connection it is skipped, and the cashier can always continue.
+ class AppVersion {
+-  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.0');
++  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.2');
+ 
+   /// -1 when [a] is older than [b], 0 when equal, 1 when newer. Missing parts count as 0.
+   static int compare(String a, String b) {
+diff --git a/lib/gateway/local_gateway.dart b/lib/gateway/local_gateway.dart
+index 0ce8788..3914154 100644
+--- a/lib/gateway/local_gateway.dart
++++ b/lib/gateway/local_gateway.dart
+@@ -189,8 +189,12 @@ class LocalGateway {
+       if (status == HttpStatus.ok) {
+         final body = got.$2!;
+         fresh = body;
+-        await _write(key, body);
+-        if (isPage) unawaited(_keepWholeApp(body));
++        /* A compressed answer (a proxy that ignored "identity") is passed on
++           with its encoding but never kept: kept bytes are served as plain. */
++        if (body.encoding == null) {
++          await _write(key, body);
++          if (isPage) unawaited(_keepWholeApp(body));
++        }
+       } else if (status < 500) {
+         /* A real answer (404 for a missing file): the page should see it. */
+         request.response.statusCode = status;
+@@ -228,15 +232,47 @@ class LocalGateway {
+       BytesBuilder(copy: false),
+       (all, chunk) => all..add(chunk),
+     );
++    final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
+     return (
+       HttpStatus.ok,
+       _Kept(
+-        response.headers.contentType?.toString() ?? 'application/octet-stream',
++        typeFor(uri.path, response.headers.contentType?.toString()),
+         bytes.takeBytes(),
++        encoding: encoding == null || encoding == 'identity' ? null : encoding,
+       ),
+     );
+   }
+ 
++  /// The content type to serve a shell file with. The page, scripts and
++  /// styles always get theirs from the file name: a module script served as
++  /// anything but JavaScript is refused by the WebView, and the till stays a
++  /// blank page (SUNMI V2, 2.3.1: a type file lost when the app was closed
++  /// during the first download).
++  static String typeFor(String path, String? stored) {
++    final name = path.toLowerCase();
++    final ext = name.contains('.') ? name.substring(name.lastIndexOf('.') + 1) : '';
++    const fixed = {
++      'js': 'text/javascript; charset=utf-8',
++      'mjs': 'text/javascript; charset=utf-8',
++      'css': 'text/css; charset=utf-8',
++      'html': 'text/html; charset=utf-8',
++      'json': 'application/json',
++      'webmanifest': 'application/manifest+json',
++      'svg': 'image/svg+xml',
++      'woff2': 'font/woff2',
++      'woff': 'font/woff',
++      'ttf': 'font/ttf',
++      'png': 'image/png',
++      'webp': 'image/webp',
++      'jpg': 'image/jpeg',
++      'jpeg': 'image/jpeg',
++      'ico': 'image/x-icon',
++    };
++    if (fixed.containsKey(ext)) return fixed[ext]!;
++    if (stored != null && stored.trim().isNotEmpty) return stored.trim();
++    return 'application/octet-stream';
++  }
++
+   Future<void> _send(
+     HttpRequest request,
+     _Kept body, {
+@@ -245,6 +281,9 @@ class LocalGateway {
+     final out = request.response;
+     out.statusCode = HttpStatus.ok;
+     out.headers.set(HttpHeaders.contentTypeHeader, body.type);
++    if (body.encoding != null) {
++      out.headers.set(HttpHeaders.contentEncodingHeader, body.encoding!);
++    }
+     out.headers.set(
+       HttpHeaders.cacheControlHeader,
+       immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+@@ -294,7 +333,7 @@ class LocalGateway {
+           var kept = await _read(path);
+           if (kept == null) {
+             final got = await _fetch(Uri(path: path));
+-            if (got.$2 == null) continue;
++            if (got.$2 == null || got.$2!.encoding != null) continue;
+             kept = got.$2!;
+             await _write(path, kept);
+           }
+@@ -308,7 +347,7 @@ class LocalGateway {
+       if (await assets.exists()) {
+         await for (final file in assets.list()) {
+           final name = file.uri.pathSegments.last;
+-          final path = '/assets/${name.replaceAll(RegExp(r'\.type$'), '')}';
++          final path = '/assets/${name.replaceAll(RegExp(r'(\.type)?(\.part)?$'), '')}';
+           if (!wanted.contains(path)) await file.delete();
+         }
+       }
+@@ -332,11 +371,12 @@ class LocalGateway {
+     final type = File('${file.path}.type');
+     try {
+       if (!await file.exists()) return null;
++      final bytes = await file.readAsBytes();
++      /* An empty file is a write that never finished: fetch it again. */
++      if (bytes.isEmpty) return null;
+       return _Kept(
+-        await type.exists()
+-            ? await type.readAsString()
+-            : 'application/octet-stream',
+-        await file.readAsBytes(),
++        typeFor(path, await type.exists() ? await type.readAsString() : null),
++        bytes,
+       );
+     } catch (_) {
+       return null;
+@@ -346,13 +386,31 @@ class LocalGateway {
+   Future<void> _write(String path, _Kept body) async {
+     final file = _file(path);
+     await file.parent.create(recursive: true);
+-    /* Written aside and renamed, so a half-written file is never served. */
++    /* Each written aside and renamed, so a half-written file is never served,
++       and the type first: a file that is there always has its type. */
++    final typePart = File('${file.path}.type.part');
++    await typePart.writeAsString(body.type, flush: true);
++    await typePart.rename('${file.path}.type');
+     final part = File('${file.path}.part');
+     await part.writeAsBytes(body.bytes, flush: true);
+     await part.rename(file.path);
+-    await File('${file.path}.type').writeAsString(body.type);
+   }
+ 
++  /// Forgets every kept file (the till is fetched again from the server).
++  /// Used when the page did not start, in case a kept file is the reason.
++  Future<void> clear() async {
++    _keptVersion = null;
++    try {
++      if (await _cache.exists()) await _cache.delete(recursive: true);
++      await _cache.create(recursive: true);
++    } catch (error) {
++      debugPrint('Gateway: clearing the kept files failed: $error');
++    }
++  }
++
++  /// The gateway now running, if any.
++  static LocalGateway? get current => _current;
++
+   /*──────────────────────────────────────────────────────── helpers ──*/
+ 
+   static const _hopByHop = {
+@@ -394,7 +452,10 @@ class LocalGateway {
+ }
+ 
+ class _Kept {
+-  _Kept(this.type, this.bytes);
++  _Kept(this.type, this.bytes, {this.encoding});
+   final String type;
+   final Uint8List bytes;
++
++  /// gzip/br when the server compressed it anyway (then it is not kept).
++  final String? encoding;
+ }
+diff --git a/lib/screens/web_shell.dart b/lib/screens/web_shell.dart
+index dc432df..f4d610c 100644
+--- a/lib/screens/web_shell.dart
++++ b/lib/screens/web_shell.dart
+@@ -1,3 +1,7 @@
++import 'dart:async';
++import 'dart:convert';
++import 'dart:io';
++
+ import 'package:flutter/foundation.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+@@ -60,6 +64,24 @@ class _WebShellState extends State<WebShell> {
+   /// The oldest app version the server works with, when this app is older (the cashier can still continue).
+   String? _updateTo;
+ 
++  /// Start-up watchdog: the page loaded but the till never drew anything (a
++  /// blank white screen, SUNMI V2 on 2.3.1). 0 = all good so far, 1 = kept
++  /// files cleared and reloaded, 2 = loaded straight from the server,
++  /// 3 = gave up: the "did not start" screen with what went wrong.
++  int _recovery = 0;
++  Timer? _watchdog;
++  bool _notStarted = false;
++
++  /// What the page said before it failed: the first console errors and the
++  /// files that did not load. Shown on the "did not start" screen and sent to
++  /// the server (Ayn → Errors).
++  final List<String> _diagnostics = [];
++
++  void _note(String line) {
++    if (_diagnostics.length >= 12) return;
++    _diagnostics.add(line.length > 300 ? line.substring(0, 300) : line);
++  }
++
+   /// The oldest WebView the web app runs on: its build targets Chrome 87.
+   static const _minWebView = 87;
+ 
+@@ -99,11 +121,15 @@ class _WebShellState extends State<WebShell> {
+           onPageStarted: (_) => setState(() => _error = null),
+           onPageFinished: (_) {
+             if (_error == null) _quietRetries = _shellCached ? 2 : 0;
++            _armWatchdog(const Duration(seconds: 12));
+           },
+           onWebResourceError: (error) {
+             /* A failed image or API call is the web app's to handle; only a
+              page that could not load at all replaces the screen. */
+-            if (!(error.isForMainFrame ?? true)) return;
++            if (!(error.isForMainFrame ?? true)) {
++              _note('load failed: ${_short(error.url)} ${error.errorCode} ${error.description}');
++              return;
++            }
+ 
+             /* With the till cached on the phone, its service worker answers
+              even offline; a main-frame failure then is a WebView hiccup (the
+@@ -126,6 +152,10 @@ class _WebShellState extends State<WebShell> {
+         ),
+       );
+ 
++    _controller.setOnConsoleMessage((message) {
++      if (message.level == JavaScriptLogLevel.error) _note('console: ${message.message}');
++    });
++
+     final platform = _controller.platform;
+     if (platform is AndroidWebViewController) {
+       AndroidWebViewController.enableDebugging(kDebugMode);
+@@ -168,6 +198,8 @@ class _WebShellState extends State<WebShell> {
+       debugPrint('Local gateway did not start: $error');
+     }
+     await _controller.loadRequest(_home);
++    /* No "page finished" at all (a page that hangs) is checked too. */
++    _armWatchdog(const Duration(seconds: 30));
+     /* After the till is loading: ask the server which app versions it works with. Offline, this is skipped. */
+     final minimum = await AppVersion.minimumFor(_server);
+     if (minimum != null && AppVersion.compare(AppVersion.current, minimum) < 0 && mounted) {
+@@ -197,6 +229,12 @@ class _WebShellState extends State<WebShell> {
+     return NavigationDecision.prevent;
+   }
+ 
++  @override
++  void dispose() {
++    _watchdog?.cancel();
++    super.dispose();
++  }
++
+   /// Android's back button walks the web app's history first; only at its
+   /// start does it leave the app.
+   Future<void> _onBack() async {
+@@ -213,6 +251,96 @@ class _WebShellState extends State<WebShell> {
+     _controller.reload();
+   }
+ 
++  /*──────────────────────────────────────── a till that does not start ──*/
++
++  static String _short(String? url) {
++    final u = Uri.tryParse(url ?? '');
++    return u == null ? (url ?? '') : u.replace(query: '').toString().replaceAll('?', '');
++  }
++
++  void _armWatchdog(Duration after) {
++    if (_recovery >= 3 || _error != null) return;
++    _watchdog?.cancel();
++    _watchdog = Timer(after, _checkStarted);
++  }
++
++  /// Did the web app draw itself? Its root element gets children as soon as
++  /// React renders anything (the sign-in form, the till, an error message).
++  Future<bool> _started() async {
++    try {
++      final result = await _controller.runJavaScriptReturningResult(
++        "(function(){var r=document.getElementById('root');return r?r.childElementCount:-1})()",
++      );
++      return (int.tryParse('$result'.replaceAll('"', '')) ?? 0) > 0;
++    } catch (_) {
++      return false;
++    }
++  }
++
++  Future<void> _checkStarted() async {
++    if (!mounted || _error != null || _outdatedWebView != null) return;
++    if (await _started()) {
++      _recovery = 0;
++      _diagnostics.clear();
++      return;
++    }
++    _note('blank after load (step $_recovery) at ${_short(await _controller.currentUrl())}');
++    unawaited(_report());
++    switch (_recovery) {
++      case 0:
++        /* A kept file may be the reason (a script with no type, a file cut
++           short): forget them all and fetch the till again. */
++        _recovery = 1;
++        await LocalGateway.current?.clear();
++        await _controller.loadRequest(_home);
++        _armWatchdog(const Duration(seconds: 30));
++      case 1:
++        /* Not the kept files: open the server itself, as a browser would. */
++        _recovery = 2;
++        await _controller.loadRequest(_server);
++        _armWatchdog(const Duration(seconds: 30));
++      default:
++        _recovery = 3;
++        ShellLanguage.load().then((lang) {
++          if (mounted) setState(() => _lang = lang);
++        });
++        if (mounted) setState(() => _notStarted = true);
++    }
++  }
++
++  /// Sends what the page said to the server (Ayn → Errors), best effort.
++  Future<void> _report() async {
++    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
++    try {
++      final request = await client.postUrl(_server.replace(path: '/api/telemetry', query: null));
++      request.headers.contentType = ContentType.json;
++      request.write(jsonEncode({
++        'kind': 'error',
++        'source': 'app-start',
++        'app': 'posapp',
++        'message': 'NazadPOS ${AppVersion.current}: the till did not start (step $_recovery)',
++        'detail': _diagnostics.join('\n'),
++        'page': _short(await _controller.currentUrl()),
++      }));
++      final response = await request.close().timeout(const Duration(seconds: 6));
++      await response.drain<void>();
++    } catch (_) {
++      /* Offline: the screen still shows it. */
++    } finally {
++      client.close(force: true);
++    }
++  }
++
++  void _restart({required bool direct}) {
++    setState(() {
++      _notStarted = false;
++      _recovery = direct ? 2 : 0;
++      _diagnostics.clear();
++    });
++    _controller.loadRequest(direct ? _server : _home);
++    _armWatchdog(const Duration(seconds: 30));
++  }
++
+   /// "Change server" is for whoever installs the till, not the cashier: it
+   /// asks for the admin PIN first (set on the setup screen; AppConfig.
+   /// defaultAdminPin until then). A cashier who could repoint the till could
+@@ -268,6 +396,19 @@ class _WebShellState extends State<WebShell> {
+                   detail: _error!,
+                   onRetry: _retry,
+                   onAdmin: _askPinThenChangeServer,
++                )
++              else if (_notStarted)
++                _OfflineView(
++                  strings: ShellStrings.of(_lang),
++                  serverUrl: widget.serverUrl,
++                  detail: 'NazadPOS ${AppVersion.current}\n${_diagnostics.take(6).join('\n')}',
++                  title: ShellStrings.of(_lang).startTitle,
++                  body: ShellStrings.of(_lang).startBody,
++                  icon: Icons.report_problem_outlined,
++                  onRetry: () => _restart(direct: false),
++                  onSecondary: () => _restart(direct: true),
++                  secondaryLabel: ShellStrings.of(_lang).openDirect,
++                  onAdmin: _askPinThenChangeServer,
+                 ),
+             ],
+           ),
+@@ -290,6 +431,11 @@ class _OfflineView extends StatelessWidget {
+     required this.detail,
+     required this.onRetry,
+     required this.onAdmin,
++    this.title,
++    this.body,
++    this.icon = Icons.cloud_off,
++    this.onSecondary,
++    this.secondaryLabel,
+   });
+ 
+   final ShellStrings strings;
+@@ -297,6 +443,11 @@ class _OfflineView extends StatelessWidget {
+   final String detail;
+   final VoidCallback onRetry;
+   final VoidCallback onAdmin;
++  final String? title;
++  final String? body;
++  final IconData icon;
++  final VoidCallback? onSecondary;
++  final String? secondaryLabel;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -318,7 +469,7 @@ class _OfflineView extends StatelessWidget {
+                     child: Padding(
+                       padding: const EdgeInsets.all(8),
+                       child: Icon(
+-                        Icons.cloud_off,
++                        icon,
+                         size: 56,
+                         color: theme.colorScheme.error,
+                       ),
+@@ -326,13 +477,13 @@ class _OfflineView extends StatelessWidget {
+                   ),
+                   const SizedBox(height: 8),
+                   Text(
+-                    strings.offlineTitle,
++                    title ?? strings.offlineTitle,
+                     style: theme.textTheme.titleLarge,
+                     textAlign: TextAlign.center,
+                   ),
+                   const SizedBox(height: 8),
+                   Text(
+-                    strings.offlineBody,
++                    body ?? strings.offlineBody,
+                     textAlign: TextAlign.center,
+                     style: theme.textTheme.bodyMedium,
+                   ),
+@@ -354,6 +505,17 @@ class _OfflineView extends StatelessWidget {
+                       minimumSize: const Size.fromHeight(48),
+                     ),
+                   ),
++                  if (onSecondary != null) ...[
++                    const SizedBox(height: 8),
++                    OutlinedButton.icon(
++                      onPressed: onSecondary,
++                      icon: const Icon(Icons.public),
++                      label: Text(secondaryLabel ?? ''),
++                      style: OutlinedButton.styleFrom(
++                        minimumSize: const Size.fromHeight(48),
++                      ),
++                    ),
++                  ],
+                   const SizedBox(height: 16),
+                   Text(
+                     strings.adminHint,
+diff --git a/lib/shell_strings.dart b/lib/shell_strings.dart
+index 36362eb..b3daafa 100644
+--- a/lib/shell_strings.dart
++++ b/lib/shell_strings.dart
+@@ -22,6 +22,14 @@ class ShellStrings {
+     'Check the internet connection on this device, then try again. Orders saved on this device are kept.',
+   );
+   String get tryAgain => _t('إعادة المحاولة', 'Try again');
++  String get startTitle =>
++      _t('لم تبدأ نقطة البيع', 'The till did not start');
++  String get startBody => _t(
++    'حاولنا تحميلها من جديد ومن الخادم مباشرة. أعد المحاولة، وإذا تكرر ذلك أرسل هذه الشاشة إلى الدعم. الطلبات المحفوظة على الجهاز لن تضيع.',
++    'We tried loading it again, and straight from the server. Try again; if it keeps happening, send this screen to support. Orders saved on this device are kept.',
++  );
++  String get openDirect =>
++      _t('فتح من الخادم مباشرة', 'Open straight from the server');
+   String get adminHint => _t(
+     'للمسؤول: اضغط مطولًا على الأيقونة لتغيير الخادم.',
+     'Admin: long-press the icon to change the server.',
+diff --git a/pubspec.yaml b/pubspec.yaml
+index c036ec2..f265722 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.1+231
++version: 2.3.2+232
+ 
+ environment:
+   sdk: ^3.13.5
+@@ -56,6 +56,9 @@ dependency_overrides:
+ dev_dependencies:
+   flutter_test:
+     sdk: flutter
++  # The gateway test keeps its files in a temporary folder.
++  path_provider_platform_interface: any
++  plugin_platform_interface: any
+ 
+   # The "flutter_lints" package below contains a set of recommended lints to
+   # encourage good coding practices. The lint set provided by the package is
+diff --git a/test/gateway_test.dart b/test/gateway_test.dart
+new file mode 100644
+index 0000000..37b912d
+--- /dev/null
++++ b/test/gateway_test.dart
+@@ -0,0 +1,98 @@
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:nazad_pos/gateway/local_gateway.dart';
++import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
++import 'package:plugin_platform_interface/plugin_platform_interface.dart';
++
++/// The app's files go to a temporary folder instead of the phone's.
++class _Paths extends PathProviderPlatform with MockPlatformInterfaceMixin {
++  _Paths(this.dir);
++  final String dir;
++  @override
++  Future<String?> getApplicationSupportPath() async => dir;
++}
++
++/// A tiny POS server: the page, one module script and one style sheet.
++Future<HttpServer> _server() async {
++  final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
++  s.listen((r) async {
++    final p = r.uri.path;
++    if (p.endsWith('.js')) {
++      r.response.headers.contentType = ContentType('application', 'javascript', charset: 'utf-8');
++      r.response.write("document.getElementById('root').textContent='till';");
++    } else if (p.endsWith('.css')) {
++      r.response.headers.contentType = ContentType('text', 'css');
++      r.response.write('body{margin:0}');
++    } else {
++      r.response.headers.contentType = ContentType.html;
++      r.response.write('<!doctype html><div id="root"></div>'
++          '<script type="module" src="/assets/index-abc123.js"></script>'
++          '<link rel="stylesheet" href="/assets/index-def456.css">');
++    }
++    await r.response.close();
++  });
++  return s;
++}
++
++Future<HttpClientResponse> _get(Uri base, String path, {String accept = '*/*'}) async {
++  final c = HttpClient();
++  final req = await c.getUrl(base.replace(path: path));
++  req.headers.set(HttpHeaders.acceptHeader, accept);
++  return req.close();
++}
++
++void main() {
++  test('scripts and styles get their type from the file name', () {
++    expect(LocalGateway.typeFor('/assets/a-1.js', 'application/octet-stream'), startsWith('text/javascript'));
++    expect(LocalGateway.typeFor('/assets/a-1.js', null), startsWith('text/javascript'));
++    expect(LocalGateway.typeFor('/assets/a-1.css', ''), startsWith('text/css'));
++    expect(LocalGateway.typeFor('/index.html', 'application/octet-stream'), startsWith('text/html'));
++    expect(LocalGateway.typeFor('/login', 'text/html; charset=utf-8'), 'text/html; charset=utf-8');
++    expect(LocalGateway.typeFor('/robots', null), 'application/octet-stream');
++  });
++
++  test('relaunch after the app was closed mid-download still serves the script as JavaScript (SUNMI V2, 2.3.1)', () async {
++    final tmp = await Directory.systemTemp.createTemp('gw');
++    PathProviderPlatform.instance = _Paths(tmp.path);
++    final server = await _server();
++    final remote = Uri.parse('http://127.0.0.1:${server.port}');
++
++    var gw = await LocalGateway.start(remote);
++    final page = await _get(gw.local, '/', accept: 'text/html');
++    expect(page.statusCode, 200);
++    await page.drain<void>();
++    final js = await _get(gw.local, '/assets/index-abc123.js');
++    expect(js.headers.contentType?.mimeType, 'text/javascript');
++    await js.drain<void>();
++    await Future<void>.delayed(const Duration(milliseconds: 300));
++
++    /* The app was closed between the file and its type, and one file was cut short. */
++    final kept = Directory('${tmp.path}/shell').listSync(recursive: true).whereType<File>().toList();
++    for (final f in kept.where((f) => f.path.endsWith('.js.type'))) {
++      f.deleteSync();
++    }
++    for (final f in kept.where((f) => f.path.endsWith('.css'))) {
++      f.writeAsBytesSync([]);
++    }
++
++    /* Relaunch. */
++    await gw.stop();
++    gw = await LocalGateway.start(remote);
++    final again = await _get(gw.local, '/assets/index-abc123.js');
++    expect(again.statusCode, 200);
++    expect(again.headers.contentType?.mimeType, 'text/javascript', reason: 'a module script served as octet-stream leaves the till blank');
++    await again.drain<void>();
++    final css = await _get(gw.local, '/assets/index-def456.css');
++    expect(css.statusCode, 200);
++    final body = await css.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
++    expect(body, isNotEmpty, reason: 'an empty kept file is fetched again');
++
++    /* Clearing forgets every kept file. */
++    await gw.clear();
++    expect(Directory('${tmp.path}/shell').listSync(recursive: true).whereType<File>(), isEmpty);
++    await gw.stop();
++    await server.close(force: true);
++    await tmp.delete(recursive: true);
++  });
++}
 -- 
 2.43.0
 
