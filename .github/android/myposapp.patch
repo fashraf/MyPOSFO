@@ -1,7 +1,7 @@
 From 90c144c6c8d9c1f0800d97b8f9fbe982b09fb147 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 1/8] chore: server addresses by domain, http only where
+Subject: [PATCH 1/9] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,7 +230,7 @@ index bbb437e..b3fd659 100644
 From d55ed99013dcb8f089ded60ff67992951c123a53 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 2/8] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
+Subject: [PATCH 2/9] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
  =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
  =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -514,7 +514,7 @@ index b3fd659..382f0ea 100644
 From 013e2e5cc9a6a4f6d378f3892c5a2ca7dec8f05d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 3/8] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
+Subject: [PATCH 3/9] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
  =?UTF-8?q?reen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20build?=
  =?UTF-8?q?s=20(smaller,=20faster)?=
 MIME-Version: 1.0
@@ -726,7 +726,7 @@ index de25078..3628663 100644
 From 03c0376c965af3f846f09520db97b64745246994 Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 4/8] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
+Subject: [PATCH 4/9] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
  =?UTF-8?q?instead=20of=20closing=20when=20the=20page=20renderer=20is=20ki?=
  =?UTF-8?q?lled=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
@@ -25656,7 +25656,7 @@ index 0000000..7b61e5c
 From 420ea68ccf06376563bb8b3b57b938dc1cffcc00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 5/8] feat: Nazad logo, order feedback, faster SUNMI printing,
+Subject: [PATCH 5/9] feat: Nazad logo, order feedback, faster SUNMI printing,
  APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
@@ -30687,7 +30687,7 @@ index 9524f67..def9cc2 100644
 From d3a16068027647da1f330911817ff2e94ad5f8e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 6/8] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
+Subject: [PATCH 6/9] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
  =?UTF-8?q?ogo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm32?=
  =?UTF-8?q?=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
@@ -31560,7 +31560,7 @@ index 1d5858f..45eb90b 100644
 From c769cabd28151226970064b950433ef9d91c0bc1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 16 Dec 2026 10:42:47 +0300
-Subject: [PATCH 7/8] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
+Subject: [PATCH 7/9] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
  =?UTF-8?q?=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
  =?UTF-8?q?=2003);=20report=20paper=20width?=
 MIME-Version: 1.0
@@ -31762,7 +31762,7 @@ index def9cc2..01c2db6 100644
 From 3b79eedd95072d34fab4b1099c272736dcefb286 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 18 Dec 2026 05:23:30 +0300
-Subject: [PATCH 8/8] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20st?=
+Subject: [PATCH 8/9] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20st?=
  =?UTF-8?q?art=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names,?=
  =?UTF-8?q?=20type=20kept=20before=20the=20file,=20empty=20kept=20files=20?=
  =?UTF-8?q?refetched,=20compressed=20answers=20never=20kept;=20start-up=20?=
@@ -32374,6 +32374,216 @@ index 0000000..37b912d
 +    await tmp.delete(recursive: true);
 +  });
 +}
+-- 
+2.43.0
+
+
+From 4dd040661b35e39871a7fee7a6bbcf0f73307510 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 11:28:16 +0300
+Subject: [PATCH 9/9] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20til?=
+ =?UTF-8?q?l=20ships=20inside=20the=20APK=20(assets/web)=20and=20opens=20f?=
+ =?UTF-8?q?rom=20it=20when=20the=20server=20cannot=20be=20reached=20(fresh?=
+ =?UTF-8?q?=20install,=20no=20internet,=20broken=20first=20download);=20re?=
+ =?UTF-8?q?lease=20signing=20from=20CI=20secrets?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ assets/web/README.txt          |  1 +
+ assets/web/assets/README.txt   |  1 +
+ lib/app_version.dart           |  2 +-
+ lib/gateway/local_gateway.dart | 31 ++++++++++++++++++++++++---
+ pubspec.yaml                   |  6 +++++-
+ test/gateway_test.dart         | 39 ++++++++++++++++++++++++++++++++++
+ 6 files changed, 75 insertions(+), 5 deletions(-)
+ create mode 100644 assets/web/README.txt
+ create mode 100644 assets/web/assets/README.txt
+
+diff --git a/assets/web/README.txt b/assets/web/README.txt
+new file mode 100644
+index 0000000..25e1225
+--- /dev/null
++++ b/assets/web/README.txt
+@@ -0,0 +1 @@
++POSMAIN build copied here by CI (MyPOSFO .github/workflows/android-app.yml). Served by lib/gateway/local_gateway.dart when the server cannot be reached.
+diff --git a/assets/web/assets/README.txt b/assets/web/assets/README.txt
+new file mode 100644
+index 0000000..25e1225
+--- /dev/null
++++ b/assets/web/assets/README.txt
+@@ -0,0 +1 @@
++POSMAIN build copied here by CI (MyPOSFO .github/workflows/android-app.yml). Served by lib/gateway/local_gateway.dart when the server cannot be reached.
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+index d41daa3..aaab021 100644
+--- a/lib/app_version.dart
++++ b/lib/app_version.dart
+@@ -8,7 +8,7 @@ import 'dart:io';
+ /// (`minMobileApp` from GET /api/version); an older app is asked to update. The check never blocks selling: with
+ /// no connection it is skipped, and the cashier can always continue.
+ class AppVersion {
+-  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.2');
++  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.3');
+ 
+   /// -1 when [a] is older than [b], 0 when equal, 1 when newer. Missing parts count as 0.
+   static int compare(String a, String b) {
+diff --git a/lib/gateway/local_gateway.dart b/lib/gateway/local_gateway.dart
+index 3914154..61025c5 100644
+--- a/lib/gateway/local_gateway.dart
++++ b/lib/gateway/local_gateway.dart
+@@ -4,6 +4,7 @@ import 'dart:io';
+ import 'dart:typed_data';
+ 
+ import 'package:flutter/foundation.dart';
++import 'package:flutter/services.dart';
+ import 'package:path_provider/path_provider.dart';
+ 
+ /// The till, served from the phone, so it starts without internet.
+@@ -19,6 +20,11 @@ import 'package:path_provider/path_provider.dart';
+ ///     (including screens not opened yet) is fetched in the background, so
+ ///     the whole till works offline, not only the screens already visited.
+ ///
++/// A copy of the till also ships inside the APK (assets/web, built by CI from
++/// the same commit as the server). A new phone with no internet, or a first
++/// download that broke, still opens the sign-in screen; once the server
++/// answers, its newer page wins and is kept as above.
++///
+ /// The API is never kept here: sales, prices and stock are the server's, and
+ /// the till keeps its own offline copies where it can say how old they are.
+ /// With no server an API request fails as a network error, at once, so the
+@@ -38,6 +44,24 @@ class LocalGateway {
+ 
+   static LocalGateway? _current;
+ 
++  /// The copy of the till inside the APK (null when this build has none).
++  /// Replaceable in tests.
++  static Future<Uint8List?> Function(String path) bundled = _fromApk;
++
++  static Future<Uint8List?> _fromApk(String path) async {
++    try {
++      final data = await rootBundle.load('assets/web$path');
++      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
++    } catch (_) {
++      return null;
++    }
++  }
++
++  static Future<_Kept?> _inApk(String path) async {
++    final bytes = await bundled(path);
++    return bytes == null || bytes.isEmpty ? null : _Kept(typeFor(path, null), bytes);
++  }
++
+   final HttpServer _server;
+ 
+   /// The POS server, e.g. https://pos.wateeq.com.
+@@ -177,7 +201,8 @@ class LocalGateway {
+     final key = isPage ? '/index.html' : path;
+ 
+     if (isAsset) {
+-      final kept = await _read(key);
++      /* Named by their content: a kept copy, or the APK's own, is the same file. */
++      final kept = await _read(key) ?? await _inApk(key);
+       if (kept != null) return _send(request, kept, immutable: true);
+     }
+ 
+@@ -205,7 +230,7 @@ class LocalGateway {
+       debugPrint('Gateway offline for $path: $error');
+     }
+ 
+-    final body = fresh ?? await _read(key);
++    final body = fresh ?? await _read(key) ?? await _inApk(key);
+     if (body == null) {
+       /* Never loaded online on this phone: nothing to offer. The WebView
+          reports the failure and the app shows its offline page. */
+@@ -330,7 +355,7 @@ class LocalGateway {
+         for (final match in _assetRef.allMatches(queue.removeLast())) {
+           final path = '/${match.group(0)}';
+           if (!wanted.add(path)) continue;
+-          var kept = await _read(path);
++          var kept = await _read(path) ?? await _inApk(path);
+           if (kept == null) {
+             final got = await _fetch(Uri(path: path));
+             if (got.$2 == null || got.$2!.encoding != null) continue;
+diff --git a/pubspec.yaml b/pubspec.yaml
+index f265722..42b9976 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.2+232
++version: 2.3.3+233
+ 
+ environment:
+   sdk: ^3.13.5
+@@ -81,6 +81,10 @@ flutter:
+   # The Nazad mark on the app's own screens (setup).
+   assets:
+     - assets/nazad_logo.png
++    # The till itself (POSMAIN's built files), so the app opens with no internet and on a fresh install.
++    # CI fills these from MyPOSFO; a local build without them works as before (server only).
++    - assets/web/
++    - assets/web/assets/
+ 
+   # To add assets to your application, add an assets section, like this:
+   # assets:
+diff --git a/test/gateway_test.dart b/test/gateway_test.dart
+index 37b912d..8e7defa 100644
+--- a/test/gateway_test.dart
++++ b/test/gateway_test.dart
+@@ -1,4 +1,6 @@
++import 'dart:convert';
+ import 'dart:io';
++import 'dart:typed_data';
+ 
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:nazad_pos/gateway/local_gateway.dart';
+@@ -95,4 +97,41 @@ void main() {
+     await server.close(force: true);
+     await tmp.delete(recursive: true);
+   });
++  test('a fresh install with no server opens the copy inside the APK (SUNMI V2 retest, 2.3.2)', () async {
++    final tmp = await Directory.systemTemp.createTemp('gw');
++    PathProviderPlatform.instance = _Paths(tmp.path);
++    final inApk = <String, String>{
++      '/index.html': '<!doctype html><div id="root"></div><script type="module" src="/assets/index-apk1.js"></script>',
++      '/assets/index-apk1.js': "document.getElementById('root').textContent='till';",
++    };
++    LocalGateway.bundled = (path) async => inApk[path] == null ? null : Uint8List.fromList(utf8.encode(inApk[path]!));
++
++    /* A server address that does not answer (nothing listens there). */
++    final dead = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
++    final remote = Uri.parse('http://127.0.0.1:${dead.port}');
++    await dead.close();
++
++    final gw = await LocalGateway.start(remote);
++    final page = await _get(gw.local, '/login', accept: 'text/html');
++    expect(page.statusCode, 200, reason: 'offline first start: the page comes from the APK');
++    expect(await page.transform(utf8.decoder).join(), contains('index-apk1.js'));
++    final js = await _get(gw.local, '/assets/index-apk1.js');
++    expect(js.statusCode, 200);
++    expect(js.headers.contentType?.mimeType, 'text/javascript');
++    await js.drain<void>();
++    final missing = await _get(gw.local, '/assets/not-there.js');
++    expect(missing.statusCode, isNot(200));
++    await missing.drain<void>();
++    await gw.stop();
++
++    /* Online, the server's newer page wins over the APK's. */
++    final server = await _server();
++    final gw2 = await LocalGateway.start(Uri.parse('http://127.0.0.1:${server.port}'));
++    final online = await _get(gw2.local, '/', accept: 'text/html');
++    expect(await online.transform(utf8.decoder).join(), contains('index-abc123.js'));
++    await gw2.stop();
++    await server.close(force: true);
++    LocalGateway.bundled = (_) async => null;
++    await tmp.delete(recursive: true);
++  });
+ }
 -- 
 2.43.0
 

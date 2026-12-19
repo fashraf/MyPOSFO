@@ -1,11 +1,21 @@
-# Builds the Nazad POS Android app (fashraf/MyPOSAPP) for testing. Runs only from the ci/android-app branch.
-# The APK is signed with the debug key (no release keystore in CI): install it on a test phone, not the Play Store.
+# Builds the Nazad POS Android app (fashraf/MyPOSAPP). Runs only from the ci/android-app branch.
+# Signing: with the secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS every build is signed
+# with the same release key, so a till updates in place (no uninstall, offline orders kept). The variable
+# ANDROID_CERT_SHA256 pins that key: a build signed with anything else fails here instead of failing on the till.
+# Without the secrets the APK is debug-signed with a new key per run (test phones only; uninstall before each update).
+# The APK also carries POSMAIN's built files (develop, or main for production) so it opens with no internet.
 name: Build Android app (test)
 
 on:
   push:
     branches: [ci/android-app]
   workflow_dispatch:
+    inputs:
+      server:
+        description: Which server the app opens
+        type: choice
+        options: [staging, production]
+        default: staging
 
 permissions:
   contents: write
@@ -22,19 +32,55 @@ jobs:
         with:
           repository: fashraf/MyPOSAPP
           path: app
-      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.2)
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.server == 'production' && 'main' || 'develop' }}
+          path: web
+      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.3)
         working-directory: app
         run: |
           git config user.email ci@example.invalid && git config user.name ci
           git am ../fo/.github/android/myposapp.patch && grep -m1 "^version:" pubspec.yaml
-      - name: Which address answers (staging)
+      - name: Which address answers
         id: url
         run: |
+          if [ "${{ inputs.server }}" = "production" ]; then
+            u="${{ vars.POS_URL_PRODUCTION }}"
+            [ -n "$u" ] || { echo "::error::Set the repository variable POS_URL_PRODUCTION (e.g. https://pos.example.sa)"; exit 1; }
+            echo "pos_url=$u" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           for u in https://pos.wateeq.com http://pos.wateeq.com; do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$u/health" || true)
             echo "$u/health -> $code"
             if [ "$code" = "200" ]; then echo "pos_url=$u" >> "$GITHUB_OUTPUT"; break; fi
           done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the till the APK carries (POSMAIN, same settings as the server)
+        working-directory: web
+        run: |
+          npm ci
+          VITE_DATA_SOURCE=${{ inputs.server == 'production' && (vars.FO_DATA_SOURCE_PRODUCTION || 'hybrid') || (vars.FO_DATA_SOURCE || 'hybrid') }} \
+            VITE_DEMO_TOOLS=false VITE_APP_VERSION=apk-$(git rev-parse --short HEAD) npm run build
+          rm -f dist/sw.js
+          mkdir -p ../app/assets/web/assets
+          cp dist/*.* ../app/assets/web/ && cp dist/assets/* ../app/assets/web/assets/
+          du -sh ../app/assets/web
+      - name: Release key (same for every build)
+        id: sign
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::warning::No release key in the secrets: this APK is debug-signed and cannot update an installed one."
+            echo "signed=debug" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          printf %s "$KS" | base64 -d > app/android/app/release.jks
+          { echo "storeFile=release.jks"; echo "storePassword=$KS_PW"; echo "keyAlias=$KS_ALIAS"; echo "keyPassword=$KS_PW"; } > app/android/key.properties
+          echo "signed=release" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -59,6 +105,17 @@ jobs:
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "../NazadPOS-$V-arm32-32bit-SUNMI.apk"
           du -h ../NazadPOS-*.apk
           ls -la ..
+      - name: Check the signing key
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in NazadPOS-*.apk; do
+            fp=$("$BT/apksigner" verify --print-certs "$f" | grep -m1 'SHA-256 digest' | sed 's/.*: //')
+            echo "$f signed by $fp"
+            if [ "${{ steps.sign.outputs.signed }}" = "release" ] && [ -n "${{ vars.ANDROID_CERT_SHA256 }}" ] && [ "$fp" != "${{ vars.ANDROID_CERT_SHA256 }}" ]; then
+              echo "::error::$f is not signed with the release key (${{ vars.ANDROID_CERT_SHA256 }}): tills could not update to it."; exit 1
+            fi
+          done
+          rm -f app/android/app/release.jks app/android/key.properties
       - uses: actions/upload-artifact@v4
         with:
           name: NazadPOS-android-test
@@ -69,8 +126,8 @@ jobs:
       - name: Publish the APK on the android-apk branch (direct download link for test phones)
         run: |
           mkdir pub && cp NazadPOS-*.apk pub/ && cp NazadPOS-*-arm64-64bit.apk pub/NazadPOS-latest-arm64.apk && cp NazadPOS-*-arm32-32bit-SUNMI.apk pub/NazadPOS-latest-sunmi.apk && (cd pub && du -h *.apk > SIZES.txt) && cd pub
-          printf 'Nazad POS test build (debug-signed). Server: %s. Built from MyPOSAPP %s at %s.\n' \
-            "${{ steps.url.outputs.pos_url }}" "$(git -C ../app rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > README.txt
+          printf 'Nazad POS build (%s-signed). Server: %s. Built from MyPOSAPP %s and POSMAIN %s at %s.\n' \
+            "${{ steps.sign.outputs.signed }}" "${{ steps.url.outputs.pos_url }}" "$(git -C ../app rev-parse --short HEAD)" "$(git -C ../web rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > README.txt
           git init -q -b android-apk && git config user.email ci@example.invalid && git config user.name ci
           git add . && git commit -qm "Nazad POS test APK"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-apk
