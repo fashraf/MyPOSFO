@@ -18,7 +18,13 @@ from .common import Check, Result
 DIAG = "SUNMI V2 login diagnosis 2026-12-16 (Nazad POS 2.3.1)"
 V2 = "SUNMI V2 defect report 2026-12-15 (Nazad POS 2.3.0)"
 ASK = "Request 2026-12-18 (Fahad)"
-APP_UA = " NazadPOSApp/2.3.2"
+RT = "SUNMI V2 retest 2026-12-19 (Nazad POS 2.3.2, WebView 119)"
+APP_UA = " NazadPOSApp/2.3.3"
+# What the app adds to the page before it loads (MyPOSAPP lib/bridge/native_bridge.dart), answering like the app does.
+# Without it the page never takes its app-only paths, which is how the 2.3.2 start error got past this check.
+APP_BRIDGE = """(() => { window.__bridgeAsked = []; window.PosAppBridge = { postMessage(raw) { const m = JSON.parse(raw); window.__bridgeAsked.push(m.type);
+  const data = m.type === 'deviceInfo' ? { manufacturer: 'SUNMI', model: 'V2', appVersion: '2.3.3', sunmi: true, printer: null, printLayout: true, paperDots: 384 } : {};
+  setTimeout(() => window.PosAppBridgeResult && window.PosAppBridgeResult(m.id, true, null, data), 5); } }; })();"""
 
 # id → (check, kind, source)
 REG: dict[str, tuple[Check, str, str]] = {}
@@ -42,6 +48,19 @@ issue("REP-MAJ-03", "Major", "Device", "Blank screen after relaunch on the SUNMI
       "SUNMI V2: uninstall, install NazadPOS 2.3.2+, open, wait, reopen (twice).", "Sign-in form on every start; if not, the app shows "
       "'The till did not start' with its reason (also in Ayn → Errors).",
       "App · lib/gateway/local_gateway.dart, lib/screens/web_shell.dart (watchdog)", "device", f"{DIAG}, steps 1–2")
+issue("REP-MAJ-08", "Major", "Frontend", "The app stops at start with a script error (Cannot access … before initialization)",
+      "With the app's bridge on the page (as the APK adds it), sign-in draws with no script error, the till asks the app "
+      "for its device details, and a relaunch opens again",
+      "Open /login as the app does: its user agent and window.PosAppBridge, phone size; reload.", "Sign-in form, no script errors, on both starts.",
+      "FO · src/lib/nativeApp.ts and src/lib/deviceInfo.ts (import loop: nativeApp → printDefaults → apiClient → deviceInfo)", "staging", f"{RT}, page 2")
+issue("REP-MAJ-09", "Major", "Device", "Updating the app fails: ‘signatures do not match’",
+      "Device retest: install the new APK over the previous one (no uninstall); a saved test order is still there",
+      "SUNMI V2 with 2.3.3 and one order saved offline: install 2.3.4+ over it, open.", "Android updates in place; the order is still there (then syncs).",
+      "MyPOSFO · .github/workflows/android-app.yml (one release key, secrets ANDROID_KEYSTORE…)", "device", f"{RT}, page 3")
+issue("REP-MAJ-10", "Major", "Device", "A fresh till cannot reach sign-in",
+      "Device retest: factory-reset SUNMI V2, install the APK with no network after the install: the till opens from the copy inside the APK",
+      "Reset V2, update WebView (see the provisioning guide), install the APK, open with Wi-Fi off, then on.", "Sign-in form offline; sign-in works once online.",
+      "App · lib/gateway/local_gateway.dart (bundled copy), assets/web/", "device", f"{RT}, page 1")
 issue("REP-MOD-01", "Moderate", "Frontend", "‘Resend code’ can be pressed at once (no 30 s countdown)",
       "The code screen counts down 30 s before ‘Resend code’ appears",
       "Sign in with email and password; look at the code screen.", "“Resend code in 0:29…”, then the button.",
@@ -112,6 +131,7 @@ class Run:
         c = browser.new_context(viewport={"width": 360, "height": 720}, is_mobile=True, has_touch=True)
         ua = c.new_page().evaluate("navigator.userAgent"); c.close()
         c = browser.new_context(viewport={"width": 360, "height": 720}, is_mobile=True, has_touch=True, user_agent=ua + APP_UA)
+        c.add_init_script(APP_BRIDGE)
         page = c.new_page(); errors = []
         page.on("pageerror", lambda e: errors.append(str(e)[:160]))
 
@@ -124,6 +144,21 @@ class Run:
             self.add("REP-MAJ-01", "fail" if errors else "pass",
                      (f"Sign-in drew in {secs:.1f} s, but the page raised: " + "; ".join(errors[:2])) if errors else f"Sign-in form drew in {secs:.1f} s with the app's user agent.", page)
         self.guard("REP-MAJ-01", app_start, page)
+
+        def app_relaunch():
+            first = list(errors)
+            asked = page.evaluate("() => window.__bridgeAsked || []")
+            page.wait_for_timeout(1500); asked = page.evaluate("() => window.__bridgeAsked || []")
+            page.reload(timeout=30000)
+            page.locator("input").first.wait_for(timeout=10000)
+            again = errors[len(first):]
+            bad = first + again
+            if bad:
+                return self.add("REP-MAJ-08", "fail", "Script error with the app's bridge: " + "; ".join(bad[:2]), page)
+            if "deviceInfo" not in asked:
+                return self.add("REP-MAJ-08", "fail", f"The till never asked the app for its details (asked: {asked}).", page)
+            self.add("REP-MAJ-08", "pass", "With the app's bridge: sign-in on start and on relaunch, no script errors, device details asked.", page)
+        self.guard("REP-MAJ-08", app_relaunch, page)
 
         def files():
             req = urllib.request.Request(self.base + "/", headers={"Accept": "text/html", "Accept-Encoding": "identity", "User-Agent": ua + APP_UA})

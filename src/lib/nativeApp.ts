@@ -7,7 +7,6 @@
  * window.PosAppBridgeResult(id, ok, error, data).
  */
 import { qrSize } from './escpos';
-import { receiptQrSize } from '@/services/printDefaults';
 import { logActivity } from './appActivity';
 import { measureLayout, type PrintLayout } from './printLayout';
 
@@ -66,6 +65,9 @@ export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4'
     try {
       /* The head's width in dots (app 2.3.1 says; a SUNMI V2 is 58 mm = 384) and the QR size wanted on it. */
       const dots = dev.paperDots ?? (paperSize === '80mm' ? 576 : 384);
+      /* Loaded here, not at the top: printDefaults → apiClient → deviceInfo → this file was an import loop that broke
+         the app's start ("Cannot access … before initialization", SUNMI V2 retest 2026-12-19). */
+      const { receiptQrSize } = await import('@/services/printDefaults');
       const qrDots = qrSize(dots >= 576 ? 80 : 58, await receiptQrSize(null));
       const layout = lastLayout?.html === html ? lastLayout.layout : await measureLayout(html, { dots, qrDots });
       lastLayout = { html, layout };

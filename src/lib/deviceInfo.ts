@@ -3,7 +3,11 @@ import { appDeviceInfo } from '@/lib/nativeApp';
 
 /* Inside the app, the exact maker and model come from the app (browsers now hide the model in the user agent). */
 let fromApp: { model: string; appVersion: string; sunmi: boolean } | null = null;
-void appDeviceInfo().then((i) => { if (i) fromApp = { model: `${i.manufacturer} ${i.model}`.trim(), appVersion: i.appVersion, sunmi: i.sunmi }; });
+/* Asked after every module has loaded, never while this file is being imported: doing it at import time read the
+   bridge's cache before nativeApp.ts had created it and stopped the app at start (SUNMI V2 retest 2026-12-19). */
+setTimeout(() => {
+  void appDeviceInfo().then((i) => { if (i) fromApp = { model: `${i.manufacturer} ${i.model}`.trim(), appVersion: i.appVersion, sunmi: i.sunmi }; });
+}, 0);
 
 /**
  * Who this device is: a stable id kept on the device, whether it is the Nazad POS app or a browser, the model,
