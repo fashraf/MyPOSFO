@@ -10,10 +10,26 @@
   },
   "REP-MAJ-03": {
     "result": "retest",
-    "fixedIn": "app 2.3.2",
-    "date": "2026-12-16",
-    "by": "QA (login diagnosis)",
-    "build": "2.3.1 (1231)",
-    "note": "blank screen after relaunch."
+    "fixedIn": "app 2.3.3",
+    "date": "2026-12-19",
+    "by": "QA (2.3.2 retest)",
+    "build": "2.3.2 (1232)",
+    "note": "'The till did not start' — script error at start (REP-MAJ-08), fixed in the web app; the APK now also carries its own copy."
+  },
+  "REP-MAJ-09": {
+    "result": "retest",
+    "fixedIn": "app 2.3.3 (first build with the fixed release key; the in-place update is proven from 2.3.3 to the next build)",
+    "date": "2026-12-19",
+    "by": "QA (2.3.2 retest)",
+    "build": "2.3.1 → 2.3.2",
+    "note": "INSTALL_FAILED_UPDATE_INCOMPATIBLE: each build had its own key."
+  },
+  "REP-MAJ-10": {
+    "result": "retest",
+    "fixedIn": "app 2.3.3",
+    "date": "2026-12-19",
+    "by": "QA (2.3.2 retest)",
+    "build": "2.3.2 (1232)",
+    "note": "factory-reset V2, WebView 119: could not reach sign-in."
   }
 }
