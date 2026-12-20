@@ -19,6 +19,7 @@ DIAG = "SUNMI V2 login diagnosis 2026-12-16 (Nazad POS 2.3.1)"
 V2 = "SUNMI V2 defect report 2026-12-15 (Nazad POS 2.3.0)"
 ASK = "Request 2026-12-18 (Fahad)"
 RT = "SUNMI V2 retest 2026-12-19 (Nazad POS 2.3.2, WebView 119)"
+RT3 = "SUNMI V2 issues 2026-12-19 (Nazad POS 2.3.3, build 1233)"
 APP_UA = " NazadPOSApp/2.3.3"
 # What the app adds to the page before it loads (MyPOSAPP lib/bridge/native_bridge.dart), answering like the app does.
 # Without it the page never takes its app-only paths, which is how the 2.3.2 start error got past this check.
@@ -61,6 +62,27 @@ issue("REP-MAJ-10", "Major", "Device", "A fresh till cannot reach sign-in",
       "Device retest: factory-reset SUNMI V2, install the APK with no network after the install: the till opens from the copy inside the APK",
       "Reset V2, update WebView (see the provisioning guide), install the APK, open with Wi-Fi off, then on.", "Sign-in form offline; sign-in works once online.",
       "App · lib/gateway/local_gateway.dart (bundled copy), assets/web/", "device", f"{RT}, page 1")
+issue("REP-MAJ-11", "Major", "Frontend", "‘This session’ shows the whole history until Business day is opened",
+      "While the current session is not known yet: loading on the switch and — in the totals; once known: its number, and "
+      "the invoice count is that session's (All history shows more)",
+      "Fresh install, a session already open: sign in, open Invoices before Business day.", "Loading first, then session 1002's own totals (24 invoices, SAR 120), same as the list.",
+      "FO · src/services/sessionScope.ts (unknown session counted as no filter), src/pages/SalesPage.tsx", "build", f"{RT3}, issue 01")
+issue("REP-MAJ-12", "Major", "Device", "Coloured blocks over the terms of use",
+      "Device retest: open Terms of use at sign-in (English, then after a restart): every point and Close readable at once",
+      "SUNMI V2, sign-in page, English, Terms of use; close; restart; again.", "All text and Close readable without scrolling.",
+      "App · lib/screens/web_shell.dart (hybrid composition: Android draws the WebView itself)", "device", f"{RT3}, issue 02")
+issue("REP-MOD-05", "Moderate", "Frontend", "The welcome tour opens on top of the required terms",
+      "First sign-in with terms to accept and the tour due: the tour does not open until the terms are accepted, then it does",
+      "Fresh install, sign in with a user who has not accepted the terms.", "Terms panel alone; the tour after Accept.",
+      "FO · src/features/legal/termsPending.ts, TermsGate.tsx, help/HelpContext.tsx", "build", f"{RT3}, issue 03")
+issue("REP-MOD-06", "Moderate", "Device", "The first screen after accepting the terms is blank",
+      "Device retest: fresh install, sign in, accept the terms: the till (POS) shows, not an empty page",
+      "SUNMI V2, fresh install, sign in, accept the terms.", "Point of Sale, usable at once.",
+      "App · lib/screens/web_shell.dart (same drawing fault as REP-MAJ-12); the page itself already sends the app to /pos", "device", f"{RT3}, issue 04")
+issue("REP-MOD-07", "Moderate", "Device", "‘Sign in’ disappears after switching language",
+      "Device retest: switch Arabic → English → Arabic with empty fields: the (disabled) Sign in button stays visible each time",
+      "SUNMI V2 sign-in page, empty fields, switch language three times.", "The button is always drawn.",
+      "App · lib/screens/web_shell.dart (hybrid composition); page side checked by tests/e2e/regression/r31", "device", f"{RT3}, issue 05")
 issue("REP-MOD-01", "Moderate", "Frontend", "‘Resend code’ can be pressed at once (no 30 s countdown)",
       "The code screen counts down 30 s before ‘Resend code’ appears",
       "Sign in with email and password; look at the code screen.", "“Resend code in 0:29…”, then the button.",
@@ -294,7 +316,49 @@ class Run:
         self.guard("REP-MOD-02", keyboard, page)
         if not any(r.check.id == "REP-MIN-01" for r in self.results):
             self.add("REP-MIN-01", "fail", "Not checked: the keyboard check broke.", page)
+
+        def session_scope():
+            page.goto(self.build + "/pos"); page.wait_for_function("() => !!window.__pos", timeout=20000)
+            page.evaluate("""() => { const s = window.__pos.sessionScope; s.setScopeEnabled(true);
+              s.setScopeLoader(() => new Promise((ok) => { window.__releaseScope = ok; })); }""")
+            page.evaluate("() => { history.pushState({}, '', '/sales'); dispatchEvent(new PopStateEvent('popstate')); }")
+            page.get_by_test_id("session-scope").wait_for(timeout=15000); page.wait_for_timeout(800)
+            waiting = page.get_by_test_id("scope-loading").count() > 0 and page.get_by_test_id("summary-pending").count() >= 3
+            page.evaluate("() => window.__releaseScope()")
+            page.get_by_test_id("scope-number").wait_for(timeout=10000); page.wait_for_timeout(1500)
+            want = page.evaluate("""() => { const w = window.__pos.sessionScope.scopeWindow(null);
+              return window.__pos.salesSnapshot().sales.filter((s) => s.sessionId === w.sessionId).length; }""")
+            def shown():
+                m = re.search(r"Invoices\s*\n\s*([\d,]+)", page.locator("#main-content").inner_text(), re.I)
+                return int(m.group(1).replace(",", "")) if m else None
+            mine = shown()
+            page.get_by_test_id("scope-all").click(); page.wait_for_timeout(1500)
+            everything = shown()
+            page.get_by_test_id("scope-session").click()
+            ok = waiting and mine == want and everything is not None and everything > want
+            self.add("REP-MAJ-11", "pass" if ok else "fail",
+                     f"Before the session is known: {'loading and —' if waiting else 'figures shown'}; then this session {mine} invoices "
+                     f"(expected {want}), all history {everything}.", page)
+        self.guard("REP-MAJ-11", session_scope, page)
         ctx.close()
+
+        # First sign-in: required terms, then the tour (one panel at a time).
+        c2 = browser.new_context(viewport={"width": 360, "height": 720}, is_mobile=True, has_touch=True)
+        c2.add_init_script("try{localStorage.setItem('app.language','en');localStorage.setItem('help.forceWelcome','1');"
+                           "localStorage.setItem('help.welcomeDelayMs','500');if(!sessionStorage.getItem('qa.t')){sessionStorage.setItem('qa.t','1');"
+                           "localStorage.setItem('mock.mustAcceptTerms','1')}}catch(e){}")
+        p2 = c2.new_page()
+
+        def panels():
+            self.sign_in(p2)
+            p2.get_by_test_id("terms-gate").wait_for(timeout=15000); p2.wait_for_timeout(2500)
+            over = p2.get_by_test_id("welcome-tour").count() > 0
+            p2.get_by_test_id("terms-tick").check(); p2.get_by_test_id("terms-accept").click()
+            p2.get_by_test_id("welcome-tour").wait_for(timeout=8000)
+            self.add("REP-MOD-05", "fail" if over else "pass",
+                     "The tour opened on top of the required terms." if over else "Terms alone first; the tour came after Accept.", p2)
+        self.guard("REP-MOD-05", panels, p2)
+        c2.close()
 
     # ------------------------------------------------------------------ device retests
     def device(self):

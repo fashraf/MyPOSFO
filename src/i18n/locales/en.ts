@@ -4179,6 +4179,9 @@ export const en = {
     session: 'This session',
     closed: 'closed',
     all: 'All history',
+    loading: 'Loading the current session…',
+    unavailable: 'not available',
+    unavailableHint: 'The current session could not be read (no connection). Tap to try again, or use All history.',
   },
   currencySymbol: {
     tab: 'Currency',

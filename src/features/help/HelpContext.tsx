@@ -1,3 +1,4 @@
+import { useTermsPending } from '@/features/legal/termsPending';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DATA_SOURCE } from '@/config/env';
 import { api } from '@/services/apiClient';
@@ -78,15 +79,18 @@ export function HelpProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; };
   }, [owner]);
 
-  /* The first visit: the welcome tour after 10 seconds, once. */
+  /* The first visit: the welcome tour 10 seconds after the required terms are out of the way, once. */
+  const termsWaiting = useTermsPending();
   useEffect(() => {
-    if (!seenKey || read(seenKey) === '1') return;
+    if (!seenKey || read(seenKey) === '1' || termsWaiting) return;
     const automated = typeof navigator !== 'undefined' && navigator.webdriver && read('help.forceWelcome') !== '1';
     if (automated) return;
     const delay = Number(read('help.welcomeDelayMs') ?? WELCOME_DELAY_MS);
     const timer = window.setTimeout(() => setWelcomeOpen(true), Number.isFinite(delay) ? delay : WELCOME_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [seenKey]);
+  }, [seenKey, termsWaiting]);
+  /* A terms panel that appears later (a new version) closes the tour; it comes back from Help. */
+  useEffect(() => { if (termsWaiting) setWelcomeOpen(false); }, [termsWaiting]);
 
   const markOpened = useCallback(() => {
     if (openedKey) write(openedKey, '1');

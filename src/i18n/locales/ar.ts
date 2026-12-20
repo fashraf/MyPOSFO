@@ -4148,6 +4148,9 @@ export const ar: Dictionary = {
     session: 'هذه الجلسة',
     closed: 'مغلقة',
     all: 'كل السجل',
+    loading: 'جارٍ تحميل الجلسة الحالية…',
+    unavailable: 'غير متاحة',
+    unavailableHint: 'تعذّرت قراءة الجلسة الحالية (لا يوجد اتصال). اضغط للمحاولة مرة أخرى، أو استخدم كل السجل.',
   },
   currencySymbol: {
     tab: 'العملة',

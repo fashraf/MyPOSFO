@@ -8,7 +8,8 @@ import { delay, nextId, timestamp, clone } from './mock/store';
 import { registerSlice } from './mock/db';
 import { seedFor } from './mock/seed';
 import { invalidate } from './dataVersion';
-import { setScopeProvider } from './sessionScope';
+import { setScopeLoader, setScopeProvider } from './sessionScope';
+import { syncSessions } from './hybrid/serverCore';
 import { kitchenService } from './kitchenService';
 import { salesSnapshot } from './salesService';
 import type { PermissionKey } from '@/types/permissions';
@@ -763,3 +764,5 @@ const baseRestaurantSessionService = {
 
 /** Hybrid mode: the server holds the trading day; see services/hybrid/serverCore.ts. */
 export const restaurantSessionService = SERVER_CORE ? hybridSessions(baseRestaurantSessionService) : baseRestaurantSessionService;
+/* The session the screens are scoped to comes from the server: unknown until it has been read once (issue 01). */
+if (SERVER_CORE) setScopeLoader(() => syncSessions(true));
