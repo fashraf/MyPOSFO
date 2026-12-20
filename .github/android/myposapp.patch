@@ -1,7 +1,7 @@
 From 90c144c6c8d9c1f0800d97b8f9fbe982b09fb147 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 1/9] chore: server addresses by domain, http only where
+Subject: [PATCH 01/10] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,9 +230,9 @@ index bbb437e..b3fd659 100644
 From d55ed99013dcb8f089ded60ff67992951c123a53 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 2/9] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server=20?=
- =?UTF-8?q?compatibility=20check=20(GET=20/api/version),=20version=20in=20?=
- =?UTF-8?q?the=20user=20agent,=20offline=20and=20versioning=20notes?=
+Subject: [PATCH 02/10] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server?=
+ =?UTF-8?q?=20compatibility=20check=20(GET=20/api/version),=20version=20in?=
+ =?UTF-8?q?=20the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -514,9 +514,9 @@ index b3fd659..382f0ea 100644
 From 013e2e5cc9a6a4f6d378f3892c5a2ca7dec8f05d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 3/9] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20sc?=
- =?UTF-8?q?reen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20build?=
- =?UTF-8?q?s=20(smaller,=20faster)?=
+Subject: [PATCH 03/10] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20?=
+ =?UTF-8?q?screen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20bui?=
+ =?UTF-8?q?lds=20(smaller,=20faster)?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -726,9 +726,9 @@ index de25078..3628663 100644
 From 03c0376c965af3f846f09520db97b64745246994 Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 4/9] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen=20?=
- =?UTF-8?q?instead=20of=20closing=20when=20the=20page=20renderer=20is=20ki?=
- =?UTF-8?q?lled=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
+Subject: [PATCH 04/10] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen?=
+ =?UTF-8?q?=20instead=20of=20closing=20when=20the=20page=20renderer=20is?=
+ =?UTF-8?q?=20killed=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -25656,8 +25656,8 @@ index 0000000..7b61e5c
 From 420ea68ccf06376563bb8b3b57b938dc1cffcc00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 5/9] feat: Nazad logo, order feedback, faster SUNMI printing,
- APK build
+Subject: [PATCH 05/10] feat: Nazad logo, order feedback, faster SUNMI
+ printing, APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
 - 'feedback' bridge message: vibration and sound when an order is placed (success) or refused (error).
@@ -30687,9 +30687,9 @@ index 9524f67..def9cc2 100644
 From d3a16068027647da1f330911817ff2e94ad5f8e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 6/9] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad=20l?=
- =?UTF-8?q?ogo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm32?=
- =?UTF-8?q?=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
+Subject: [PATCH 06/10] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad?=
+ =?UTF-8?q?=20logo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm?=
+ =?UTF-8?q?32=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -31560,8 +31560,8 @@ index 1d5858f..45eb90b 100644
 From c769cabd28151226970064b950433ef9d91c0bc1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 16 Dec 2026 10:42:47 +0300
-Subject: [PATCH 7/9] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20drawn?=
- =?UTF-8?q?=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
+Subject: [PATCH 07/10] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20dra?=
+ =?UTF-8?q?wn=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
  =?UTF-8?q?=2003);=20report=20paper=20width?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -31762,12 +31762,12 @@ index def9cc2..01c2db6 100644
 From 3b79eedd95072d34fab4b1099c272736dcefb286 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 18 Dec 2026 05:23:30 +0300
-Subject: [PATCH 8/9] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20st?=
- =?UTF-8?q?art=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names,?=
- =?UTF-8?q?=20type=20kept=20before=20the=20file,=20empty=20kept=20files=20?=
- =?UTF-8?q?refetched,=20compressed=20answers=20never=20kept;=20start-up=20?=
- =?UTF-8?q?watchdog=20(refetch,=20then=20load=20the=20server=20directly,?=
- =?UTF-8?q?=20then=20a=20clear=20screen=20with=20diagnostics=20sent=20to?=
+Subject: [PATCH 08/10] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20?=
+ =?UTF-8?q?start=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names?=
+ =?UTF-8?q?,=20type=20kept=20before=20the=20file,=20empty=20kept=20files?=
+ =?UTF-8?q?=20refetched,=20compressed=20answers=20never=20kept;=20start-up?=
+ =?UTF-8?q?=20watchdog=20(refetch,=20then=20load=20the=20server=20directly?=
+ =?UTF-8?q?,=20then=20a=20clear=20screen=20with=20diagnostics=20sent=20to?=
  =?UTF-8?q?=20Ayn)?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -32381,11 +32381,11 @@ index 0000000..37b912d
 From 9257e026c348d489f60b4858ce9cff300ba22a4e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 11:28:16 +0300
-Subject: [PATCH 9/9] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20til?=
- =?UTF-8?q?l=20ships=20inside=20the=20APK=20(assets/web)=20and=20opens=20f?=
- =?UTF-8?q?rom=20it=20when=20the=20server=20cannot=20be=20reached=20(fresh?=
- =?UTF-8?q?=20install,=20no=20internet,=20broken=20first=20download);=20re?=
- =?UTF-8?q?lease=20signing=20from=20CI=20secrets?=
+Subject: [PATCH 09/10] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20t?=
+ =?UTF-8?q?ill=20ships=20inside=20the=20APK=20(assets/web)=20and=20opens?=
+ =?UTF-8?q?=20from=20it=20when=20the=20server=20cannot=20be=20reached=20(f?=
+ =?UTF-8?q?resh=20install,=20no=20internet,=20broken=20first=20download);?=
+ =?UTF-8?q?=20release=20signing=20from=20CI=20secrets?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -32589,6 +32589,82 @@ index 37b912d..2f640c2 100644
 +    await tmp.delete(recursive: true);
 +  });
  }
+-- 
+2.43.0
+
+
+From df9c417d5bc344ad51d352cbe506cd5dbde20889 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 20 Dec 2026 14:32:56 +0300
+Subject: [PATCH 10/10] =?UTF-8?q?fix:=20app=202.3.4=20=E2=80=94=20Android?=
+ =?UTF-8?q?=20draws=20the=20WebView=20itself=20(hybrid=20composition)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+SUNMI V2 2.3.3 retest issues 02, 04, 05: coloured blocks over the terms, a blank first page and a Sign in button that
+was not drawn, while the page itself was correct. Root cause: the default WebViewWidget draws the page into a texture
+that Flutter copies to the screen; on the V2's GPU (Android 7.1) frames went stale or corrupt. Hybrid composition lets
+Android draw the WebView like a browser.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FiYprF39MwCwUb1yg9trjQ
+---
+ lib/app_version.dart       |  2 +-
+ lib/screens/web_shell.dart | 13 ++++++++++++-
+ pubspec.yaml               |  2 +-
+ 3 files changed, 14 insertions(+), 3 deletions(-)
+
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+index aaab021..fa3b34f 100644
+--- a/lib/app_version.dart
++++ b/lib/app_version.dart
+@@ -8,7 +8,7 @@ import 'dart:io';
+ /// (`minMobileApp` from GET /api/version); an older app is asked to update. The check never blocks selling: with
+ /// no connection it is skipped, and the cashier can always continue.
+ class AppVersion {
+-  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.3');
++  static const String current = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.4');
+ 
+   /// -1 when [a] is older than [b], 0 when equal, 1 when newer. Missing parts count as 0.
+   static int compare(String a, String b) {
+diff --git a/lib/screens/web_shell.dart b/lib/screens/web_shell.dart
+index f4d610c..9089f2c 100644
+--- a/lib/screens/web_shell.dart
++++ b/lib/screens/web_shell.dart
+@@ -374,7 +374,18 @@ class _WebShellState extends State<WebShell> {
+         body: SafeArea(
+           child: Stack(
+             children: [
+-              WebViewWidget(controller: _controller),
++              /* Android: hybrid composition — Android draws the WebView itself, as in a browser. The default (a texture
++                 Flutter copies to the screen) left stale and corrupted frames on the SUNMI V2's GPU: coloured blocks over
++                 the terms, a sign-in button that never appeared, a blank first page (device QA 2.3.3, issues 02, 04, 05). */
++              if (_controller.platform is AndroidWebViewController)
++                WebViewWidget.fromPlatformCreationParams(
++                  params: AndroidWebViewWidgetCreationParams(
++                    controller: _controller.platform as AndroidWebViewController,
++                    displayWithHybridComposition: true,
++                  ),
++                )
++              else
++                WebViewWidget(controller: _controller),
+               if (_outdatedWebView != null)
+                 _OutdatedWebView(
+                   version: _outdatedWebView!,
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 42b9976..8484401 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.3+233
++version: 2.3.4+234
+ 
+ environment:
+   sdk: ^3.13.5
 -- 
 2.43.0
 
