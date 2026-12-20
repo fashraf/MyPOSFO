@@ -40,6 +40,22 @@ export const legalService = {
       : api.get<PolicyDoc>('/api/legal/cancellation', { anonymous: true }),
   /** Whether the signed-in user has accepted the current version. */
   status: (): Promise<LegalStatus> =>
-    MOCK ? Promise.resolve({ terms: null, accepted: true, mustAccept: false }) : api.get<LegalStatus>('/api/business/legal'),
-  accept: (docId: number) => api.post<{ accepted: boolean; acceptedAtUtc?: string }>('/api/business/legal/accept', { docId }),
+    MOCK ? Promise.resolve(mockStatus()) : api.get<LegalStatus>('/api/business/legal'),
+  accept: (docId: number) =>
+    MOCK ? Promise.resolve(mockAccept()) : api.post<{ accepted: boolean; acceptedAtUtc?: string }>('/api/business/legal/accept', { docId }),
 };
+
+/* Demo: `localStorage['mock.mustAcceptTerms'] = '1'` makes the demo ask for the terms once after signing in, as a real
+   first sign-in does (used by the tests for the panel order; device QA 2.3.3, issue 03). */
+function mockStatus(): LegalStatus {
+  let ask = false;
+  try { ask = localStorage.getItem('mock.mustAcceptTerms') === '1'; } catch { /* private mode */ }
+  if (!ask) return { terms: null, accepted: true, mustAccept: false };
+  const { bodyEn: _en, bodyAr: _ar, ...meta } = DEMO_TERMS;
+  return { terms: meta, accepted: false, mustAccept: true };
+}
+
+function mockAccept(): { accepted: boolean; acceptedAtUtc: string } {
+  try { localStorage.removeItem('mock.mustAcceptTerms'); } catch { /* private mode */ }
+  return { accepted: true, acceptedAtUtc: new Date().toISOString() };
+}

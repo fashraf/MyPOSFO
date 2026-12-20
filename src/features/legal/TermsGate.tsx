@@ -7,6 +7,7 @@ import { legalService, type LegalDoc, type LegalStatus } from '@/services/legalS
 import { HttpError } from '@/services/http';
 import { SummaryGrid } from './SummaryGrid';
 import { TermsDialog, type LegalTab } from './TermsDialog';
+import { setTermsPending } from './termsPending';
 
 /**
  * After signing in: when the current terms ask to be accepted and this user has not accepted them yet, the summary is
@@ -30,6 +31,16 @@ export function TermsGate() {
     } catch { /* offline: ask next time */ }
   }, []);
   useEffect(() => { void check(); }, [check]);
+  /* Other first-visit panels wait while the terms are unknown or must be accepted. If the check cannot answer
+     (offline) they wait at most 8 s, so the tour is not lost; the terms then ask on the next visit. */
+  useEffect(() => {
+    const must = status === null ? true : Boolean(status.mustAccept && status.terms);
+    setTermsPending(must);
+    if (status !== null) return;
+    const h = window.setTimeout(() => setTermsPending(false), 8000);
+    return () => window.clearTimeout(h);
+  }, [status]);
+  useEffect(() => () => setTermsPending(false), []);
 
   if (!status?.mustAccept || !terms || !status.terms) return null;
   const ar = language === 'ar';

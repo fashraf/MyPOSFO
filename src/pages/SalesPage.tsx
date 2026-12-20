@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SessionScopeSwitch } from '@/components/shell/SessionScopeSwitch';
+import { useScopeStatus } from '@/services/sessionScope';
 import { useNavigate } from 'react-router-dom';
 import { Receipt, RotateCcw, TrendingUp } from 'lucide-react';
 import {
@@ -148,7 +149,12 @@ export default function SalesPage() {
       if (alive && result.ok) setSummary(result.data);
     });
     return () => { alive = false; };
-  }, [debouncedSearch, activeBranch, dataVersion, keep]);
+    /* `sales`: re-count once the list has come back from the server, so the totals and the list always describe the
+       same invoices (2.3.3 retest, issue 01: totals 0 beside a full list on the first visit). */
+  }, [debouncedSearch, activeBranch, dataVersion, keep, sales]);
+  const scope = useScopeStatus(activeBranch?.id ?? null);
+  const scopeKnown = scope === 'off' || scope === 'ready';
+  const dash = <span className="numeric" data-testid="summary-pending">—</span>;
 
   /* A split order shows every method it used (Cash + Card), not just the first one. */
   const paymentLabel = (sale: Sale) => {
@@ -242,26 +248,26 @@ export default function SalesPage() {
         <KpiCard
           compact
           label={t('sales.summary.netSales')}
-          value={<CurrencyDisplay amount={summary.netH} />}
+          value={scopeKnown ? <CurrencyDisplay amount={summary.netH} /> : dash}
           icon={<TrendingUp />}
         />
         <div className="contents" data-testid="sum-invoices">
         <KpiCard
           compact
           label={t('sales.summary.invoices')}
-          value={<span className="numeric">{formatNumber(summary.invoices, { language })}</span>}
+          value={scopeKnown ? <span className="numeric">{formatNumber(summary.invoices, { language })}</span> : dash}
           icon={<Receipt />}
         />
         </div>
         <KpiCard
           compact
           label={t('sales.summary.averageSale')}
-          value={summary.invoices === 0 ? <span className="numeric">—</span> : <CurrencyDisplay amount={summary.averageH} />}
+          value={!scopeKnown || summary.invoices === 0 ? <span className="numeric">—</span> : <CurrencyDisplay amount={summary.averageH} />}
         />
         <KpiCard
           compact
           label={t('sales.summary.returned')}
-          value={<span className="numeric">{formatNumber(summary.returned, { language })}</span>}
+          value={scopeKnown ? <span className="numeric">{formatNumber(summary.returned, { language })}</span> : dash}
           icon={<RotateCcw />}
         />
       </div>

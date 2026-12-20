@@ -75,10 +75,63 @@ export function setScopeEnabled(on: boolean): void {
   invalidate('sales', 'expenses', 'ledger', 'customers');
 }
 
-/** The window to filter by, or null for "all history" (scope off, or no session yet). */
+/* Device QA 2.3.3 retest, issue 01: on a fresh install the sessions were not loaded yet, the provider found none,
+   and "This session" fell back to all history (125 invoices instead of session 1002's 24). The window is now
+   unknown until the sessions have been read from the server once: the pages show "loading" and filter to nothing
+   rather than to everything. Offline with no copy at all → "unavailable". */
+let loader: (() => Promise<void>) | null = null;
+let state: 'ready' | 'loading' | 'unavailable' = 'ready';
+let tried = 0;
+
+/** Hybrid/API: how to read the sessions from the server. Until it has worked once, the window is unknown. */
+export function setScopeLoader(next: () => Promise<void>): void {
+  loader = next;
+  state = 'loading';
+  tried = 0;
+}
+
+function load(): void {
+  if (!loader || Date.now() - tried < 5_000) return;
+  tried = Date.now();
+  void loader().then(
+    () => { state = 'ready'; },
+    () => { state = 'unavailable'; },
+  ).finally(() => {
+    listeners.forEach((listener) => listener());
+    invalidate('sales', 'expenses', 'ledger', 'customers');
+  });
+}
+
+/** Matches no record: used while the current session is not known yet. */
+export const PENDING_SESSION = '\u0000pending';
+const PENDING: ScopeWindow = { sessionId: PENDING_SESSION, number: '', status: 'open', start: '9999-12-31T23:59:59.999Z', end: '0000-01-01T00:00:00.000Z' };
+
+/** 'off' = All history; 'loading' / 'unavailable' = This session, but which session is not known yet. */
+export function scopeStatus(branchId?: string | null): 'off' | 'ready' | 'loading' | 'unavailable' {
+  if (!enabled) return 'off';
+  if (state === 'ready') return 'ready';
+  /* Offline, a copy of the sessions on this device is better than nothing. */
+  if (state === 'unavailable' && provider?.(branchId)) return 'ready';
+  return state;
+}
+
+/** The window to filter by, or null for "all history" (scope off, or no session at all yet). */
 export function scopeWindow(branchId?: string | null): ScopeWindow | null {
   if (!enabled || !provider) return null;
+  if (state !== 'ready') {
+    load();
+    const status = scopeStatus(branchId);
+    if (status !== 'ready') return PENDING;
+  }
   return provider(branchId);
+}
+
+/** Try again now (the Refresh button). */
+export function reloadScope(): void {
+  if (!loader) return;
+  tried = 0;
+  if (state !== 'ready') state = 'loading';
+  load();
 }
 
 /** Records stamped with a session, e.g. a sale (sessionId) or a credit note. */
@@ -95,6 +148,18 @@ export function inScopeTime(at: string | undefined | null, window: ScopeWindow |
 }
 
 /** React: re-render when the scope is switched. */
+export function useScopeStatus(branchId?: string | null): ReturnType<typeof scopeStatus> {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const listener = () => tick((n) => n + 1);
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, []);
+  const status = scopeStatus(branchId);
+  if (status === 'loading') load();
+  return status;
+}
+
 export function useScopeEnabled(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(enabled);
   useEffect(() => {
