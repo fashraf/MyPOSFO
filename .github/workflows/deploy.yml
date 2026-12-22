@@ -17,7 +17,6 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/mypos-web
-  TARGET: ${{ vars.DEPLOY_TARGET || 'linux' }}
 
 jobs:
   meta:
@@ -25,11 +24,19 @@ jobs:
     outputs:
       environment: ${{ steps.t.outputs.environment }}
       tag: ${{ steps.t.outputs.tag }}
+      target: ${{ steps.t.outputs.target }}
+      source: ${{ steps.t.outputs.source }}
     steps:
       - id: t
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "environment=production" >> "$GITHUB_OUTPUT"; echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-          else echo "environment=${{ inputs.environment || 'staging' }}" >> "$GITHUB_OUTPUT"; echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"; fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then envname=production; tag=$GITHUB_REF_NAME
+          else envname="${{ inputs.environment || 'staging' }}"; tag="sha-${GITHUB_SHA::7}"; fi
+          echo "environment=$envname" >> "$GITHUB_OUTPUT"; echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Server type per environment: DEPLOY_TARGET_PRODUCTION / DEPLOY_TARGET_STAGING, else DEPLOY_TARGET (windows | linux).
+          if [[ "$envname" == production ]]; then t="${{ vars.DEPLOY_TARGET_PRODUCTION }}"; src="${{ vars.FO_DATA_SOURCE_PRODUCTION || 'hybrid' }}"
+          else t="${{ vars.DEPLOY_TARGET_STAGING }}"; src="${{ vars.FO_DATA_SOURCE || 'hybrid' }}"; fi
+          echo "target=${t:-${{ vars.DEPLOY_TARGET || 'linux' }}}" >> "$GITHUB_OUTPUT"
+          echo "source=$src" >> "$GITHUB_OUTPUT"
 
   build:
     needs: meta
@@ -37,28 +44,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Package for Windows / IIS
-        if: env.TARGET == 'windows'
+        if: needs.meta.outputs.target == 'windows'
         run: |
           npm ci
-          VITE_DATA_SOURCE=${{ needs.meta.outputs.environment == 'production' && (vars.FO_DATA_SOURCE_PRODUCTION || 'mock') || (vars.FO_DATA_SOURCE || 'hybrid') }} VITE_DEMO_TOOLS=${{ vars.FO_DEMO_TOOLS || 'false' }} VITE_APP_VERSION=${{ needs.meta.outputs.tag }} npm run build
+          VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} VITE_DEMO_TOOLS=${{ vars.FO_DEMO_TOOLS || 'false' }} VITE_APP_VERSION=${{ needs.meta.outputs.tag }} npm run build
           echo "${{ needs.meta.outputs.tag }}" > dist/version.txt
           (cd dist && zip -qr "../web-${{ needs.meta.outputs.tag }}.zip" .)
       - uses: actions/upload-artifact@v4
-        if: env.TARGET == 'windows'
+        if: needs.meta.outputs.target == 'windows'
         with: { name: web-package, path: "web-${{ needs.meta.outputs.tag }}.zip", retention-days: 30 }
       - uses: docker/login-action@v3
-        if: env.TARGET != 'windows'
+        if: needs.meta.outputs.target != 'windows'
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: docker/setup-buildx-action@v3
-        if: env.TARGET != 'windows'
+        if: needs.meta.outputs.target != 'windows'
       - name: Docker image for Linux servers
-        if: env.TARGET != 'windows'
+        if: needs.meta.outputs.target != 'windows'
         run: |
           src="$IMAGE:sha-${GITHUB_SHA::7}"
-          if [[ "$GITHUB_REF" == refs/tags/* ]] && docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
+          # Reuse the image staging ran only when staging is also Linux and built with the same data source.
+          if [[ "$GITHUB_REF" == refs/tags/* && "${{ vars.DEPLOY_TARGET_STAGING || vars.DEPLOY_TARGET || 'linux' }}" != windows ]] && docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
             docker buildx imagetools create -t "$IMAGE:$GITHUB_REF_NAME" "$src"
           else
-            docker buildx build --push --build-arg VITE_DATA_SOURCE=${{ vars.FO_DATA_SOURCE || 'mock' }} --build-arg VITE_APP_VERSION=${{ needs.meta.outputs.tag }} \
+            docker buildx build --push --build-arg VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} --build-arg VITE_APP_VERSION=${{ needs.meta.outputs.tag }} \
               -t "$IMAGE:${{ needs.meta.outputs.tag }}" -t "$src" .
           fi
 
@@ -72,33 +80,33 @@ jobs:
         run: |
           mkdir -p ~/.ssh && printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id && chmod 600 ~/.ssh/id
           ssh-keygen -y -P '' -f ~/.ssh/id > /dev/null 2>&1 || { echo "::error::DEPLOY_SSH_KEY is not a usable private key. Paste the whole PRIVATE key (from -----BEGIN OPENSSH PRIVATE KEY----- to -----END OPENSSH PRIVATE KEY-----), not the .pub file, a PuTTY .ppk, or a key with a passphrase."; exit 1; }
-          { echo "HOST=${{ secrets.DEPLOY_USER || 'root' }}@${{ secrets[format('DEPLOY_HOST_{0}', needs.meta.outputs.environment)] }}"
+          { echo "HOST=${{ secrets[format('DEPLOY_USER_{0}', needs.meta.outputs.environment)] || secrets.DEPLOY_USER || 'root' }}@${{ secrets[format('DEPLOY_HOST_{0}', needs.meta.outputs.environment)] }}"
             echo "SSHO=-i $HOME/.ssh/id -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=20 -P ${{ secrets.DEPLOY_PORT || '22' }}"; } >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         id: dl1
-        if: env.TARGET == 'windows'
+        if: needs.meta.outputs.target == 'windows'
         continue-on-error: true   # the artifact store is sometimes a few seconds behind the upload
         with: { name: web-package }
       - name: Wait and retry the package download
-        if: env.TARGET == 'windows' && steps.dl1.outcome == 'failure'
+        if: needs.meta.outputs.target == 'windows' && steps.dl1.outcome == 'failure'
         run: sleep 30
       - uses: actions/download-artifact@v4
-        if: env.TARGET == 'windows' && steps.dl1.outcome == 'failure'
+        if: needs.meta.outputs.target == 'windows' && steps.dl1.outcome == 'failure'
         with: { name: web-package }
       - name: Deploy web=${{ needs.meta.outputs.tag }} (Windows / IIS)
-        if: env.TARGET == 'windows'
+        if: needs.meta.outputs.target == 'windows'
         run: |
           z="web-${{ needs.meta.outputs.tag }}.zip"
           scp $SSHO "$z" "$HOST:C:/Project/POS/artifacts/$z"
           ssh ${SSHO/-P/-p} "$HOST" "if (-not (Test-Path C:\Project\POS\bin\deploy.ps1)) { Write-Host 'Deploy scripts missing: run MyPosAPI > Actions > Set up a server once.'; exit 1 }; powershell -NoProfile -ExecutionPolicy Bypass -File C:\Project\POS\bin\deploy.ps1 -Env ${{ needs.meta.outputs.environment }} -App web -Tag ${{ needs.meta.outputs.tag }} -Zip C:/Project/POS/artifacts/$z -By ${{ github.actor }}; exit \$LASTEXITCODE"
       - name: Deploy web=${{ needs.meta.outputs.tag }} (Linux / Docker)
-        if: env.TARGET != 'windows'
+        if: needs.meta.outputs.target != 'windows'
         run: |
           echo "${{ secrets.MYPOS_BOT_TOKEN }}" | ssh ${SSHO/-P/-p} "$HOST" "docker login ghcr.io -u ${{ github.repository_owner }} --password-stdin" >/dev/null
           ssh ${SSHO/-P/-p} "$HOST" "DEPLOYED_BY=${{ github.actor }} /opt/mypos/bin/deploy.sh ${{ needs.meta.outputs.environment }} web=${{ needs.meta.outputs.tag }}"
       - name: Summary
         if: always()
-        run: echo "### ${{ job.status == 'success' && '✅' || '❌' }} Web ${{ needs.meta.outputs.tag }} → ${{ needs.meta.outputs.environment }} (${{ env.TARGET }})" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### ${{ job.status == 'success' && '✅' || '❌' }} Web ${{ needs.meta.outputs.tag }} → ${{ needs.meta.outputs.environment }} (${{ needs.meta.outputs.target }})" >> "$GITHUB_STEP_SUMMARY"
 
   qa:
     needs: [meta, deploy]
