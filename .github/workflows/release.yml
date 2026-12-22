@@ -1,0 +1,77 @@
+name: Release to production
+# One place to move what passed staging to production, for all three apps (MyPosAPI, MyPOSFO, MyPosSA).
+#  1. Plan — lists every pull request and database change since the last production release, and checks that each
+#     app's commit passed staging. Shown on this run's page.
+#  2. Approve — the run waits for you (environment "release", required reviewer: you). Read the list, click Approve.
+#  3. Ship — tags that exact commit vX.Y.Z in each repo and deploys in order: API (backup → migrations → switch →
+#     health → automatic rollback), then POSMAIN, then Ayn. Stops at the first failure. GitHub releases keep the notes.
+# Needs the secret MYPOS_BOT_TOKEN (a token of yours that may create tags and run workflows in all three repos).
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, e.g. v1.3.0 (empty = next minor)", required: false }
+      parts: { description: "What to release", type: choice, options: [all, api, web, ayn, api+web], default: all }
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: { group: release-production, cancel-in-progress: false }
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      ok: ${{ steps.plan.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github/release }
+      - name: Latest staging sanity run
+        env: { GH_TOKEN: "${{ secrets.MYPOS_BOT_TOKEN || github.token }}" }
+        run: |
+          r=$(gh api "repos/${{ github.repository }}/actions/workflows/qa.yml/runs?branch=develop&per_page=1" --jq '.workflow_runs[0] | "\(.conclusion)|\(.html_url)"' 2>/dev/null || true)
+          echo "SANITY_RESULT=${r%%|*}" >> "$GITHUB_ENV"; echo "SANITY_URL=${r#*|}" >> "$GITHUB_ENV"
+      - id: plan
+        name: What would go live
+        working-directory: .github/release
+        env:
+          GH_TOKEN: ${{ secrets.MYPOS_BOT_TOKEN || github.token }}
+          OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ inputs.version }}
+          PARTS: ${{ inputs.parts }}
+        run: python3 plan.py
+      - uses: actions/upload-artifact@v4
+        with: { name: release-plan, path: ".github/release/release-*", retention-days: 90 }
+      - if: steps.plan.outputs.ok != 'true'
+        run: { echo "::error::This release cannot go ahead: see the list above."; exit 1 }
+
+  approve:
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: release   # ← waits here for your Approve click; the list of changes is on this run's page
+    steps:
+      - run: echo "Approved ${{ needs.plan.outputs.version }} by ${{ github.triggering_actor }}"
+
+  ship:
+    needs: [plan, approve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github/release }
+      - uses: actions/download-artifact@v4
+        with: { name: release-plan, path: .github/release }
+      - name: Tag, deploy in order, check
+        working-directory: .github/release
+        env:
+          GH_TOKEN: ${{ secrets.MYPOS_BOT_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          APPROVER: ${{ github.triggering_actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          POS_URL_PRODUCTION: ${{ vars.POS_URL_PRODUCTION }}
+          API_URL_PRODUCTION: ${{ vars.API_URL_PRODUCTION }}
+          ADMIN_URL_PRODUCTION: ${{ vars.ADMIN_URL_PRODUCTION }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::Add the secret MYPOS_BOT_TOKEN (guide, step D)."; exit 1; }
+          python3 ship.py
