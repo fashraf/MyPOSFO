@@ -6,7 +6,7 @@ release, the database changes (migrations) it brings, and warnings. Writes it to
 button is, and to release-plan.json for step 2.
 """
 import base64, json, os, re, sys
-from common import APPS, OWNER, gh, output, release_tags, semver, summary
+from common import APPS, OWNER, all_versions, gh, output, release_tags, semver, summary
 
 parts = os.environ.get("PARTS", "all")
 wanted = {"all": {"api", "web", "ayn"}, "api": {"api"}, "web": {"web"}, "ayn": {"ayn"}, "api+web": {"api", "web"}}[parts]
@@ -19,7 +19,8 @@ for app in APPS:
     sha = head["sha"]
     tags = release_tags(repo)
     last = tags[0] if tags else None
-    if last and (highest is None or semver(last["name"]) > semver(highest)): highest = last["name"]
+    for name in all_versions(repo):
+        if highest is None or semver(name) > semver(highest): highest = name
     entry = {"key": app["key"], "repo": repo, "name": app["name"], "sha": sha, "short": sha[:7], "branch": app["branch"],
              "last": last["name"] if last else None, "lastSha": last["commit"]["sha"] if last else None, "include": app["key"] in wanted,
              "prs": [], "migrations": [], "warnings": [], "files": 0, "commits": 0}

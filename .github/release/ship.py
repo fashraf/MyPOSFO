@@ -45,7 +45,12 @@ for entry in plan["apps"]:
     app = apps[entry["key"]]
     repo, sha = entry["repo"], entry["sha"]
     since = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    gh("POST", f"/repos/{OWNER}/{repo}/git/refs", {"ref": f"refs/tags/{version}", "sha": sha})
+    existing = gh("GET", f"/repos/{OWNER}/{repo}/git/ref/tags/{version}", ok=(404,))
+    if existing and existing["object"]["sha"] != sha:
+        summary(f"- ❌ {entry['name']}: {repo} already has {version} on another commit. Run the release with a new version.")
+        failed = entry["name"]; break
+    if not existing:
+        gh("POST", f"/repos/{OWNER}/{repo}/git/refs", {"ref": f"refs/tags/{version}", "sha": sha})
     summary(f"- {entry['name']}: tagged {version} on `{entry['short']}`")
     if app["tag_deploys"]:
         ok, text = wait(repo, app["workflow"], sha, since, entry["name"], "push")

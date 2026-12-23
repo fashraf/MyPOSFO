@@ -38,7 +38,27 @@ def release_tags(repo):
         tags += [t for t in batch if semver(t["name"])]
         if len(batch) < 100: break
         page += 1
+    # A tag whose GitHub release is marked pre-release is a release attempt that failed (ship.py marks it so): the app
+    # never went live with it, so it does not count as "in production".
+    failed = set()
+    page = 1
+    while True:
+        batch = gh("GET", f"/repos/{OWNER}/{repo}/releases?per_page=100&page={page}") or []
+        failed |= {r["tag_name"] for r in batch if r.get("prerelease")}
+        if len(batch) < 100: break
+        page += 1
+    tags = [t for t in tags if t["name"] not in failed]
     return sorted(tags, key=lambda t: semver(t["name"]), reverse=True)
+
+def all_versions(repo):
+    """Every v* tag, failed attempts included: a new version must be higher than all of them."""
+    names, page = [], 1
+    while True:
+        batch = gh("GET", f"/repos/{OWNER}/{repo}/tags?per_page=100&page={page}") or []
+        names += [t["name"] for t in batch if semver(t["name"])]
+        if len(batch) < 100: break
+        page += 1
+    return names
 
 def summary(text):
     path = os.environ.get("GITHUB_STEP_SUMMARY")
