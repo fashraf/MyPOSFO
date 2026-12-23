@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { friendlyError } from '@/lib/friendlyError';
 import { Link, useNavigate } from 'react-router-dom';
 import { AtSign } from 'lucide-react';
 import { Alert, Button, FormField, Input } from '@/components/ui';
@@ -35,7 +36,7 @@ export default function ForgotPassword() {
       setDelivery(r.delivery ?? null);
       setStep('reset');
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t('auth.genericError')));
     } finally {
       setBusy(false);
     }
@@ -52,7 +53,7 @@ export default function ForgotPassword() {
       await api.post('/api/auth/reset-password', { challengeId, code, newPassword: password }, { anonymous: true });
       setStep('done');
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, t('auth.genericError')));
     } finally {
       setBusy(false);
     }
@@ -77,7 +78,7 @@ export default function ForgotPassword() {
       ) : step === 'reset' ? (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void reset(); }}>
           {delivery?.status === 'failed' && (
-            <Alert tone="danger" data-testid="forgot-delivery-failed">{t('auth.otp.emailFailed')} <span className="block text-xs opacity-80">{delivery.error}</span></Alert>
+            <Alert tone="danger" data-testid="forgot-delivery-failed">{t('auth.otp.emailFailed')}</Alert>
           )}
           <FormField label={t('forgot.code')} required>
             <OtpInput value={code} onChange={setCode} autoFocus aria-label={t('forgot.code')} />

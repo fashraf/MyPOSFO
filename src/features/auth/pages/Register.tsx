@@ -267,6 +267,22 @@ export default function Register() {
     { value: 'both' as const, icon: Layers },
   ];
 
+  /* Next on an incomplete step: show every missing field of that step at once and move to the first one. */
+  const STEP_FIELDS: (keyof FormState)[][] = [
+    ['firstName', 'lastName', 'email', 'mobile', 'password', 'confirmPassword'],
+    ['businessNameEn', 'businessNameAr', 'businessType', 'city'],
+    ['crNumber', 'vatNumber', 'taxStartDate'],
+  ];
+  function showStepErrors(index: number) {
+    const fields = STEP_FIELDS[index] ?? [];
+    setTouched((current) => ({ ...current, ...Object.fromEntries(fields.map((f) => [f, true])) }));
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus?.();
+    }, 50);
+  }
+
   const steps: WizardStep[] = [
     {
       id: 'owner',
@@ -688,6 +704,7 @@ export default function Register() {
           steps={steps}
           currentIndex={step}
           onStepChange={setStep}
+          onBlocked={showStepErrors}
           onComplete={submit}
           onCancel={() => navigate('/login')}
           submitting={submitting}
