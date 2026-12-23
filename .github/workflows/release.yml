@@ -44,7 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: release-plan, path: ".github/release/release-*", retention-days: 90 }
       - if: steps.plan.outputs.ok != 'true'
-        run: { echo "::error::This release cannot go ahead: see the list above."; exit 1 }
+        run: |
+          echo "::error::This release cannot go ahead: see the list above."
+          exit 1
 
   approve:
     needs: plan
