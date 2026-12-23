@@ -47,7 +47,7 @@ jobs:
         if: needs.meta.outputs.target == 'windows'
         run: |
           npm ci
-          VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} VITE_DEMO_TOOLS=${{ vars.FO_DEMO_TOOLS || 'false' }} VITE_APP_VERSION=${{ needs.meta.outputs.tag }} npm run build
+          VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} VITE_DEMO_TOOLS=${{ needs.meta.outputs.environment == 'production' && 'false' || vars.FO_DEMO_TOOLS || 'false' }} VITE_APP_VERSION=${{ needs.meta.outputs.tag }} npm run build
           echo "${{ needs.meta.outputs.tag }}" > dist/version.txt
           (cd dist && zip -qr "../web-${{ needs.meta.outputs.tag }}.zip" .)
       - uses: actions/upload-artifact@v4
@@ -66,7 +66,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* && "${{ vars.DEPLOY_TARGET_STAGING || vars.DEPLOY_TARGET || 'linux' }}" != windows ]] && docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
             docker buildx imagetools create -t "$IMAGE:$GITHUB_REF_NAME" "$src"
           else
-            docker buildx build --push --build-arg VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} --build-arg VITE_APP_VERSION=${{ needs.meta.outputs.tag }} \
+            docker buildx build --push --build-arg VITE_DATA_SOURCE=${{ needs.meta.outputs.source }} --build-arg VITE_APP_VERSION=${{ needs.meta.outputs.tag }} --build-arg VITE_DEMO_TOOLS=${{ needs.meta.outputs.environment == 'production' && 'false' || vars.FO_DEMO_TOOLS || 'false' }} \
               -t "$IMAGE:${{ needs.meta.outputs.tag }}" -t "$src" .
           fi
 
