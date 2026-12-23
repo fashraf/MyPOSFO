@@ -32,6 +32,11 @@ export interface WizardProps {
   /** What pressing the final button does, said next to it. */
   completeHint?: string;
   className?: string;
+  /**
+   * Called when Next is pressed on a step that is not complete. When given, Next stays pressable so the step can
+   * show every missing field in place (instead of a greyed-out button).
+   */
+  onBlocked?: (index: number) => void;
 }
 
 /**
@@ -52,6 +57,7 @@ export function Wizard({
   completeLabel,
   completeHint,
   className,
+  onBlocked,
 }: WizardProps) {
   const { t } = useTranslation();
 
@@ -60,7 +66,10 @@ export function Wizard({
   const blocker = useMemo(() => current?.validate?.() ?? null, [current]);
 
   function goNext() {
-    if (blocker) return;
+    if (blocker) {
+      onBlocked?.(currentIndex);
+      return;
+    }
     if (isLast) {
       onComplete();
       return;
@@ -178,7 +187,7 @@ export function Wizard({
 
             <Button
               onClick={goNext}
-              disabled={Boolean(blocker)}
+              disabled={Boolean(blocker) && !onBlocked}
               data-tip={blocker ?? undefined}
               loading={submitting}
               trailingIcon={isLast ? undefined : <ArrowRight className="flip-rtl" />}

@@ -1,4 +1,5 @@
 import { DATA_SOURCE } from '@/config/env';
+import { friendlyError } from '@/lib/friendlyError';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
@@ -72,7 +73,7 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
         700,
       );
     } catch (caught) {
-      setError((caught as { message?: string }).message ?? t('auth.otp.invalid'));
+      setError(friendlyError(caught, t('auth.genericError')));
       setCode('');
       setVerified(false);
     } finally {
@@ -91,7 +92,7 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
     } catch (caught) {
       /* The server's own wait (another tab, another device): show its message; the countdown carries on. */
       const e = caught as { message?: string; details?: { retryAfterSeconds?: number } };
-      setError(e.message ?? t('auth.otp.invalid'));
+      setError(friendlyError(e, t('auth.genericError')));
     } finally {
       setResending(false);
     }
@@ -122,7 +123,7 @@ export default function OtpPage({ purpose }: { purpose: 'login' | 'register' }) 
         {/* What happened to the email: sent, or why it could not be sent (so nobody waits for a code that is not coming). */}
         {!verified && pending?.delivery?.status === 'failed' && (
           <p role="alert" className="rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-800" data-testid="otp-delivery-failed">
-            {t('auth.otp.emailFailed')} <span className="block text-xs opacity-80">{pending.delivery.error}</span>
+            {t('auth.otp.emailFailed')}
           </p>
         )}
         {!verified && pending?.delivery?.status === 'sent' && (

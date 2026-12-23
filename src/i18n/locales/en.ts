@@ -1926,6 +1926,7 @@ export const en = {
     },
   },
   auth: {
+    genericError: 'Something went wrong. Please try again in a moment.',
     madeInKsa: 'Proudly made in KSA · Riyadh',
     forEvery: 'For every business, end to end',
     moreThanPos: 'More than a POS',
@@ -1961,7 +1962,7 @@ export const en = {
     demoHint: 'Demo accounts: owner@demo.com · manager@demo.com · cashier@demo.com',
     otp: {
       emailSent: 'The code is on its way. It is valid for 10 minutes; check spam if it is not in your inbox.',
-      emailFailed: 'We could not email the code. Try "Send a new code", or ask your administrator to check the email account in Ayn.',
+      emailFailed: 'We could not send the code right now. Please try "Send a new code" in a moment.',
       title: 'Enter verification code',
       subtitle: 'We sent a code to',
       devHint: 'For testing, the code is 1234.',

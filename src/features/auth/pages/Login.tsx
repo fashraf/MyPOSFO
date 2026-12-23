@@ -1,4 +1,5 @@
 import { LegalLinks } from '@/features/legal/TermsDialog';
+import { friendlyError } from '@/lib/friendlyError';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, AtSign, ChevronDown, Grid3x3, KeyRound, Mail, WifiOff } from 'lucide-react';
@@ -76,7 +77,7 @@ export default function Login() {
     } catch (caught) {
       const failure = caught as { fieldErrors?: Record<string, string[]>; message?: string };
       setError(
-        failure.fieldErrors?.identifier?.[0] ?? failure.fieldErrors?.password?.[0] ?? failure.message ?? null,
+        failure.fieldErrors?.identifier?.[0] ?? failure.fieldErrors?.password?.[0] ?? friendlyError(caught, t('auth.genericError')),
       );
     } finally {
       setSubmitting(false);
@@ -100,7 +101,7 @@ export default function Login() {
       const session = await signInWithPin(pin, identifier);
       navigate(destination(session.landingPath), { replace: true });
     } catch (caught) {
-      setError((caught as { message?: string }).message ?? t('demo.pinInvalid'));
+      setError(friendlyError(caught, t('auth.genericError')));
     } finally {
       setSubmitting(false);
     }

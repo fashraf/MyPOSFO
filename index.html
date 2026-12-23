@@ -83,7 +83,7 @@
           document.documentElement.lang = lang;
           document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 
-          var pref = localStorage.getItem('app.theme') || 'system';
+          var pref = localStorage.getItem('app.theme.v2') || 'light';
           var dark =
             pref === 'dark' ||
             (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
