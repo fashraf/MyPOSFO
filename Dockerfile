@@ -7,7 +7,9 @@ COPY . .
 # mock = runs on built-in demo data (until the API covers every screen); api = talks to MyPosAPI.
 ARG VITE_DATA_SOURCE=mock
 ARG VITE_APP_VERSION=dev
-ENV VITE_DATA_SOURCE=$VITE_DATA_SOURCE VITE_APP_VERSION=$VITE_APP_VERSION
+# Demo personas and sample activity: off unless asked for. Server images never ship them by default.
+ARG VITE_DEMO_TOOLS=false
+ENV VITE_DATA_SOURCE=$VITE_DATA_SOURCE VITE_APP_VERSION=$VITE_APP_VERSION VITE_DEMO_TOOLS=$VITE_DEMO_TOOLS
 RUN npm run build && echo "$VITE_APP_VERSION" > dist/version.txt
 
 FROM nginx:1.27-alpine
