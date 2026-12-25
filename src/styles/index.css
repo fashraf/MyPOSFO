@@ -333,6 +333,24 @@
   }
 }
 
+/* Phones and tablets: the document itself never scrolls, so there is nothing for the browser to "pull down"
+   (Safari on iPhone/iPad and Chrome on Android refresh the page when the document is pulled past its top, and
+   pages outside the app frame, such as sign-in and registration, scrolled the document). #root scrolls instead. */
+@media (pointer: coarse) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  #root {
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: none;
+  }
+}
+
 /* iPhone zooms into any field with text under 16px when it is tapped. Outside the layers and !important, so the
    screens' own text-size classes cannot undo it on phones and tablets. */
 @media (max-width: 1023px) {
@@ -385,3 +403,4 @@
 @media (max-width: 767px) {
   html.kb-open [data-kb-hide] { display: none !important; }
 }
+

@@ -32,15 +32,17 @@ for app in APPS:
     staged = [r for r in runs if r["event"] in ("push", "workflow_dispatch") and r["conclusion"] == "success"]
     if not staged:
         # The run can be red because a check after the deploy found issues (POSMAIN's sanity run): the deploy itself
-        # still counts. Its findings are shown as a warning.
+        # still counts. Its findings are shown as a warning. Also when the run ended "cancelled" after the deploy
+        # finished (a newer sanity run cancels an older one): what counts is that the deploy job succeeded.
         for r in runs:
-            if r["event"] != "push" or r["conclusion"] in (None, "cancelled"): continue
+            if r["event"] not in ("push", "workflow_dispatch") or r["conclusion"] is None: continue
             jobs = gh("GET", f"/repos/{OWNER}/{repo}/actions/runs/{r['id']}/jobs")["jobs"]
             dep = [j for j in jobs if j["name"].lower().startswith("deploy")]
             if dep and all(j["conclusion"] == "success" for j in dep):
                 staged = [r]
                 bad = [j["name"] for j in jobs if j["conclusion"] not in ("success", "skipped")]
-                entry["warnings"].append(f"Deployed to staging, but {', '.join(bad)} reported problems: read [that run]({r['html_url']}) before approving.")
+                if bad:
+                    entry["warnings"].append(f"Deployed to staging, but {', '.join(bad)} did not pass: read [that run]({r['html_url']}) before approving.")
                 break
     entry["staging"] = staged[0]["html_url"] if staged else None
     if not staged:

@@ -3396,6 +3396,8 @@ export const ar: Dictionary = {
     exported: 'تم تصدير {count} صف',
   },
   datePicker: {
+    month: 'الشهر',
+    year: 'السنة',
     select: 'اختر تاريخًا',
     today: 'اليوم',
     clear: 'مسح',
