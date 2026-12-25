@@ -143,6 +143,27 @@ export function DatePicker({
     numberingSystem: 'latn',
   }).format(cursor);
 
+  const monthNames = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, index) =>
+        new Intl.DateTimeFormat(language === 'ar' ? 'ar-SA' : 'en-GB', {
+          month: 'short',
+          timeZone: 'UTC',
+          calendar: 'gregory',
+        }).format(new Date(Date.UTC(2026, index, 1))),
+      ),
+    [language],
+  );
+
+  /* From min (or 100 years back) to max (or 10 years ahead), always including the shown year. */
+  const years = useMemo(() => {
+    const now = new Date().getUTCFullYear();
+    const shown = cursor.getUTCFullYear();
+    const first = Math.min(min ? Number(min.slice(0, 4)) : now - 100, shown);
+    const last = Math.max(max ? Number(max.slice(0, 4)) : now + 10, shown);
+    return Array.from({ length: last - first + 1 }, (_, index) => last - index);
+  }, [min, max, cursor]);
+
   function shiftMonth(delta: number) {
     const next = new Date(cursor);
     next.setUTCMonth(next.getUTCMonth() + delta);
@@ -194,7 +215,41 @@ export function DatePicker({
                 <ChevronLeft aria-hidden className="h-3.5 w-3.5 flip-rtl" />
               </button>
 
-              <span className="text-xs font-medium text-ink-800">{monthLabel}</span>
+              {/* Jump straight to any month and year (a birth date 30 years back is two taps, not 360). */}
+              <div className="flex items-center gap-1" aria-label={monthLabel}>
+                <select
+                  aria-label={t('datePicker.month')}
+                  data-testid="datepicker-month"
+                  value={cursor.getUTCMonth()}
+                  onChange={(event) => {
+                    const next = new Date(cursor);
+                    next.setUTCDate(1);
+                    next.setUTCMonth(Number(event.target.value));
+                    setCursor(next);
+                  }}
+                  className="rounded border border-ink-200 bg-surface px-1 py-0.5 text-xs font-medium text-ink-800 focus:outline-none focus:ring-2 focus:ring-brand-500/25"
+                >
+                  {monthNames.map((name, index) => (
+                    <option key={index} value={index}>{name}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('datePicker.year')}
+                  data-testid="datepicker-year"
+                  value={cursor.getUTCFullYear()}
+                  onChange={(event) => {
+                    const next = new Date(cursor);
+                    next.setUTCDate(1);
+                    next.setUTCFullYear(Number(event.target.value));
+                    setCursor(next);
+                  }}
+                  className="rounded border border-ink-200 bg-surface px-1 py-0.5 text-xs font-medium text-ink-800 focus:outline-none focus:ring-2 focus:ring-brand-500/25"
+                >
+                  {years.map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </div>
 
               <button
                 type="button"
