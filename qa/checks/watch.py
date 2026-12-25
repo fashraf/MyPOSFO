@@ -115,10 +115,16 @@ def run(base: str, env: str, out: Path) -> list[Result]:
     # Ayn: SMS that failed (the gateway's own answer).
     ae, ap = os.environ.get("QA_AYN_EMAIL"), os.environ.get("QA_AYN_PASSWORD")
     if not (ae and ap):
-        add("HLT-MOD-06", "skip", "Skipped: set QA_AYN_EMAIL / QA_AYN_PASSWORD (and QA_AYN_OTP) secrets to watch SMS delivery.")
+        add("HLT-MOD-06", "skip", "Skipped: set QA_AYN_EMAIL / QA_AYN_PASSWORD / QA_AYN_TOTP_SECRET secrets to watch SMS delivery.")
     else:
-        st, _, body, _ = call(base, "/api/sa/auth/login", "POST", J({"email": ae, "password": ap, "otp": (os.environ.get("QA_AYN_OTP") or "")}), {"Content-Type": "application/json"})
-        at = json.loads(body).get("accessToken") if st == 200 else None
+        st, _, body, _ = call(base, "/api/sa/auth/login", "POST", J({"email": ae, "password": ap}), {"Content-Type": "application/json"})
+        step = json.loads(body) if st == 200 else {}
+        at = step.get("accessToken")
+        # Ayn asks for the authenticator code: QA's Ayn account keeps its key in the secret QA_AYN_TOTP_SECRET.
+        if not at and step.get("twoFactor") == "verify" and os.environ.get("QA_AYN_TOTP_SECRET"):
+            st, _, body, _ = call(base, "/api/sa/auth/totp", "POST", J({"stepToken": step["stepToken"], "code": _totp(os.environ["QA_AYN_TOTP_SECRET"])}),
+                                  {"Content-Type": "application/json"})
+            at = json.loads(body).get("accessToken") if st == 200 else None
         if not at: add("HLT-MOD-06", "skip", f"Ayn sign-in answered {st}.")
         else:
             A = {"Authorization": f"Bearer {at}"}
@@ -206,3 +212,11 @@ def _screens(base: str, env: str, out: Path, tok) -> list[Result]:
             add("HLT-MIN-04", "skip", f"Could not run: {type(e).__name__}")
         b.close()
     return res
+
+
+def _totp(secret: str) -> str:
+    """The current authenticator code (RFC 6238) for an Ayn account's key."""
+    import base64, hashlib, hmac, struct, time
+    key = base64.b32decode(secret.replace(" ", "").upper() + "=" * ((8 - len(secret.replace(" ", "")) % 8) % 8))
+    h = hmac.new(key, struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest(); o = h[-1] & 15
+    return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000)
