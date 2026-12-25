@@ -3426,6 +3426,8 @@ export const en = {
     exported: 'Exported {count} rows',
   },
   datePicker: {
+    month: 'Month',
+    year: 'Year',
     select: 'Choose a date',
     today: 'Today',
     clear: 'Clear',
