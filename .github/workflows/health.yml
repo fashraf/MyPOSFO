@@ -37,7 +37,7 @@ jobs:
           QA_OTP_CODE: ${{ secrets.QA_OTP_CODE }}
           QA_AYN_EMAIL: ${{ secrets.QA_AYN_EMAIL }}
           QA_AYN_PASSWORD: ${{ secrets.QA_AYN_PASSWORD }}
-          QA_AYN_OTP: ${{ secrets.QA_AYN_OTP }}
+          QA_AYN_TOTP_SECRET: ${{ secrets.QA_AYN_TOTP_SECRET }}
       - name: Sync issues
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
