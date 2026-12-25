@@ -24,8 +24,8 @@ def fetch(url: str) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default=os.environ.get("QA_BASE_URL", "http://localhost:5173"))
-    ap.add_argument("--env", default=os.environ.get("QA_ENV", "staging"))
+    ap.add_argument("--base", default=(os.environ.get("QA_BASE_URL") or "http://localhost:5173"))
+    ap.add_argument("--env", default=(os.environ.get("QA_ENV") or "staging"))
     ap.add_argument("--out", default="qa-out")
     ap.add_argument("--only", choices=["frontend", "api", "database", "reported"], action="append")
     ap.add_argument("--build-base", default=os.environ.get("QA_BUILD_URL"),
@@ -51,7 +51,7 @@ def main():
     web_v = fetch(a.base.rstrip("/") + "/version.txt")
     web_v = web_v if web_v and "<" not in web_v else "dev"
     api_v = next((r.extra.get("version") for r in results if r.extra.get("version")), "") or "—"
-    trigger = os.environ.get("QA_TRIGGER", "manual run")
+    trigger = (os.environ.get("QA_TRIGGER") or "manual run")
     kind = "Health" if a.suite == "health" else "Sanity"
     meta = {
         "title": f"MyPOS {a.env.capitalize()} {kind} Report",

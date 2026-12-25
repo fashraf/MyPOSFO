@@ -123,7 +123,7 @@ class Run:
                 page.locator("button, [role=tab]").filter(has_text=re.compile("^\\s*(Email|البريد)\\s*$")).first.click()
                 page.wait_for_timeout(200)
             box.fill(email)
-            page.locator("input[type=password]").first.fill(os.environ.get("QA_SIGNIN_PASSWORD", "Demo@1234"))
+            page.locator("input[type=password]").first.fill((os.environ.get("QA_SIGNIN_PASSWORD") or "Demo@1234"))
             page.locator("button[type=submit]").first.click()
         self.finish_otp(page)
         page.wait_for_url(lambda u: "/login" not in u, timeout=15000)

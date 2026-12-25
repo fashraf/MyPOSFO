@@ -56,11 +56,11 @@ def sign_in(base: str) -> Result:
     c = C["API-MAJ-04"]
     if os.environ.get("QA_ENV") == "production":
         return Result(c, "skip", "Not run on production (it uses the staging test code).")
-    code = os.environ.get("QA_OTP_CODE", "1234")
+    code = (os.environ.get("QA_OTP_CODE") or "1234")
     j = lambda d: json.dumps(d).encode()  # noqa: E731
     h = {"Content-Type": "application/json"}
     email = os.environ.get("QA_SIGNIN_EMAIL", QA_EMAIL)
-    st, _, body, _ = call(base, "/api/auth/login", "POST", j({"identifier": email, "password": os.environ.get("QA_SIGNIN_PASSWORD", "Demo@1234")}), h)
+    st, _, body, _ = call(base, "/api/auth/login", "POST", j({"identifier": email, "password": (os.environ.get("QA_SIGNIN_PASSWORD") or "Demo@1234")}), h)
     if st in (400, 401, 404) and not os.environ.get("QA_OTP_CODE"):
         # Sign-in now checks the password first, then emails a real code; QA has neither a password nor an inbox.
         return Result(c, "skip", f"Sign-in needs a real account (with its password) and an emailed code now ({st}); set QA_SIGNIN_PASSWORD and QA_OTP_CODE to run this check.")
