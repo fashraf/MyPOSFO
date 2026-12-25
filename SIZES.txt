@@ -1,0 +1,4 @@
+11M	NazadPOS-2.3.4-arm32-32bit-SUNMI-Production.apk
+11M	NazadPOS-2.3.4-arm64-64bit-Production.apk
+11M	NazadPOS-latest-arm64-Production.apk
+11M	NazadPOS-latest-sunmi-Production.apk
