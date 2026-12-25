@@ -2,7 +2,7 @@
 
   python qa/run_sanity.py --base http://1.2.3.4:8080 --out qa-out
 Env: QA_BASE_URL, QA_ENV (staging), QA_TRIGGER (what caused the run), QA_SSH (ssh command for database checks).
-Exit code 1 when any Major issue is found."""
+Exit code 1 when a Major issue is found that is not waiting on an owner action."""
 from __future__ import annotations
 import argparse, json, os, sys, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -66,14 +66,19 @@ def main():
     sev = {s: sum(1 for r in fails if r.check.severity == s) for s in ("Major", "Moderate", "Minor")}
     lines = [f"## {meta['title']}", f"{meta['subtitle']}", "",
              f"**Major {sev['Major']} · Moderate {sev['Moderate']} · Minor {sev['Minor']}** · passed {sum(r.status == 'pass' for r in results)}/{len(results)}", ""]
-    lines += [f"- **{r.check.id}** ({r.check.severity}, {r.check.area}) {r.check.title} — {r.detail}  \n  _Where to fix:_ {r.check.fix}" for r in fails] or ["No issues found."]
+    lines += [f"- **{r.check.id}** ({r.check.severity}, {r.check.area}) {r.check.title} — {r.detail}"
+              + (f"  \n  ⏳ _Waiting on you:_ {r.extra['owner_action']}" if r.extra.get("owner_action") else f"  \n  _Where to fix:_ {r.check.fix}")
+              for r in fails] or ["No issues found."]
     skipped = [r for r in results if r.status == "skip"]
     if skipped:
         lines += ["", f"Not run ({len(skipped)}):"] + [f"- {r.check.id} {r.check.title} — {r.detail}" for r in skipped]
     lines += ["", f"Report: `{pdf.name}` (download from this run's artifacts)."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
-    sys.exit(1 if sev["Major"] else 0)
+    # Red only for problems the code must fix: a Major that waits on the owner (a key, an account) stays listed above
+    # and keeps its GitHub issue open, but does not fail every run.
+    blocking = [r for r in fails if r.check.severity == "Major" and not r.extra.get("owner_action")]
+    sys.exit(1 if blocking else 0)
 
 
 if __name__ == "__main__":

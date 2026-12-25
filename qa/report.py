@@ -66,7 +66,8 @@ def build_html(results: list[Result], meta: dict) -> str:
         out.append(f"<div class='issue{' first' if first else ''}'>{heading}"
                    f"<span class='badge {r.check.severity}'>{r.check.severity}</span><span class='id'>{e(r.check.id)}</span>"
                    f"<h3>{e(r.check.title)}</h3><div class='area'>{e(r.check.area)} · expected: {e(r.check.expected)}</div><p>{e(r.detail)}</p>"
-                   f"<div class='fix'><b>Where to fix</b> — {e(r.check.fix)}<br><b>Re-test</b> — {e(r.check.steps)}</div>{_img(r.screenshot)}</div>")
+                   + (f"<div class='fix'><b>⏳ Waiting on you</b> — {e(r.extra['owner_action'])}</div>" if r.extra.get("owner_action") else "")
+                   + f"<div class='fix'><b>Where to fix</b> — {e(r.check.fix)}<br><b>Re-test</b> — {e(r.check.steps)}</div>{_img(r.screenshot)}</div>")
         first = False
     out.append("<div class='issue'><h2>Checks run</h2><table><tr><th>ID</th><th>Layer</th><th>Test case</th><th>Result</th><th>Seen</th></tr>")
     for r in sorted(results, key=lambda r: r.check.id):

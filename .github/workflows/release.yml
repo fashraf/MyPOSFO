@@ -77,3 +77,11 @@ jobs:
         run: |
           [ -n "$GH_TOKEN" ] || { echo "::error::Add the secret MYPOS_BOT_TOKEN (guide, step D)."; exit 1; }
           python3 ship.py
+
+  # After a release: security, screen sizes and the app, against production (read-only).
+  checkup:
+    needs: ship
+    if: success()
+    uses: ./.github/workflows/security.yml
+    with: { environment: production, suite: all }
+    secrets: inherit
