@@ -1,0 +1,109 @@
+name: Security and check-up
+# Read-only checks from the outside against PRODUCTION (or staging): security (SQL injection, open ports, secret files,
+# sign-in without a token, forged tokens, HTTPS, headers, CORS, error details, rate limits), screen sizes (phones,
+# tablets, desktop; English and Arabic) and the Android app (server, signing, debuggable, cleartext, permissions).
+# Nothing is written to the database and no real account is touched.
+#
+# Security details are not published in this public repository: the step summary lists IDs and titles only, and
+# the full report is a password-protected 7z (secret QA_REPORT_PASSWORD) in the run's artifacts. Open it with 7-Zip.
+on:
+  schedule:
+    - cron: "17 0 * * *"        # 03:17 Riyadh, every day: production
+  workflow_dispatch:
+    inputs:
+      environment: { description: "Which environment", type: choice, options: [production, staging], default: production }
+      suite: { description: "Which checks", type: choice, options: [all, security, resolution, app], default: all }
+  workflow_call:
+    inputs:
+      environment: { type: string, default: production }
+      suite: { type: string, default: all }
+
+permissions:
+  contents: read
+
+concurrency: { group: "security-${{ inputs.environment || 'production' }}", cancel-in-progress: false }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ENV_NAME: ${{ inputs.environment || 'production' }}
+      SUITE: ${{ inputs.suite || 'all' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install Playwright
+        run: pip install -q -r qa/requirements.txt && python -m playwright install --with-deps chromium
+      - name: Addresses
+        run: |
+          if [ "$ENV_NAME" = production ]; then
+            {
+              echo "QA_POS_URL=${{ vars.POS_URL_PRODUCTION || 'https://dashboard.nazad.sa' }}"
+              echo "QA_API_URL=${{ vars.API_URL_PRODUCTION || 'https://api.nazad.sa' }}"
+              echo "QA_AYN_URL=${{ vars.ADMIN_URL_PRODUCTION || 'https://ayn.nazad.sa' }}"
+              echo "QA_APP_URL=${{ vars.POS_URL_PRODUCTION || 'https://dashboard.nazad.sa' }}"
+              echo "APK_BRANCH=android-apk-production"
+            } >> "$GITHUB_ENV"
+          else
+            s="${{ vars.STAGING_URL || 'https://pos.wateeq.com' }}"
+            { echo "QA_POS_URL=$s"; echo "QA_API_URL=$s"; echo "QA_AYN_URL=${{ vars.ADMIN_URL_STAGING || 'https://ayn.wateeq.com' }}"
+              echo "QA_APP_URL=$s"; echo "APK_BRANCH=android-apk"; } >> "$GITHUB_ENV"
+          fi
+      - name: The published APKs (for the app check-up)
+        if: env.SUITE == 'all' || env.SUITE == 'app'
+        run: |
+          git fetch -q --depth 1 origin "$APK_BRANCH" && git worktree add -q apk "origin/$APK_BRANCH" || echo "No $APK_BRANCH branch yet."
+          ls apk/*.apk 2>/dev/null || true
+      - name: Run
+        env:
+          QA_ENV: ${{ env.ENV_NAME }}
+          QA_TRIGGER: ${{ github.event_name == 'schedule' && 'daily check' || github.event_name }}
+          QA_SERVER_IP: ${{ env.ENV_NAME == 'production' && secrets.DEPLOY_HOST_PRODUCTION || secrets.DEPLOY_HOST_STAGING }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          # Screen sizes inside the app: staging only (production has no QA account by design).
+          QA_SIGNIN_EMAIL: ${{ env.ENV_NAME == 'staging' && secrets.QA_SIGNIN_EMAIL || '' }}
+          QA_SIGNIN_PASSWORD: ${{ env.ENV_NAME == 'staging' && secrets.QA_SIGNIN_PASSWORD || '' }}
+          QA_OTP_CODE: ${{ env.ENV_NAME == 'staging' && secrets.QA_OTP_CODE || '' }}
+        run: |
+          set +e
+          echo "::add-mask::$QA_SERVER_IP"
+          python qa/run_checks.py --suite "$SUITE" --env "$ENV_NAME" --apk 'apk/NazadPOS-*.apk' \
+            --other-url "${{ vars.STAGING_URL || 'https://pos.wateeq.com' }}" --out qa-out > qa-out.log 2>&1; rc=$?
+          # Public run: IDs and titles only (no details that would help an attacker).
+          python - <<'PY'
+          import json
+          d = json.load(open("qa-out/findings.json"))
+          rows = [r for r in d["results"] if r["status"] == "fail"]
+          with open("public-summary.md", "w") as f:
+              f.write(f"## {d['meta']['title']}\n{d['meta']['subtitle']}\n\n")
+              passed = sum(r["status"] == "pass" for r in d["results"])
+              f.write(f"**{len(rows)} to fix** · passed {passed}/{len(d['results'])}\n\n")
+              for r in rows:
+                  f.write(f"- {r['id']} ({r['severity']}) {r['title']}" + (" — ⏳ waiting on you" if r.get("extra", {}).get("owner_action") else "") + "\n")
+              f.write("\nDetails: the password-protected report in this run's artifacts (7-Zip, password = secret QA_REPORT_PASSWORD).\n")
+          PY
+          cat public-summary.md
+          [ -f qa-out/findings.json ] || { echo "The checks did not finish:"; tail -20 qa-out.log | grep -v -i "http"; }
+          exit $rc
+      - name: Protect the report
+        if: always()
+        env:
+          PW: ${{ secrets.QA_REPORT_PASSWORD }}
+        run: |
+          [ -n "$PW" ] || { echo "::warning::Set the secret QA_REPORT_PASSWORD to keep the detailed report: without it only the public summary is kept."; exit 0; }
+          mv qa-out.log qa-out/ 2>/dev/null || true
+          7z a -t7z -mhe=on -p"$PW" security-report.7z qa-out/ > /dev/null && echo "Report protected."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-report-${{ env.ENV_NAME }}-${{ github.run_number }}
+          path: |
+            security-report.7z
+            public-summary.md
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Summary
+        if: always()
+        run: cat public-summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

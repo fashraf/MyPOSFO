@@ -20,7 +20,8 @@
     "date": "2026-12-19",
     "by": "QA (2.3.3 retest)",
     "build": "2.3.2 → 2.3.3",
-    "note": "different debug certificates (2.3.2 1b0d23c7…8fc0, 2.3.3 d1c19a6c…079c). Closes when the release key is in MyPOSFO's secrets (ANDROID_KEYSTORE_B64 …) and an update keeps a saved order."
+    "note": "different debug certificates (2.3.2 1b0d23c7…8fc0, 2.3.3 d1c19a6c…079c). Closes when the release key is in MyPOSFO's secrets (ANDROID_KEYSTORE_B64 …) and an update keeps a saved order.",
+    "ownerAction": "Add the Android release key secrets in MyPOSFO (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS; guide section J), then build the app once more."
   },
   "REP-MAJ-10": {
     "result": "pass",

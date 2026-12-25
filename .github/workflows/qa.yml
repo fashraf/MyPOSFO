@@ -46,6 +46,10 @@ jobs:
           QA_TRIGGER: ${{ inputs.trigger || github.event.client_payload.trigger || 'manual' }}
           QA_ENV: staging
           QA_TARGET: ${{ vars.DEPLOY_TARGET || 'linux' }}
+          # The QA accounts on staging (Auth__QaEmail / Auth__QaOtp on the server): real sign-in with password and code.
+          QA_SIGNIN_EMAIL: ${{ secrets.QA_SIGNIN_EMAIL }}
+          QA_SIGNIN_PASSWORD: ${{ secrets.QA_SIGNIN_PASSWORD }}
+          QA_OTP_CODE: ${{ secrets.QA_OTP_CODE }}
         run: python qa/run_sanity.py --out qa-out
       - name: Sync GitHub issues (open new, close fixed)
         if: always()

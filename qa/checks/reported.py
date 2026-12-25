@@ -375,6 +375,10 @@ class Run:
             else:
                 self.add(cid, "pass" if d.get("result") == "pass" else "fail",
                          f"Device retest {d.get('date', '?')} by {d.get('by', '?')} on {d.get('build', '?')}: {d.get('note', '')}".strip())
+                # Still failing, but the next step is the owner's (a key, an account), not code: listed and kept open,
+                # without turning every run red.
+                if d.get("result") != "pass" and d.get("ownerAction"):
+                    self.results[-1].extra["owner_action"] = d["ownerAction"]
 
     def run(self) -> list[Result]:
         with sync_playwright() as p:
