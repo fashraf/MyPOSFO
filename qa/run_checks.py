@@ -21,7 +21,7 @@ import report  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--suite", choices=["security", "resolution", "app", "all"], required=True)
-    ap.add_argument("--env", default=os.environ.get("QA_ENV", "production"))
+    ap.add_argument("--env", default=(os.environ.get("QA_ENV") or "production"))
     ap.add_argument("--pos", default=os.environ.get("QA_POS_URL"))
     ap.add_argument("--api", default=os.environ.get("QA_API_URL"))
     ap.add_argument("--ayn", default=os.environ.get("QA_AYN_URL"))

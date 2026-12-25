@@ -48,8 +48,8 @@ J = lambda d: json.dumps(d).encode()  # noqa: E731
 
 
 def _sign_in(base: str):
-    email = os.environ.get("QA_SIGNIN_EMAIL", "owner@alnoor.sa")
-    pw = os.environ.get("QA_SIGNIN_PASSWORD", "Demo@1234"); code = os.environ.get("QA_OTP_CODE", "1234")
+    email = (os.environ.get("QA_SIGNIN_EMAIL") or "owner@alnoor.sa")
+    pw = (os.environ.get("QA_SIGNIN_PASSWORD") or "Demo@1234"); code = (os.environ.get("QA_OTP_CODE") or "1234")
     t0 = time.time()
     st, _, body, _ = call(base, "/api/auth/login", "POST", J({"identifier": email, "password": pw}), {"Content-Type": "application/json"})
     if st != 200: return None, 0, f"sign-in refused ({st}): {body[:120]}"
@@ -117,7 +117,7 @@ def run(base: str, env: str, out: Path) -> list[Result]:
     if not (ae and ap):
         add("HLT-MOD-06", "skip", "Skipped: set QA_AYN_EMAIL / QA_AYN_PASSWORD (and QA_AYN_OTP) secrets to watch SMS delivery.")
     else:
-        st, _, body, _ = call(base, "/api/sa/auth/login", "POST", J({"email": ae, "password": ap, "otp": os.environ.get("QA_AYN_OTP", "")}), {"Content-Type": "application/json"})
+        st, _, body, _ = call(base, "/api/sa/auth/login", "POST", J({"email": ae, "password": ap, "otp": (os.environ.get("QA_AYN_OTP") or "")}), {"Content-Type": "application/json"})
         at = json.loads(body).get("accessToken") if st == 200 else None
         if not at: add("HLT-MOD-06", "skip", f"Ayn sign-in answered {st}.")
         else:
@@ -153,7 +153,7 @@ def _screens(base: str, env: str, out: Path, tok) -> list[Result]:
         ctx.add_init_script("localStorage.setItem('app.language','en')")
         pg = ctx.new_page()
         try:
-            r = Run(base, out); r.login_email(pg, os.environ.get("QA_SIGNIN_EMAIL", "owner@alnoor.sa"))
+            r = Run(base, out); r.login_email(pg, (os.environ.get("QA_SIGNIN_EMAIL") or "owner@alnoor.sa"))
         except Exception as e:  # noqa: BLE001
             b.close()
             return [Result(C[i], "skip", f"Skipped: could not sign in on the phone screen ({type(e).__name__}).") for i in ids]
