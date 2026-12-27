@@ -1,7 +1,7 @@
 From 90c144c6c8d9c1f0800d97b8f9fbe982b09fb147 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 01/10] chore: server addresses by domain, http only where
+Subject: [PATCH 01/11] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,7 +230,7 @@ index bbb437e..b3fd659 100644
 From d55ed99013dcb8f089ded60ff67992951c123a53 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 02/10] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server?=
+Subject: [PATCH 02/11] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server?=
  =?UTF-8?q?=20compatibility=20check=20(GET=20/api/version),=20version=20in?=
  =?UTF-8?q?=20the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -514,7 +514,7 @@ index b3fd659..382f0ea 100644
 From 013e2e5cc9a6a4f6d378f3892c5a2ca7dec8f05d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 03/10] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20?=
+Subject: [PATCH 03/11] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20?=
  =?UTF-8?q?screen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20bui?=
  =?UTF-8?q?lds=20(smaller,=20faster)?=
 MIME-Version: 1.0
@@ -726,7 +726,7 @@ index de25078..3628663 100644
 From 03c0376c965af3f846f09520db97b64745246994 Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 04/10] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen?=
+Subject: [PATCH 04/11] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen?=
  =?UTF-8?q?=20instead=20of=20closing=20when=20the=20page=20renderer=20is?=
  =?UTF-8?q?=20killed=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
@@ -25656,7 +25656,7 @@ index 0000000..7b61e5c
 From 420ea68ccf06376563bb8b3b57b938dc1cffcc00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 05/10] feat: Nazad logo, order feedback, faster SUNMI
+Subject: [PATCH 05/11] feat: Nazad logo, order feedback, faster SUNMI
  printing, APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
@@ -30687,7 +30687,7 @@ index 9524f67..def9cc2 100644
 From d3a16068027647da1f330911817ff2e94ad5f8e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 06/10] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad?=
+Subject: [PATCH 06/11] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad?=
  =?UTF-8?q?=20logo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm?=
  =?UTF-8?q?32=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
@@ -31560,7 +31560,7 @@ index 1d5858f..45eb90b 100644
 From c769cabd28151226970064b950433ef9d91c0bc1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 16 Dec 2026 10:42:47 +0300
-Subject: [PATCH 07/10] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20dra?=
+Subject: [PATCH 07/11] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20dra?=
  =?UTF-8?q?wn=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
  =?UTF-8?q?=2003);=20report=20paper=20width?=
 MIME-Version: 1.0
@@ -31762,7 +31762,7 @@ index def9cc2..01c2db6 100644
 From 3b79eedd95072d34fab4b1099c272736dcefb286 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 18 Dec 2026 05:23:30 +0300
-Subject: [PATCH 08/10] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20?=
+Subject: [PATCH 08/11] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20?=
  =?UTF-8?q?start=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names?=
  =?UTF-8?q?,=20type=20kept=20before=20the=20file,=20empty=20kept=20files?=
  =?UTF-8?q?=20refetched,=20compressed=20answers=20never=20kept;=20start-up?=
@@ -32381,7 +32381,7 @@ index 0000000..37b912d
 From 9257e026c348d489f60b4858ce9cff300ba22a4e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 11:28:16 +0300
-Subject: [PATCH 09/10] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20t?=
+Subject: [PATCH 09/11] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20t?=
  =?UTF-8?q?ill=20ships=20inside=20the=20APK=20(assets/web)=20and=20opens?=
  =?UTF-8?q?=20from=20it=20when=20the=20server=20cannot=20be=20reached=20(f?=
  =?UTF-8?q?resh=20install,=20no=20internet,=20broken=20first=20download);?=
@@ -32596,7 +32596,7 @@ index 37b912d..2f640c2 100644
 From df9c417d5bc344ad51d352cbe506cd5dbde20889 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 20 Dec 2026 14:32:56 +0300
-Subject: [PATCH 10/10] =?UTF-8?q?fix:=20app=202.3.4=20=E2=80=94=20Android?=
+Subject: [PATCH 10/11] =?UTF-8?q?fix:=20app=202.3.4=20=E2=80=94=20Android?=
  =?UTF-8?q?=20draws=20the=20WebView=20itself=20(hybrid=20composition)?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -32662,6 +32662,98 @@ index 42b9976..8484401 100644
  # of the product and file versions while build-number is used as the build suffix.
 -version: 2.3.3+233
 +version: 2.3.4+234
+ 
+ environment:
+   sdk: ^3.13.5
+-- 
+2.43.0
+
+
+From 19e61a1dc263cea7f9fd26a12c8f49d93a164a10 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 27 Dec 2026 12:16:16 +0300
+Subject: [PATCH 11/11] =?UTF-8?q?feat:=20app=202.3.5=20=E2=80=94=20open=20?=
+ =?UTF-8?q?the=20cash=20drawer=20on=20SUNMI=20tills=20(openDrawer),=20draw?=
+ =?UTF-8?q?er=20in=20deviceInfo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ lib/bridge/native_bridge.dart         | 10 +++++++++-
+ lib/bridge/sunmi_receipt_printer.dart | 12 ++++++++++++
+ pubspec.yaml                          |  2 +-
+ 3 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/lib/bridge/native_bridge.dart b/lib/bridge/native_bridge.dart
+index 06a67ab..72b91ef 100644
+--- a/lib/bridge/native_bridge.dart
++++ b/lib/bridge/native_bridge.dart
+@@ -38,7 +38,7 @@ import 'sunmi_receipt_printer.dart';
+ ///
+ /// Each is answered by calling window.PosAppBridgeResult(id, ok, error, data) in
+ /// the page, so the web app can wait for one receipt before sending the next.
+-/// deviceInfo, secureGet and print answer with data.
++/// deviceInfo, secureGet, print and openDrawer answer with data.
+ class NativeBridge {
+   NativeBridge({required this.reply, this.onOpenSettings, this.onShellCached, this.onTheme});
+ 
+@@ -73,6 +73,12 @@ class NativeBridge {
+           await _print(message);
+           /* How long it took, step by step, for the page's activity log. */
+           data = {'ms': clock.elapsedMilliseconds, ...SunmiReceiptPrinter.lastTimings};
++        case 'openDrawer':
++          /* Cash sale saved, or the cashier's "open drawer" button: the till's own drawer port. */
++          if (!await SunmiReceiptPrinter.isAvailable()) {
++            throw PrinterProblem('This device has no cash drawer port.');
++          }
++          data = {'ms': await SunmiReceiptPrinter.openDrawer()};
+         case 'feedback':
+           await _feedback(message['kind']?.toString() ?? '');
+         case 'download':
+@@ -167,6 +173,8 @@ class NativeBridge {
+       'printer': sunmi ? await SunmiReceiptPrinter.status() : null,
+       /* This app draws a print layout itself (see SunmiReceiptPrinter.printLayout). */
+       'printLayout': true,
++      /* A SUNMI till can open the cash drawer on its drawer port ("openDrawer"). */
++      'drawer': sunmi,
+       /* The print head's width in dots, so the page sizes the QR for it. */
+       if (sunmi) 'paperDots': await SunmiReceiptPrinter.paperDots(),
+     };
+diff --git a/lib/bridge/sunmi_receipt_printer.dart b/lib/bridge/sunmi_receipt_printer.dart
+index 104c63a..59e5fd9 100644
+--- a/lib/bridge/sunmi_receipt_printer.dart
++++ b/lib/bridge/sunmi_receipt_printer.dart
+@@ -57,6 +57,18 @@ class SunmiReceiptPrinter {
+     }
+   }
+ 
++  /// Opens the cash drawer plugged into the till's drawer port (SUNMI T2, D2, V2 Pro with dock…). Answers how
++  /// long it took. A till with no drawer port answers an error the page shows and logs.
++  static Future<int> openDrawer() async {
++    final clock = Stopwatch()..start();
++    try {
++      await SunmiDrawer.openDrawer();
++    } catch (error) {
++      throw PrinterProblem('The cash drawer did not open: $error');
++    }
++    return clock.elapsedMilliseconds;
++  }
++
+   static int? _paperDots;
+ 
+   /// The print head's width in dots (384 on a 58mm roll, 576 on 80mm), asked
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 8484401..e0c96f9 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.4+234
++version: 2.3.5+235
  
  environment:
    sdk: ^3.13.5

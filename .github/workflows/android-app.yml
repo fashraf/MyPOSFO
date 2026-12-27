@@ -45,7 +45,7 @@ jobs:
           tag=$(git tag -l 'v*' --sort=-v:refname | head -1)
           [ -n "$tag" ] || { echo "::error::No release tag yet: run Release to production first."; exit 1; }
           git checkout -q "$tag" && echo "Production till from $tag ($(git rev-parse --short HEAD))"
-      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.4)
+      - name: Apply the app commits not yet in MyPOSAPP (2.0.0 → 2.3.5)
         working-directory: app
         run: |
           git config user.email ci@example.invalid && git config user.name ci
