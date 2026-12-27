@@ -6,7 +6,7 @@
  * how long it took), server errors, going offline and back, and page errors. Never kept: passwords, codes, tokens,
  * card numbers.
  */
-export type ActivityKind = 'auth' | 'order' | 'print' | 'api' | 'network' | 'error' | 'app';
+export type ActivityKind = 'auth' | 'order' | 'print' | 'drawer' | 'api' | 'network' | 'error' | 'app';
 export interface ActivityEntry {
   id: number;
   at: string;

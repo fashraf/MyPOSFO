@@ -44,6 +44,7 @@ export function PrintStatus({
             <span className="min-w-0 flex-1 truncate" data-testid="print-ok">
               {outcome.jobId ? tk('queuedOn', { name: outcome.printer?.name ?? '' }) : tk('printedOn', { name: outcome.printer?.name ?? '' })}
               {outcome.bytes > 0 && <span className="text-ink-400"> · {(outcome.bytes / 1024).toFixed(1)} KB</span>}
+              {outcome.ms != null && <span className={outcome.ms > 1000 ? 'text-warning-700' : 'text-ink-400'} data-testid="print-ms"> · {(outcome.ms / 1000).toFixed(2)} s</span>}
             </span>
           </>
         ) : (

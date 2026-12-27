@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logActivity, orderSignal } from '@/lib/appActivity';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Eye, PencilLine, ScanLine, ShoppingBag, X } from 'lucide-react';
-import { Input } from '@/components/ui';
+import { ArrowLeft, Eye, PencilLine, ScanLine, ShoppingBag, Vault, X } from 'lucide-react';
+import { Button, Input } from '@/components/ui';
 import { ModifierSheet } from '@/features/pos/ModifierSheet';
 import { ComboSheet } from '@/features/pos/ComboSheet';
 import { mealsFor } from '@/lib/combo';
@@ -204,6 +204,14 @@ export default function PosPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /* Ready before the first sale: business details, QR size and the app's printer info are fetched now, so the first
+     receipt prints as fast as the rest. Also finds out whether this till has a drawer to show the button for. */
+  const [canDrawer, setCanDrawer] = useState(false);
+  useEffect(() => {
+    printerService.warm();
+    void printerService.canOpenDrawer(activeBranch?.id ?? null).then(setCanDrawer);
+  }, [activeBranch]);
 
   /* Keep focus in the scan field: a hardware scanner is a keyboard, and it types
      wherever the caret happens to be. */
@@ -466,6 +474,7 @@ export default function PosPage() {
     };
     const dueNowH = Math.max(0, cart.totals.totalH - paidBeforeH);
 
+    const saveStarted = performance.now();
     const saleResult = await safeCall(() =>
       editing
         ? salesService.replaceOrder(editing.id, { ...common, topUp: payments }, sellerName)
@@ -483,6 +492,14 @@ export default function PosPage() {
     }
 
     const sale = saleResult.data;
+    const saveMs = performance.now() - saveStarted;
+
+    /* The bill and the drawer first: the moment the sale is saved, before anything else. Neither blocks the till. */
+    if (result.cashH > 0 && settings?.autoOpenDrawer !== false) void openDrawer(sale.invoiceNumber, null, true);
+    const choice = result.print ?? { kind: 'receipt' as const, printerId: null };
+    setPrintSelection(choice);
+    setPrintOutcome(null);
+    if (choice.kind !== 'none') void runPrint(sale, choice, saveMs);
     {
       const detail = t('activityLog.orderOkDetail', { no: sale.invoiceNumber, total: `${(sale.totalH / 100).toFixed(2)} SAR` });
       logActivity('order', t('activityLog.orderOk'), { detail: `${detail}${editing ? ' (edited)' : ''}` });
@@ -529,12 +546,7 @@ export default function PosPage() {
     const prepLines = route === 'none' ? [] : prepItems;
     setRoutedTo(route);
 
-    /* Print what the cashier chose at checkout, on the chosen printer
-       (pre-selected: the default for that document). Never blocks the sale. */
-    const choice = result.print ?? { kind: 'receipt' as const, printerId: null };
-    setPrintSelection(choice);
-    setPrintOutcome(null);
-    if (choice.kind !== 'none') void runPrint(sale, choice);
+    /* The customer's receipt already went out above (what the cashier chose at checkout). */
     if (route === 'kitchen' && prepItems.length > 0 && settings?.autoPrintGroupTickets) {
       void printerService.defaultFor('kitchen', sale.branchId).then((p) => {
         if (p && p.connection !== 'preview') void printerService.printSale({ sale, kind: 'kitchen', printerId: p.id, branchName: branchLabel, customer: selectedCustomer, language: language === 'ar' ? 'ar' : 'en' });
@@ -623,16 +635,24 @@ export default function PosPage() {
 
   const branchLabel = activeBranch ? (language === 'ar' ? activeBranch.nameAr : activeBranch.nameEn) : '';
 
-  async function runPrint(sale: Sale, choice: ReceiptSelection) {
+  async function runPrint(sale: Sale, choice: ReceiptSelection, saveMs?: number) {
     if (choice.kind === 'none') return;
     setPrinting(true);
     const outcome = await printerService.printSale({
       sale, kind: choice.kind, printerId: choice.printerId, branchName: branchLabel,
-      customer: customers.find((c) => c.id === sale.customerId) ?? null, language: language === 'ar' ? 'ar' : 'en',
+      customer: customers.find((c) => c.id === sale.customerId) ?? null, language: language === 'ar' ? 'ar' : 'en', saveMs,
     });
     setPrinting(false);
     setPrintOutcome(outcome);
     setPrintSelection(choice);
+  }
+
+  /** Open the cash drawer: on a cash sale, or by hand ("no sale", with a reason). A failure is said at once. */
+  async function openDrawer(invoiceNo: string | null, reason: string | null, auto = false) {
+    const res = await printerService.openDrawer({ branchId: activeBranch?.id ?? null, invoiceNo, reason });
+    if (!res.ok && !(auto && res.errorCode === 'NO_DRAWER')) toast.error(t('pos.drawer.failed'), res.error ?? '');
+    else if (res.ok && !auto) toast.success(t('pos.drawer.opened'));
+    setCanDrawer(res.ok || res.errorCode !== 'NO_DRAWER');
   }
 
   async function printDocument(documentId: string) {
@@ -688,8 +708,14 @@ export default function PosPage() {
       {/* Phone cart pane: search and categories belong to the items pane, and
           on a 740px screen the cart needs every pixel of that row. */}
       <header className={cn('grid shrink-0 grid-cols-12 items-center gap-2', mobilePane === 'cart' && 'max-md:hidden')}>
-        <div className="col-span-12 sm:col-span-5">
+        <div className="col-span-12 flex gap-2 sm:col-span-5">
+          {canDrawer && (
+            <Button variant="outline" className="shrink-0" onClick={() => void openDrawer(null, 'no_sale')} aria-label={t('pos.drawer.open')} title={t('pos.drawer.open')} data-testid="pos-open-drawer">
+              <Vault className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
           <Input
+            className="min-w-0 flex-1"
             ref={scanRef}
             value={search}
             onChange={(event) => setSearch(event.target.value)}

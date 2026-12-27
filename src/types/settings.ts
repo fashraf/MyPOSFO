@@ -42,6 +42,8 @@ export interface BranchSettings extends Timestamped {
   defaultBillTemplateId: ID | null;
   autoPrintCustomerBill: boolean;
   autoPrintGroupTickets: boolean;
+  /** Open the cash drawer as soon as a sale paid (partly) in cash is saved. Missing = on. */
+  autoOpenDrawer?: boolean;
 
   /* Money */
   vatRatePercent: number;

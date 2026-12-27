@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Bluetooth, Star } from 'lucide-react';
+import { Bluetooth, Star, Usb, Vault } from 'lucide-react';
 import { Alert, Button, Checkbox, FormField, Input, SizedDialog, Switch } from '@/components/ui';
 import { useToast } from '@/contexts/ToastContext';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
-import { bluetoothSupported, pairBluetooth } from '@/lib/printTransports';
+import { bluetoothSupported, pairBluetooth, pairUsb, usbSupported } from '@/lib/printTransports';
 import { printerService } from '@/services';
 import { PRINT_DOC_KINDS, type PrintDocKind, type PrinterConfig, type PrinterConnection, type RenderMode } from '@/types/printers';
 import { CONNECTION_ICON } from './icons';
@@ -12,11 +12,12 @@ import { QR_DEFAULT_PX, QR_MIN_PX, qrMaxPx, qrSize, sampleZatcaQr } from '@/lib/
 import QRCode from 'qrcode';
 import { platformQrSize } from '@/services/printDefaults';
 
-const CONNECTIONS: PrinterConnection[] = ['bluetooth', 'cloud', 'network', 'system', 'preview'];
+const CONNECTIONS: PrinterConnection[] = ['usb', 'bluetooth', 'network', 'cloud', 'system', 'preview'];
 
 function blank(branchId: string | null): Omit<PrinterConfig, 'id'> {
   return {
-    name: '', branchId, connection: 'bluetooth', paperWidth: 58, mode: 'auto', dataSaver: true, copies: 1,
+    /* A computer with Chrome/Edge: USB is the quickest to set up and to print. Phones: Bluetooth. */
+    name: '', branchId, connection: usbSupported() && !/Android|iPhone|iPad/i.test(navigator.userAgent) ? 'usb' : 'bluetooth', paperWidth: 58, mode: 'auto', dataSaver: true, copies: 1,
     documents: ['receipt', 'kitchen'], defaultFor: [], status: 'active', chunkSize: 180, protocol: 'epos',
   };
 }
@@ -77,6 +78,23 @@ export function PrinterDialog({
     }
   };
 
+  const pairUsbPrinter = async () => {
+    try {
+      const device = await pairUsb();
+      setDraft((d) => ({ ...d, usbVendorId: device.vendorId, usbProductId: device.productId, usbName: device.name, name: d.name || device.name }));
+      setError(null);
+    } catch (e) {
+      /* Closing the picker is not an error. */
+      if (!(e instanceof Error && /No device selected|NotFoundError/i.test(`${e.name} ${e.message}`))) setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const testDrawer = async () => {
+    const res = await printerService.testDrawer({ ...draft, id: draft.id ?? 'draft' } as PrinterConfig);
+    if (res.ok) toast.success(tk('drawerOpened', { ms: res.ms }));
+    else setError(tk('drawerFailed', { error: res.error ?? '' }));
+  };
+
   const save = async () => {
     setBusy(true);
     try {
@@ -112,7 +130,7 @@ export function PrinterDialog({
       <div className="space-y-4" data-testid="printer-dialog">
         <div>
           <div className="mb-1.5 text-sm font-medium text-ink-700">{tk('howConnected')}</div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {CONNECTIONS.map((c) => {
               const Icon = CONNECTION_ICON[c];
               return (
@@ -164,6 +182,25 @@ export function PrinterDialog({
           </FormField>
           {showQr && <QrSample size={qrNow} hint={tk('qrTestHint')} />}
         </div>
+
+        {draft.connection === 'usb' && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink-200 p-3" data-testid="usb-box">
+            <Usb className="h-5 w-5 text-info-600" />
+            <div className="min-w-0 flex-1 text-sm">{draft.usbName ? tk('usbPaired', { name: draft.usbName }) : tk('usbNotPaired')}</div>
+            <Button size="sm" onClick={pairUsbPrinter} disabled={!usbSupported()} data-testid="usb-connect">{draft.usbName ? tk('reconnect') : tk('usbConnect')}</Button>
+            {!usbSupported() && <p className="w-full text-xs text-warning-800">{tk('noUsb')}</p>}
+          </div>
+        )}
+
+        {['usb', 'bluetooth', 'network'].includes(draft.connection) && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink-200 p-3">
+            <Vault className="h-5 w-5 text-ink-500" />
+            <div className="min-w-0 flex-1">
+              <Switch checked={!!draft.opensDrawer} onCheckedChange={(v) => set('opensDrawer', v)} label={tk('drawer')} description={tk('drawerHelp')} data-testid="printer-drawer" />
+            </div>
+            {draft.opensDrawer && <Button size="sm" variant="outline" onClick={testDrawer} data-testid="printer-test-drawer">{tk('testDrawer')}</Button>}
+          </div>
+        )}
 
         {draft.connection === 'bluetooth' && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ink-200 p-3">

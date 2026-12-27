@@ -45,7 +45,7 @@ interface BtApi {
 }
 
 export class PrintError extends Error {
-  constructor(public code: 'NEED_PAIRING' | 'BLUETOOTH_UNSUPPORTED' | 'NETWORK_UNREACHABLE' | 'MIXED_CONTENT' | 'FAILED', message: string) {
+  constructor(public code: 'NEED_PAIRING' | 'BLUETOOTH_UNSUPPORTED' | 'USB_UNSUPPORTED' | 'NETWORK_UNREACHABLE' | 'MIXED_CONTENT' | 'TIMEOUT' | 'FAILED', message: string) {
     super(message);
   }
 }
@@ -148,4 +148,81 @@ async function post(url: string, body: BodyInit, type: string) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/* ────────────────────────────────────────────── USB (WebUSB) ──
+   A USB thermal printer plugged into a computer or a tablet: Chrome and Edge talk to it directly, no driver, no print
+   dialog, so a receipt is on paper in well under a second. Paired once with a tap ("Connect"); Chrome remembers it. */
+
+interface UsbEndpoint { endpointNumber: number; direction: 'in' | 'out'; type: string }
+interface UsbAlternate { interfaceClass: number; endpoints: UsbEndpoint[] }
+interface UsbInterface { interfaceNumber: number; claimed: boolean; alternate: UsbAlternate }
+interface UsbDevice {
+  vendorId: number; productId: number; productName?: string; manufacturerName?: string; opened: boolean;
+  configuration: { interfaces: UsbInterface[] } | null;
+  open(): Promise<void>; selectConfiguration(n: number): Promise<void>; claimInterface(n: number): Promise<void>;
+  transferOut(endpoint: number, data: BufferSource): Promise<{ status: string }>;
+}
+interface UsbApi { requestDevice(o: unknown): Promise<UsbDevice>; getDevices(): Promise<UsbDevice[]> }
+
+function usb(): UsbApi | null {
+  return (navigator as unknown as { usb?: UsbApi }).usb ?? null;
+}
+
+export function usbSupported(): boolean {
+  return !!usb();
+}
+
+/** Ask the user to pick the USB printer. Must be called from a tap. */
+export async function pairUsb(): Promise<{ vendorId: number; productId: number; name: string }> {
+  const api = usb();
+  if (!api) throw new PrintError('USB_UNSUPPORTED', 'This browser cannot reach USB printers. Use Chrome or Edge on a computer or Android tablet.');
+  /* Class 7 = printer; many cheap thermal printers report "vendor specific" (255), so both are offered. */
+  const device = await api.requestDevice({ filters: [{ classCode: 7 }, { classCode: 255 }] }).catch(() => api.requestDevice({ filters: [] }));
+  return { vendorId: device.vendorId, productId: device.productId, name: device.productName ?? device.manufacturerName ?? 'USB printer' };
+}
+
+const usbOut = new Map<string, { device: UsbDevice; endpoint: number }>();
+
+async function usbWriter(printer: PrinterConfig): Promise<{ device: UsbDevice; endpoint: number }> {
+  const api = usb();
+  if (!api) throw new PrintError('USB_UNSUPPORTED', 'This browser cannot reach USB printers. Use Chrome or Edge.');
+  const key = `${printer.usbVendorId}:${printer.usbProductId}`;
+  const cached = usbOut.get(key);
+  if (cached?.device.opened) return cached;
+  const device = (await api.getDevices()).find((d) => d.vendorId === printer.usbVendorId && d.productId === printer.usbProductId);
+  if (!device) throw new PrintError('NEED_PAIRING', `${printer.usbName ?? printer.name} is not connected to this computer, or not allowed yet: tap "Connect" in Settings → Printers.`);
+  if (!device.opened) await device.open();
+  if (!device.configuration) await device.selectConfiguration(1);
+  for (const itf of device.configuration?.interfaces ?? []) {
+    const out = itf.alternate.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
+    if (!out) continue;
+    if (!itf.claimed) await device.claimInterface(itf.interfaceNumber);
+    const writer = { device, endpoint: out.endpointNumber };
+    usbOut.set(key, writer);
+    return writer;
+  }
+  throw new PrintError('FAILED', 'This USB device does not take print data. Is it the printer?');
+}
+
+export async function sendUsb(printer: PrinterConfig, bytes: Uint8Array): Promise<void> {
+  try {
+    const { device, endpoint } = await usbWriter(printer);
+    for (let i = 0; i < bytes.length; i += 16384) {
+      const r = await device.transferOut(endpoint, bytes.slice(i, i + 16384));
+      if (r.status !== 'ok') throw new PrintError('FAILED', `The USB printer did not take the data (${r.status}).`);
+    }
+  } catch (error) {
+    usbOut.delete(`${printer.usbVendorId}:${printer.usbProductId}`);   // unplugged or reset: find it again next time
+    if (error instanceof PrintError) throw error;
+    throw new PrintError('FAILED', `USB printer: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** Fails a send that takes longer than `ms` (a printer that never answers must not hang the till). */
+export function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new PrintError('TIMEOUT', `${what} did not answer within ${Math.round(ms / 1000)} s.`)), ms);
+    work.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
+  });
 }
