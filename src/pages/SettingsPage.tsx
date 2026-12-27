@@ -141,7 +141,7 @@ export default function SettingsPage() {
     if (saved.allowNegativeStock !== settings.allowNegativeStock) changeList.push(settings.allowNegativeStock ? t('settings.changes.negativeOn') : t('settings.changes.negativeOff'));
     if (saved.servedBy !== settings.servedBy) changeList.push(t('settings.changes.servedBy', { value: t(`settings.fields.servedBy${settings.servedBy[0].toUpperCase()}${settings.servedBy.slice(1)}` as TranslationKey) }));
     if (saved.defaultCustomerMode !== settings.defaultCustomerMode) changeList.push(t('settings.changes.customerMode', { value: t(`settings.fields.${settings.defaultCustomerMode}`) }));
-    if (saved.autoPrintCustomerBill !== settings.autoPrintCustomerBill || saved.autoPrintGroupTickets !== settings.autoPrintGroupTickets || saved.defaultBillTemplateId !== settings.defaultBillTemplateId) changeList.push(t('settings.changes.printing'));
+    if (saved.autoPrintCustomerBill !== settings.autoPrintCustomerBill || saved.autoPrintGroupTickets !== settings.autoPrintGroupTickets || saved.autoOpenDrawer !== settings.autoOpenDrawer || saved.defaultBillTemplateId !== settings.defaultBillTemplateId) changeList.push(t('settings.changes.printing'));
     if (changeList.length) changeList.push(t('settings.changes.whenApplies'));
   }
 
@@ -288,6 +288,15 @@ export default function SettingsPage() {
                   onCheckedChange={(checked) => set('autoPrintGroupTickets', checked)}
                   label={t('settings.fields.autoPrintGroups')}
                   description={t('settings.fields.autoPrintHint')}
+                />
+              </div>
+              <div className="rounded-md border border-ink-200 px-3 py-2.5">
+                <Switch
+                  checked={settings.autoOpenDrawer !== false}
+                  onCheckedChange={(checked) => set('autoOpenDrawer', checked)}
+                  label={t('settings.fields.autoOpenDrawer')}
+                  description={t('settings.fields.autoOpenDrawerHint')}
+                  data-testid="settings-auto-drawer"
                 />
               </div>
             </div>

@@ -194,12 +194,14 @@ function page(size: '80mm' | 'A4', dir: string, body: string, qrMm = 34): string
 }
 
 /** Send HTML to the print dialog through a hidden frame, once per copy. */
-export async function printHtml(html: string, copies = 1): Promise<void> {
-  /* Inside the Nazad POS app: the app prints (SUNMI built-in printer, or the system dialog). A WebView cannot print. */
+export async function printHtml(html: string, copies = 1): Promise<Record<string, number> | void> {
+  /* Inside the Nazad POS app: the app prints (SUNMI built-in printer, or the system dialog). A WebView cannot print.
+     Answers with the app's own step times (printer check, drawing, printing) for the print log. */
   if (isNativeApp()) {
     const paper = /size:\s*A4/.test(html) ? 'A4' : '80mm';
-    for (let i = 0; i < Math.max(1, copies); i++) await printInApp(html, paper, 'Receipt');
-    return;
+    let steps: Record<string, number> | void = undefined;
+    for (let i = 0; i < Math.max(1, copies); i++) steps = await printInApp(html, paper, 'Receipt');
+    return steps;
   }
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');

@@ -41,14 +41,40 @@ let profile: CompanyProfile = {
 
 
 
+/* The business details a receipt needs, kept so printing never waits on the network: a print used to fetch them
+   first, and on a slow or dropped connection the receipt did not print at all. */
+const COMPANY_KEY = 'pos.company';
+let known: CompanyProfile | null = null;
+let fetchedAt = 0;
+function remember(company: CompanyProfile) {
+  known = company; fetchedAt = Date.now();
+  try { localStorage.setItem(COMPANY_KEY, JSON.stringify(company)); } catch { /* storage full or blocked */ }
+}
+
 export const companyService = {
+  /**
+   * For printing: the last known details at once (memory, then this device's copy), refreshed in the background at
+   * most every 5 minutes. Only the very first print on a new device waits for the server.
+   */
+  async cached(): Promise<CompanyProfile> {
+    if (!known) { try { known = JSON.parse(localStorage.getItem(COMPANY_KEY) ?? 'null'); } catch { known = null; } }
+    if (known) {
+      if (Date.now() - fetchedAt > 300_000) { fetchedAt = Date.now(); void companyService.get().catch(() => undefined); }
+      return known;
+    }
+    return companyService.get();
+  },
+
   async get(): Promise<CompanyProfile> {
     if (!USE_MOCKS) {
       const row = await companyApi.get();
-      return fromRow(row);
+      const company = fromRow(row);
+      remember(company);
+      return company;
     }
 
     await delay(160);
+    remember(profile);
     return profile;
   },
 

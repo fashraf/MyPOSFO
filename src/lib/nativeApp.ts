@@ -57,7 +57,7 @@ export function askApp<T = unknown>(type: string, payload: Record<string, unknow
  * made or drawn, the HTML is sent as before. Every print goes to the activity log with how long it took.
  */
 let lastLayout: { html: string; layout: PrintLayout } | null = null;
-export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4', title: string): Promise<void> {
+export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4', title: string): Promise<Record<string, number> | void> {
   const started = performance.now();
   const base = { paperSize, title, baseUrl: window.location.origin };
   const dev = paperSize === 'A4' ? null : await appDeviceInfo();
@@ -78,7 +78,7 @@ export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4'
         detail: [`measured ${Math.round(measured)} ms`, steps?.check != null && `printer check ${steps.check} ms`, steps?.draw != null && `drawn ${steps.draw} ms`,
           steps?.send != null && `printed ${steps.send} ms`, `${layout.texts.length} texts`].filter(Boolean).join(' · '),
       });
-      return;
+      return { measure: Math.round(measured), ...(steps ?? {}) } as Record<string, number>;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       /* Only a layout problem falls back; a printer problem (paper out, cover open) is the answer. */
@@ -90,8 +90,9 @@ export async function printInApp(html: string, paperSize: '58mm' | '80mm' | 'A4'
     }
   }
   try {
-    await askApp('print', { ...base, html });
+    const steps = await askApp<Record<string, number> | null>('print', { ...base, html });
     logActivity('print', `Printed ${title}`, { ms: performance.now() - started, detail: dev?.sunmi ? 'html' : 'system print' });
+    return { ...(steps ?? {}), slowPath: 1 };
   } catch (error) {
     logActivity('print', `Print failed: ${title}`, { ok: false, detail: error instanceof Error ? error.message : String(error), ms: performance.now() - started });
     throw error;
@@ -115,7 +116,7 @@ export function tellAppLanguage(lang: string): void {
   if (isNativeApp()) void askApp('setLanguage', { lang }, 10_000).catch(() => undefined);
 }
 
-export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean; paperDots?: number }
+export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean; paperDots?: number; drawer?: boolean }
 
 let info: Promise<AppDeviceInfo | null> | null = null;
 /** The phone or till the app runs on (model, app version, SUNMI printer), asked once. */

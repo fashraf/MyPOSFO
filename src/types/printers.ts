@@ -18,7 +18,7 @@ import type { ID } from './common';
  *  - preview    shows the receipt on screen. For trying things out with no
  *               printer, and for checking a layout.
  */
-export type PrinterConnection = 'bluetooth' | 'network' | 'cloud' | 'system' | 'preview';
+export type PrinterConnection = 'usb' | 'bluetooth' | 'network' | 'cloud' | 'system' | 'preview';
 
 /** What can be printed. */
 export type PrintDocKind = 'receipt' | 'gift' | 'kitchen' | 'a4';
@@ -52,6 +52,14 @@ export interface PrinterConfig {
   documents: PrintDocKind[];
   /** Documents for which this is the default printer. One default per document per branch. */
   defaultFor: PrintDocKind[];
+
+  /** A cash drawer is plugged into this printer (RJ11/RJ12 "DK" port): it opens with the drawer command. */
+  opensDrawer?: boolean;
+
+  /* usb: a USB thermal printer plugged into this computer (Chrome / Edge, WebUSB). Found again by its ids. */
+  usbVendorId?: number;
+  usbProductId?: number;
+  usbName?: string;
 
   /* bluetooth */
   bluetoothId?: string;
@@ -96,7 +104,11 @@ export interface PrintOutcome {
   previewUrl?: string;
   jobId?: string;
   error?: string;
-  errorCode?: 'NO_PRINTER' | 'NEED_PAIRING' | 'BLUETOOTH_UNSUPPORTED' | 'NETWORK_UNREACHABLE' | 'MIXED_CONTENT' | 'FAILED';
+  errorCode?: 'NO_PRINTER' | 'NEED_PAIRING' | 'BLUETOOTH_UNSUPPORTED' | 'USB_UNSUPPORTED' | 'NETWORK_UNREACHABLE' | 'MIXED_CONTENT' | 'TIMEOUT' | 'CANCELLED' | 'FAILED';
+  /** From asking to print until the printer (or app) answered. */
+  ms?: number;
+  /** Each step in ms: lookup, render, send / app / dialog (and the app's own: app.check, app.draw, app.send). */
+  steps?: Record<string, number>;
 }
 
 export function charsPerLine(width: 58 | 80): number {
