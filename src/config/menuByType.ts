@@ -56,3 +56,54 @@ export function minimalOverrides(type: string | null | undefined, wanted: Record
   for (const entry of MENU_TOGGLES) if (wanted[entry] !== defaultOn(type, entry)) out[entry] = wanted[entry];
   return out;
 }
+
+/* ───────────────────────────────────────────── checkout by business type ── */
+
+export type Requirement = 'off' | 'optional' | 'required';
+export const CHECKOUT_ORDER_TYPES = ['dine_in', 'takeaway', 'delivery'] as const;
+export type CheckoutOrderType = (typeof CHECKOUT_ORDER_TYPES)[number];
+
+/**
+ * What the checkout asks for, per kind of business. Set in Ayn → Menu by business type → Checkout (must match
+ * CheckoutRules in MyPosAPI BusinessEndpoints); a type not set there uses the recommendation below.
+ *  - orderTypes: the order types offered (none = every sale is a counter sale, no order-type cards);
+ *  - customer: off (walk-in only), optional, required (name and mobile before payment, e.g. laundry);
+ *  - servedBy: who did the work (barbers, salons): off, optional, required.
+ */
+export interface CheckoutRules {
+  orderTypes: CheckoutOrderType[];
+  defaultOrderType: CheckoutOrderType;
+  customer: Requirement;
+  servedBy: Requirement;
+}
+
+const CHECKOUT_BY_INDUSTRY: Record<IndustryId, CheckoutRules> = {
+  food: { orderTypes: ['dine_in', 'takeaway', 'delivery'], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'off' },
+  retail: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'off' },
+  beauty: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'required' },
+  laundry: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'required', servedBy: 'off' },
+  services: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'required', servedBy: 'optional' },
+  more: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'optional' },
+};
+
+/** The recommendation for a business type (no type known: the restaurant layout, as before). */
+export function checkoutDefaults(type: string | null | undefined): CheckoutRules {
+  const industry = industryFor(type);
+  return { ...(industry ? CHECKOUT_BY_INDUSTRY[industry.id] : CHECKOUT_BY_INDUSTRY.food) };
+}
+
+/** Ayn's saved rules for the type, filled in from the recommendation and checked. */
+export function checkoutRulesFor(type: string | null | undefined, saved: Partial<CheckoutRules> | null | undefined): CheckoutRules {
+  const base = checkoutDefaults(type);
+  const req = (v: unknown, d: Requirement): Requirement => (v === 'off' || v === 'optional' || v === 'required' ? v : d);
+  const orderTypes = Array.isArray(saved?.orderTypes)
+    ? CHECKOUT_ORDER_TYPES.filter((o) => (saved!.orderTypes as string[]).includes(o))
+    : base.orderTypes;
+  const wanted = saved?.defaultOrderType ?? base.defaultOrderType;
+  return {
+    orderTypes,
+    defaultOrderType: orderTypes.includes(wanted) ? wanted : (orderTypes[0] ?? 'takeaway'),
+    customer: req(saved?.customer, base.customer),
+    servedBy: req(saved?.servedBy, base.servedBy),
+  };
+}
