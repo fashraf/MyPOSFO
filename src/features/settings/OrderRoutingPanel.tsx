@@ -29,9 +29,12 @@ const ROUTES: { route: KitchenRoute; icon: typeof ChefHat }[] = [
 export function OrderRoutingPanel({
   settings,
   onChange,
+  allowed = ORDER_TYPES,
 }: {
   settings: BranchSettings;
   onChange: (patch: Partial<BranchSettings>) => void;
+  /** The order types this kind of business has (Ayn → Menu by business type → Checkout). */
+  allowed?: readonly SaleOrderType[];
 }) {
   const { t } = useTranslation();
   const enabled = settings.enabledOrderTypes ?? [];
@@ -53,8 +56,11 @@ export function OrderRoutingPanel({
           <p className="mt-1 text-xs text-ink-500">{t('orders.help')}</p>
         </div>
 
-        <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
-          {ORDER_TYPES.map((type) => {
+        {allowed.length === 0 && (
+          <p className="rounded-md bg-ink-50 px-3 py-2 text-xs text-ink-600" data-testid="no-order-types">{t('orders.noneForType')}</p>
+        )}
+        {allowed.length > 0 && <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+          {ORDER_TYPES.filter((type) => allowed.includes(type)).map((type) => {
             const Icon = ORDER_TYPE_ICON[type];
             const on = enabled.includes(type);
             const route = settings.kitchenRouting?.[type] ?? 'kitchen';
@@ -112,7 +118,7 @@ export function OrderRoutingPanel({
               </div>
             );
           })}
-        </div>
+        </div>}
         <ul className="space-y-0.5 text-xs text-ink-500">
           <li><b className="text-ink-700">{t('orders.bill.on_payment')}:</b> {t('orders.billHelp.on_payment')}</li>
           <li><b className="text-ink-700">{t('orders.bill.on_completion')}:</b> {t('orders.billHelp.on_completion')}</li>

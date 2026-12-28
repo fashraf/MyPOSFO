@@ -102,7 +102,8 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
     import('../lib/receipt'),
     import('./sessionScope'),
     import('../lib/printTransports'),
-  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings, reconcile, printDefaults, printLayout, sellerIdentity, receipt, sessionScope, printTransports]) => {
+    import('./menuConfigService'),
+  ]).then(([rs, sales, catalog, perms, kitchen, tax, printers, discounts, expenses, ledger, users, outbox, inventory, cash, settings, reconcile, printDefaults, printLayout, sellerIdentity, receipt, sessionScope, printTransports, menuConfig]) => {
     (window as unknown as Record<string, unknown>).__pos = {
       restaurantSessionService: rs.restaurantSessionService,
       salesService: sales.salesService,
@@ -114,6 +115,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
       taxService: tax.taxService,
       printerService: printers.printerService,
       printTransports,
+      menuConfigService: menuConfig.menuConfigService,
       discountService: discounts.discountService,
       returnsService: sales.returnsService,
       expenseService: expenses.expenseService,

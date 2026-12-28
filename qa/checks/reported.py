@@ -149,6 +149,14 @@ issue("REP-MAJ-17", "Major", "Device", "USB printer and cash drawer on the iMin 
       "iMin Swan 1, remove any print-service app, install Nazad POS 2.3.6+, plug the printer in.", "All four work with nothing else installed.",
       "App · UsbPrinter.kt; FO · printTransports.ts, printerService.ts", "device", IMIN)
 
+issue("REP-MAJ-18", "Major", "Frontend", "A barber's checkout asks for Dine-in / Takeaway / Delivery",
+      "The checkout follows the business type (Ayn → Menu by business type → Checkout): barbers and salons have no order types "
+      "and 'served by' required; laundries need the customer's name and mobile; restaurants keep their three order types; "
+      "Ayn's saved choice wins over the recommendation",
+      "Open the checkout as a barber, a laundry and a restaurant.", "Barber: no order-type cards, served by required. Laundry: customer required. Restaurant: three types.",
+      "FO · src/config/menuByType.ts (checkoutRulesFor), src/pages/PosPage.tsx, src/features/pos/CheckoutModal.tsx; API · /api/business/menu checkout",
+      "build", "Field photo 2026-12-28: barber shop checkout showed restaurant order types")
+
 C = {cid: v[0] for cid, v in REG.items()}
 
 # An iMin Swan 1 running the app (not SUNMI), with a ProPOS USB printer plugged in. Records what the page asks the app
@@ -515,6 +523,27 @@ class Run:
         self.guard("REP-MOD-08", claim, p2)
         c2.close()
 
+    # ------------------------------------------------------------------ checkout by business type
+    def checkout_by_type(self, browser):
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+        ctx.add_init_script("try{localStorage.setItem('app.language','en')}catch(e){}")
+        page = ctx.new_page()
+
+        def run():
+            self.sign_in(page); self.finish(page)
+            r = page.evaluate("""async () => { const m = await import('/src/config/menuByType.ts');
+              const pick = (t, saved) => m.checkoutRulesFor(t, saved);
+              return { barber: pick('barber'), laundry: pick('laundry'), restaurant: pick('restaurant'),
+                       ayn: pick('barber', { orderTypes: ['takeaway', 'delivery'], servedBy: 'off' }) } }""")
+            b, l, rs, ay = r["barber"], r["laundry"], r["restaurant"], r["ayn"]
+            ok = (b["orderTypes"] == [] and b["servedBy"] == "required" and l["customer"] == "required" and l["orderTypes"] == []
+                  and rs["orderTypes"] == ["dine_in", "takeaway", "delivery"] and ay["orderTypes"] == ["takeaway", "delivery"] and ay["servedBy"] == "off")
+            self.add("REP-MAJ-18", "pass" if ok else "fail",
+                     f"Barber {b['orderTypes'] or 'no order types'}, served by {b['servedBy']}; laundry customer {l['customer']}; "
+                     f"restaurant {rs['orderTypes']}; Ayn's barber choice {ay['orderTypes']}.", page)
+        self.guard("REP-MAJ-18", run, page)
+        ctx.close()
+
     # ------------------------------------------------------------------ device retests
     def device(self):
         path = Path(__file__).resolve().parent.parent / "device_results.json"
@@ -543,6 +572,7 @@ class Run:
                 if self.build:
                     self.build_checks(browser)
                     self.hardware(browser)
+                    self.checkout_by_type(browser)
                 else:
                     for cid, (_c, kind, _s) in REG.items():
                         if kind == "build":

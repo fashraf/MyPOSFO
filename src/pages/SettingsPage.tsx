@@ -1,3 +1,4 @@
+import { useCheckoutRules } from '@/services/menuConfigService';
 import { useCallback, useEffect, useState } from 'react';
 import { CurrencyPanel } from '@/features/settings/CurrencyPanel';
 import { NotificationsPanel } from '@/features/settings/NotificationsPanel';
@@ -41,6 +42,7 @@ import { ORDER_TYPES } from '@/types/settings';
  * to be impossible to configure the wrong shop by accident.
  */
 export default function SettingsPage() {
+  const rules = useCheckoutRules();
   const { t } = useTranslation();
   const { language } = useI18n();
   const { activeBranch, branches } = useSession();
@@ -180,7 +182,7 @@ export default function SettingsPage() {
       {tab === 'orders' && (
         <>
           <Alert tone="info" compact>{t('settings.branchScoped')}</Alert>
-          <OrderRoutingPanel settings={settings} onChange={(patch) => setSettings((c) => (c ? { ...c, ...patch } : c))} />
+          <OrderRoutingPanel settings={settings} allowed={rules.orderTypes} onChange={(patch) => setSettings((c) => (c ? { ...c, ...patch } : c))} />
         </>
       )}
 
@@ -229,9 +231,13 @@ export default function SettingsPage() {
               label={t('settings.fields.servedBy')}
               help={t('settings.fields.servedByHelp')}
             >
+              {rules.servedBy !== 'optional' && (
+                <p className="mb-1 text-xs text-ink-500" data-testid="served-by-fixed">{t('settings.fields.servedByFixed')}</p>
+              )}
               <SearchableSelect
                 size="sm"
-                value={settings.servedBy}
+                disabled={rules.servedBy !== 'optional'}
+                value={rules.servedBy !== 'optional' ? rules.servedBy : settings.servedBy}
                 onChange={(value) => set('servedBy', (value ?? 'optional') as ServedByRequirement)}
                 options={[
                   { value: 'off', label: t('settings.fields.servedByOff') },

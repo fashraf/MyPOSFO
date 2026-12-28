@@ -2,15 +2,17 @@ import { useSyncExternalStore } from 'react';
 import { DATA_SOURCE } from '@/config/env';
 import { api } from '@/services/apiClient';
 import { clientCode } from '@/services/clientCode';
-import { hiddenEntries, type MenuOverrides } from '@/config/menuByType';
+import { checkoutRulesFor, hiddenEntries, type CheckoutRules, type MenuOverrides } from '@/config/menuByType';
 
 export interface MenuConfig {
   businessType: string | null;
   /** The menu for this business type set in Ayn → Type menu (null = not set: the built-in recommendation). */
   overrides: MenuOverrides;
+  /** The checkout for this business type set in Ayn (null = not set: the recommendation for the type). */
+  checkout?: Partial<CheckoutRules> | null;
 }
 
-const EMPTY: MenuConfig = { businessType: null, overrides: {} };
+const EMPTY: MenuConfig = { businessType: null, overrides: {}, checkout: null };
 
 /*
  * The client's menu by kind of business. One copy for the whole app (sidebar, phone menu, quick links, search),
@@ -19,6 +21,7 @@ const EMPTY: MenuConfig = { businessType: null, overrides: {} };
  */
 let current: MenuConfig = EMPTY;
 let hidden: Set<string> = new Set();
+let rules: CheckoutRules = checkoutRulesFor(null, null);
 let loadedFor: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -27,6 +30,7 @@ const localKey = () => `menu.config.${clientCode() ?? 'local'}`;
 function publish(next: MenuConfig) {
   current = next;
   hidden = hiddenEntries(next.businessType, next.overrides);
+  rules = checkoutRulesFor(next.businessType, next.checkout);
   listeners.forEach((listener) => listener());
 }
 
@@ -45,14 +49,20 @@ export const menuConfigService = {
         const raw = localStorage.getItem(localKey());
         publish(raw ? { ...EMPTY, ...(JSON.parse(raw) as MenuConfig) } : EMPTY);
       } else {
-        const config = await api.get<{ businessType: string | null; typeMenu: MenuOverrides | null }>('/api/business/menu');
-        publish({ businessType: config.businessType ?? null, overrides: config.typeMenu ?? {} });
+        const config = await api.get<{ businessType: string | null; typeMenu: MenuOverrides | null; checkout?: Partial<CheckoutRules> | null }>('/api/business/menu');
+        publish({ businessType: config.businessType ?? null, overrides: config.typeMenu ?? {}, checkout: config.checkout ?? null });
       }
     } catch {
       /* Without it the full menu shows, which is how it was before menus followed the type. */
       publish(EMPTY);
     }
     return current;
+  },
+
+  /** Use this menu and checkout now (the offline demo's own setting; tests). */
+  apply(config: MenuConfig) {
+    publish({ ...EMPTY, ...config });
+    if (DATA_SOURCE === 'mock') { try { localStorage.setItem(localKey(), JSON.stringify(config)); } catch { /* storage blocked */ } }
   },
 
   /** Forget on sign-out so the next business loads its own. */
@@ -74,4 +84,14 @@ export function useHiddenMenu(): Set<string> {
 
 export function useMenuConfig(): MenuConfig {
   return useSyncExternalStore(menuConfigService.subscribe, () => current, () => current);
+}
+
+/** What the checkout asks for at this business (order types, customer, served by), from its business type. */
+export function useCheckoutRules(): CheckoutRules {
+  return useSyncExternalStore(menuConfigService.subscribe, () => rules, () => rules);
+}
+
+/** The same, outside React. */
+export function checkoutRules(): CheckoutRules {
+  return rules;
 }

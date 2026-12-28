@@ -1,3 +1,4 @@
+import { useCheckoutRules } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logActivity, orderSignal } from '@/lib/appActivity';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -164,7 +165,29 @@ export default function PosPage() {
   const [printSelection, setPrintSelection] = useState<ReceiptSelection | null>(null);
   const [orderType, setOrderType] = useState<SaleOrderType>('takeaway');
   const [printGroups, setPrintGroups] = useState<PrintGroup[]>([]);
-  const [settings, setSettings] = useState<BranchSettings | null>(null);
+  const [savedSettings, setSettings] = useState<BranchSettings | null>(null);
+  /* The business type decides what the checkout asks for (Ayn → Menu by business type → Checkout): which order
+     types exist (a barber has none), whether a customer is needed (laundry) and who did the work (barber). The
+     owner's own choices still narrow it: an order type they switched off stays off. */
+  const rules = useCheckoutRules();
+  const settings = useMemo<BranchSettings | null>(() => {
+    if (!savedSettings) return null;
+    const own = savedSettings.enabledOrderTypes ?? [];
+    const narrowed = rules.orderTypes.filter((type) => own.includes(type));
+    const enabledOrderTypes = narrowed.length ? narrowed : [...rules.orderTypes];
+    const defaultOrderType = enabledOrderTypes.includes(savedSettings.defaultOrderType as never) ? savedSettings.defaultOrderType
+      : enabledOrderTypes.includes(rules.defaultOrderType) ? rules.defaultOrderType : (enabledOrderTypes[0] ?? 'takeaway');
+    return {
+      ...savedSettings,
+      enabledOrderTypes,
+      defaultOrderType,
+      /* Ayn's off or required is firm; optional leaves it to the owner. */
+      servedBy: rules.servedBy === 'optional' ? savedSettings.servedBy : rules.servedBy,
+    };
+  }, [savedSettings, rules]);
+  useEffect(() => {
+    if (settings) setOrderType(settings.defaultOrderType ?? 'takeaway');
+  }, [settings?.defaultOrderType, settings?.enabledOrderTypes.join(',')]);
   const [staff, setStaff] = useState<User[]>([]);
   const [completedLines, setCompletedLines] = useState<typeof cart.lines>([]);
   const [completedDiscountId, setCompletedDiscountId] = useState<string | null>(null);
@@ -194,7 +217,6 @@ export default function PosPage() {
       const settingsResult = await safeCall(() => settingsService.get(activeBranch.id));
       if (settingsResult.ok) {
         setSettings(settingsResult.data);
-        setOrderType(settingsResult.data.defaultOrderType ?? 'takeaway');
       }
     }
 
@@ -859,6 +881,8 @@ export default function PosPage() {
         customers={customers}
         customerId={cart.customerId}
         onCustomerChange={cart.setCustomer}
+        customerRule={rules.customer}
+        onCustomerCreated={(created) => { setCustomers((list) => [created, ...list]); cart.setCustomer(created.id); }}
         settings={settings}
         orderType={orderType}
         onOrderTypeChange={setOrderType}

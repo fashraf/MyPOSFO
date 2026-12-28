@@ -1,3 +1,5 @@
+import type { Requirement } from '@/config/menuByType';
+import { customerService } from '@/services';
 import { CREDIT_SALES, CUSTOMERS } from '@/config/features';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -56,6 +58,10 @@ export interface CheckoutModalProps {
   customers: Customer[];
   customerId: string | null;
   onCustomerChange: (customerId: string | null) => void;
+  /** From the business type (Ayn): off = walk-in only, required = a customer with name and mobile before payment. */
+  customerRule?: Requirement;
+  /** A customer added from the checkout: the till adds them to its list and puts them on the order. */
+  onCustomerCreated?: (customer: Customer) => void;
   /** The discount currently applied, so the modal can name it. */
   appliedDiscount: Discount | null;
   /** Branch rules: which tab opens first, and whether "served by" is asked. */
@@ -100,6 +106,8 @@ export function CheckoutModal({
   customers,
   customerId,
   onCustomerChange,
+  customerRule = 'optional',
+  onCustomerCreated,
   appliedDiscount,
   settings,
   staff,
@@ -138,11 +146,41 @@ export function CheckoutModal({
     setConfirming(false);
     setServedById(null);
     setPrint({ kind: billNow(orderType) ? 'receipt' : 'none', printerId: null });
+    setAdding(false); setNewName(''); setNewPhone(''); setAddError(null);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    /* Open on whichever tab this branch uses more, but never drop a customer
-       that is already on the order. */
-    setCustomerTab(customerId ? 'customer' : (settings?.defaultCustomerMode ?? 'walkin'));
-  }, [open, customerId, settings?.defaultCustomerMode]);
+  /* Open on whichever tab this branch uses more, but never drop a customer that is already on the order. Choosing a
+     customer must not clear the cash already entered, so this is apart from the reset above. */
+  useEffect(() => {
+    if (!open) return;
+    setCustomerTab(customerId || customerRule === 'required' ? 'customer' : (settings?.defaultCustomerMode ?? 'walkin'));
+  }, [open, customerId, settings?.defaultCustomerMode, customerRule]);
+
+  /* A new customer from the checkout: just a name and a mobile (what a laundry or repair shop needs to call them). */
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const addCustomer = async () => {
+    const name = newName.trim();
+    const digits = newPhone.replace(/[\s-]/g, '');
+    const phone = /^(\+?966)5\d{8}$/.test(digits) ? `0${digits.slice(-9)}` : digits;
+    if (!name) { setAddError(t('checkout.customer.newNameRequired')); return; }
+    if (!/^05\d{8}$/.test(phone)) { setAddError(t('checkout.customer.newPhoneInvalid')); return; }
+    const existing = customers.find((c) => (c.phone ?? '').replace(/[\s-]/g, '') === phone);
+    if (existing) { onCustomerChange(existing.id); setAdding(false); return; }
+    setSavingCustomer(true); setAddError(null);
+    try {
+      const created = await customerService.create({ nameAr: name, nameEn: name, phone, email: '', creditLimitH: 0, openingBalanceH: 0 });
+      onCustomerCreated?.(created);
+      onCustomerChange(created.id);
+      setAdding(false); setNewName(''); setNewPhone('');
+    } catch (error) {
+      const fields = (error as { fields?: Record<string, string[]> }).fields;
+      setAddError(fields ? Object.values(fields).flat()[0] ?? String(error) : error instanceof Error ? error.message : String(error));
+    } finally { setSavingCustomer(false); }
+  };
 
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
@@ -195,6 +233,8 @@ export function CheckoutModal({
     return null;
   }, [mode, customer, dueH, t, language]);
 
+  const customerBlocker = customerRule === 'required' && !customer ? t('checkout.customer.required') : null;
+
   const servedByBlocker =
     settings?.servedBy === 'required' && !servedById
       ? t('checkout.customer.servedByRequired')
@@ -204,6 +244,7 @@ export function CheckoutModal({
     lines.length > 0 &&
     !creditBlocker &&
     !servedByBlocker &&
+    !customerBlocker &&
     (mode === 'credit' || shortfallH === 0) &&
     !submitting;
 
@@ -382,9 +423,9 @@ export function CheckoutModal({
 
             {/* Two tabs rather than a dropdown with a blank option: a walk-in
                 sale is a deliberate choice, not the absence of one. */}
-            {CUSTOMERS && (
-            <div className="grid shrink-0 grid-cols-2 gap-1 rounded-md bg-ink-100 p-1">
-              {(['walkin', 'customer'] as const).map((tab) => (
+            {CUSTOMERS && (customerRule !== 'off' || mode === 'credit') && (
+            <div className={cn('grid shrink-0 gap-1 rounded-md bg-ink-100 p-1', customerRule === 'required' ? 'grid-cols-1' : 'grid-cols-2')}>
+              {(customerRule === 'required' ? (['customer'] as const) : (['walkin', 'customer'] as const)).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -405,7 +446,7 @@ export function CheckoutModal({
             </div>
             )}
 
-            {!CUSTOMERS || customerTab === 'walkin' ? (
+            {!CUSTOMERS || (customerRule === 'off' && mode !== 'credit') || (customerTab === 'walkin' && customerRule !== 'required') ? (
               <div className="rounded-md border border-dashed border-ink-300 px-3 py-6 text-center">
                 <UserRound aria-hidden className="mx-auto h-5 w-5 text-ink-300" />
                 <p className="mt-1.5 text-sm font-medium text-ink-700">
@@ -417,6 +458,9 @@ export function CheckoutModal({
               </div>
             ) : (
               <>
+                {customerRule === 'required' && (
+                  <p className="text-2xs font-medium text-ink-500" data-testid="customer-required-note">{t('checkout.customer.requiredHint')}</p>
+                )}
                 <SearchableSelect
                   size="sm"
                   options={customers.map((entry) => ({
@@ -428,7 +472,27 @@ export function CheckoutModal({
                   onChange={onCustomerChange}
                   placeholder={t('checkout.customer.select')}
                   isClearable
+                  error={Boolean(customerBlocker)}
                 />
+                {!customer && !adding && (
+                  <button type="button" className="self-start text-xs font-medium text-brand-700 underline" onClick={() => setAdding(true)} data-testid="customer-add-open">
+                    {t('checkout.customer.addNew')}
+                  </button>
+                )}
+                {adding && !customer && (
+                  <div className="space-y-2 rounded-md border border-ink-200 p-3" data-testid="customer-add">
+                    <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('checkout.customer.newName')} autoFocus
+                           className="h-9 w-full rounded-md border border-ink-200 px-2.5 text-sm" data-testid="customer-add-name" />
+                    <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="05XXXXXXXX" dir="ltr" inputMode="tel"
+                           className="h-9 w-full rounded-md border border-ink-200 px-2.5 text-sm" data-testid="customer-add-phone" />
+                    {addError && <p className="text-2xs text-danger-600" data-testid="customer-add-error">{addError}</p>}
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void addCustomer()} disabled={savingCustomer} data-testid="customer-add-save">{t('checkout.customer.addSave')}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
+                    </div>
+                  </div>
+                )}
+                {customerBlocker && <p className="text-2xs text-danger-600" data-testid="customer-blocker">{customerBlocker}</p>}
 
                 {customer && (
                   <div className="space-y-2 rounded-md border border-ink-200 p-3">
