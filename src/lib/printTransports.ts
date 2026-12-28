@@ -1,3 +1,4 @@
+import { appDeviceInfo, askApp, isNativeApp } from '@/lib/nativeApp';
 import type { PrinterConfig } from '@/types/printers';
 import { toHex } from './escpos';
 
@@ -150,33 +151,67 @@ async function post(url: string, body: BodyInit, type: string) {
   }
 }
 
-/* ────────────────────────────────────────────── USB (WebUSB) ──
-   A USB thermal printer plugged into a computer or a tablet: Chrome and Edge talk to it directly, no driver, no print
-   dialog, so a receipt is on paper in well under a second. Paired once with a tap ("Connect"); Chrome remembers it. */
+/* ──────────────────────────────────────────────────── USB ──
+   A USB thermal printer, and the cash drawer plugged into it. Receipts go as ESC/POS bytes, no print dialog, no
+   driver, no other app: in the Nazad POS app (2.3.6+) through the app's own USB code (UsbPrinter.kt), in Chrome or
+   Edge through WebUSB. Field test 2026-12-28 (iMin Swan 1 + ProPOS PP9000 + Marvel drawer): the app could not reach
+   USB at all, and Chrome stopped at "Unable to claim interface" — both fixed here. */
 
 interface UsbEndpoint { endpointNumber: number; direction: 'in' | 'out'; type: string }
-interface UsbAlternate { interfaceClass: number; endpoints: UsbEndpoint[] }
-interface UsbInterface { interfaceNumber: number; claimed: boolean; alternate: UsbAlternate }
+interface UsbAlternate { alternateSetting: number; interfaceClass: number; endpoints: UsbEndpoint[] }
+interface UsbInterface { interfaceNumber: number; claimed: boolean; alternate: UsbAlternate; alternates: UsbAlternate[] }
 interface UsbDevice {
   vendorId: number; productId: number; productName?: string; manufacturerName?: string; opened: boolean;
   configuration: { interfaces: UsbInterface[] } | null;
-  open(): Promise<void>; selectConfiguration(n: number): Promise<void>; claimInterface(n: number): Promise<void>;
+  open(): Promise<void>; close(): Promise<void>; selectConfiguration(n: number): Promise<void>; claimInterface(n: number): Promise<void>;
+  releaseInterface(n: number): Promise<void>; selectAlternateInterface(n: number, alt: number): Promise<void>;
   transferOut(endpoint: number, data: BufferSource): Promise<{ status: string }>;
 }
 interface UsbApi { requestDevice(o: unknown): Promise<UsbDevice>; getDevices(): Promise<UsbDevice[]> }
+
+/** A USB device the app can print to. */
+export interface AppUsbDevice { vendorId: number; productId: number; name: string; manufacturer?: string | null; printer: boolean; permission: boolean }
 
 function usb(): UsbApi | null {
   return (navigator as unknown as { usb?: UsbApi }).usb ?? null;
 }
 
+/** USB printing is possible here: the app (it asks Android) or a browser with WebUSB. */
 export function usbSupported(): boolean {
-  return !!usb();
+  return isNativeApp() || !!usb();
 }
 
-/** Ask the user to pick the USB printer. Must be called from a tap. */
+/** USB devices the app sees that take print data, receipt printers first. Empty outside the app or on an old app. */
+export async function appUsbDevices(): Promise<AppUsbDevice[]> {
+  if (!isNativeApp()) return [];
+  const dev = await appDeviceInfo();
+  if (!dev?.usb) return [];
+  try {
+    const r = await askApp<{ devices?: AppUsbDevice[] }>('usbDevices', {}, 10_000);
+    return [...(r?.devices ?? [])].sort((a, b) => Number(b.printer) - Number(a.printer));
+  } catch {
+    return [];
+  }
+}
+
+function base64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Ask the user to pick the USB printer. Must be called from a tap. In the app: the printer plugged in (no picker). */
 export async function pairUsb(): Promise<{ vendorId: number; productId: number; name: string }> {
+  if (isNativeApp()) {
+    const dev = await appDeviceInfo();
+    if (!dev?.usb) throw new PrintError('USB_UNSUPPORTED', 'This version of the Nazad POS app cannot reach USB printers. Install the newest app.');
+    const found = await appUsbDevices();
+    const pick = found[0];
+    if (!pick) throw new PrintError('NEED_PAIRING', 'No USB printer found. Plug the printer in, switch it on, and tap Connect again.');
+    return { vendorId: pick.vendorId, productId: pick.productId, name: [pick.manufacturer, pick.name].filter(Boolean).join(' ') || 'USB printer' };
+  }
   const api = usb();
-  if (!api) throw new PrintError('USB_UNSUPPORTED', 'This browser cannot reach USB printers. Use Chrome or Edge on a computer or Android tablet.');
+  if (!api) throw new PrintError('USB_UNSUPPORTED', 'This browser cannot reach USB printers. Use Chrome or Edge on a computer, or the Nazad POS app on Android.');
   /* Class 7 = printer; many cheap thermal printers report "vendor specific" (255), so both are offered. */
   const device = await api.requestDevice({ filters: [{ classCode: 7 }, { classCode: 255 }] }).catch(() => api.requestDevice({ filters: [] }));
   return { vendorId: device.vendorId, productId: device.productId, name: device.productName ?? device.manufacturerName ?? 'USB printer' };
@@ -184,6 +219,10 @@ export async function pairUsb(): Promise<{ vendorId: number; productId: number; 
 
 const usbOut = new Map<string, { device: UsbDevice; endpoint: number }>();
 
+/**
+ * Open the printer and claim an interface with a bulk OUT endpoint. Every interface (and alternate setting) is tried,
+ * printer class first: when one is held by the system or another app ("Unable to claim interface"), the next is used.
+ */
 async function usbWriter(printer: PrinterConfig): Promise<{ device: UsbDevice; endpoint: number }> {
   const api = usb();
   if (!api) throw new PrintError('USB_UNSUPPORTED', 'This browser cannot reach USB printers. Use Chrome or Edge.');
@@ -194,18 +233,47 @@ async function usbWriter(printer: PrinterConfig): Promise<{ device: UsbDevice; e
   if (!device) throw new PrintError('NEED_PAIRING', `${printer.usbName ?? printer.name} is not connected to this computer, or not allowed yet: tap "Connect" in Settings → Printers.`);
   if (!device.opened) await device.open();
   if (!device.configuration) await device.selectConfiguration(1);
-  for (const itf of device.configuration?.interfaces ?? []) {
-    const out = itf.alternate.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
-    if (!out) continue;
-    if (!itf.claimed) await device.claimInterface(itf.interfaceNumber);
-    const writer = { device, endpoint: out.endpointNumber };
-    usbOut.set(key, writer);
-    return writer;
+  const interfaces = [...(device.configuration?.interfaces ?? [])]
+    .sort((a, b) => Number(b.alternate?.interfaceClass === 7) - Number(a.alternate?.interfaceClass === 7));
+  let lastError: unknown = null;
+  for (const itf of interfaces) {
+    for (const alt of itf.alternates?.length ? itf.alternates : [itf.alternate]) {
+      const out = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
+      if (!out) continue;
+      try {
+        if (!itf.claimed) await device.claimInterface(itf.interfaceNumber);
+        if (itf.alternates?.length > 1) await device.selectAlternateInterface(itf.interfaceNumber, alt.alternateSetting).catch(() => undefined);
+        const writer = { device, endpoint: out.endpointNumber };
+        usbOut.set(key, writer);
+        return writer;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+  }
+  if (lastError) {
+    await device.close().catch(() => undefined);
+    throw new PrintError('FAILED', /claim/i.test(String(lastError))
+      ? 'The printer is held by another app or Android\'s print service, so the browser cannot use it. On Android use the Nazad POS app (it prints to USB directly); on a computer close other print apps.'
+      : `USB printer: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
   }
   throw new PrintError('FAILED', 'This USB device does not take print data. Is it the printer?');
 }
 
 export async function sendUsb(printer: PrinterConfig, bytes: Uint8Array): Promise<void> {
+  if (printer.usbVendorId == null || printer.usbProductId == null) throw new PrintError('NEED_PAIRING', `${printer.name}: tap "Connect" in Settings → Printers.`);
+  /* In the app: the app's own USB code. */
+  if (isNativeApp()) {
+    const dev = await appDeviceInfo();
+    if (!dev?.usb) throw new PrintError('USB_UNSUPPORTED', 'This version of the Nazad POS app cannot reach USB printers. Install the newest app.');
+    try {
+      await askApp('usbWrite', { vendorId: printer.usbVendorId, productId: printer.usbProductId, base64: base64(bytes), timeoutMs: 5000 }, 70_000);
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new PrintError(/not connected|disconnected/i.test(message) ? 'NEED_PAIRING' : 'FAILED', message === 'app_timeout' ? 'The app did not answer.' : message);
+    }
+  }
   try {
     const { device, endpoint } = await usbWriter(printer);
     for (let i = 0; i < bytes.length; i += 16384) {

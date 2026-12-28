@@ -119,7 +119,57 @@ issue("REP-MOD-04", "Moderate", "Frontend", "The terms of use are missing at sig
       "Open /login → Terms of use.", "“By signing in you agree to…”, 10 points with icons.",
       "FO · src/features/legal/*; API · Features/Legal/Legal.cs", "staging", "Request 2026-12-16 (Fahad)")
 
+IMIN = "Field test 2026-12-28: iMin Swan 1 + ProPOS PP9000EU (USB) + Marvel cash drawer (Nazad POS 2.3.5, 64-bit)"
+issue("REP-MAJ-13", "Major", "Device", "The app cannot print to a USB receipt printer (needs another print app)",
+      "In the app on a non-SUNMI till with a USB printer plugged in: the printer is set up by itself, and a cash sale's receipt "
+      "goes to it as ESC/POS through the app (usbWrite), never through Android's print service",
+      "Open the till as the app does (iMin, USB printer attached); sell for cash.", "‘USB printer ready’, receipt sent as ESC/POS to the USB printer.",
+      "App · android/…/UsbPrinter.kt, lib/bridge/native_bridge.dart (usbDevices, usbWrite); FO · src/lib/printTransports.ts (sendUsb), "
+      "src/services/printerService.ts (autoSetupUsb)", "build", f"{IMIN}, issues 1 and 3")
+issue("REP-MAJ-14", "Major", "Device", "‘Test drawer’ does not open the cash drawer plugged into the printer",
+      "Settings → Printers → USB printer with a drawer → Test drawer: the drawer command (ESC p) goes to that printer through the app",
+      "Open the USB printer's settings in the app, tap Test drawer.", "‘Drawer opened in … ms’; bytes 1B 70 sent to the printer.",
+      "FO · src/services/printerService.ts (testDrawer), src/lib/escpos.ts (DRAWER_KICK); App · UsbPrinter.kt", "build", f"{IMIN}, issue 4")
+issue("REP-MAJ-15", "Major", "Device", "The cash drawer must open for cash payments only",
+      "A cash sale opens the drawer before the receipt prints; a card sale does not open it",
+      "Sell once in cash, once by card, on a till with a drawer.", "Cash: drawer command then receipt. Card: receipt only.",
+      "FO · src/pages/PosPage.tsx (handleCheckout: cashH > 0), Settings → Open the cash drawer on cash payments", "build", f"{IMIN}, required fixes")
+issue("REP-MAJ-16", "Major", "Device", "No working manual ‘Open cash drawer’ button",
+      "The till shows the Open cash drawer button when a drawer is set up, and it sends the drawer command",
+      "Point of Sale → drawer button next to the search.", "The drawer opens; the opening is logged as ‘no sale’.",
+      "FO · src/pages/PosPage.tsx (pos-open-drawer), printerService.openDrawer", "build", f"{IMIN}, required fixes")
+issue("REP-MOD-08", "Moderate", "Device", "Chrome: ‘Unable to claim interface’ on a USB printer",
+      "When the printer's first interface is held by the system, the browser prints through the next interface; when none can be "
+      "claimed, the cashier is told why and to use the app",
+      "Chrome with WebUSB, a printer whose first interface refuses to be claimed.", "Receipt prints; or a clear reason, not a raw error.",
+      "FO · src/lib/printTransports.ts (usbWriter tries every interface)", "build", f"{IMIN}, issue 2")
+issue("REP-MAJ-17", "Major", "Device", "USB printer and cash drawer on the iMin Swan 1",
+      "Device retest: app 2.3.6+, plug the PP9000 in (Allow), sell in cash: drawer opens and receipt prints with no print service "
+      "installed; card sale: no drawer; Test drawer and the till's drawer button open it",
+      "iMin Swan 1, remove any print-service app, install Nazad POS 2.3.6+, plug the printer in.", "All four work with nothing else installed.",
+      "App · UsbPrinter.kt; FO · printTransports.ts, printerService.ts", "device", IMIN)
+
 C = {cid: v[0] for cid, v in REG.items()}
+
+# An iMin Swan 1 running the app (not SUNMI), with a ProPOS USB printer plugged in. Records what the page asks the app
+# and the bytes it sends to the USB printer.
+IMIN_BRIDGE = """(() => { window.__bridgeAsked = []; window.__usb = []; window.PosAppBridge = { postMessage(raw) { const m = JSON.parse(raw);
+  window.__bridgeAsked.push(m.type);
+  if (m.type === 'usbWrite') { const b = atob(m.base64); window.__usb.push({ n: b.length, head: [...b.slice(0, 12)].map((c) => c.charCodeAt(0)) }); }
+  const data = m.type === 'deviceInfo' ? { manufacturer: 'iMin', model: 'Swan 1', appVersion: '2.3.6', sunmi: false, printer: null, usb: true }
+    : m.type === 'usbDevices' ? { devices: [{ vendorId: 1155, productId: 22339, name: 'PP9000', manufacturer: 'ProPOS', printer: true, permission: true }] }
+    : m.type === 'usbWrite' ? { ms: 35, permission: 0, open: 3, send: 30 } : {};
+  setTimeout(() => window.PosAppBridgeResult && window.PosAppBridgeResult(m.id, true, null, data), 10); } }; })();"""
+
+# Chrome with WebUSB and a printer whose first interface is held by Android ("Unable to claim interface").
+WEBUSB = """(() => { window.__usbSent = 0; const mk = (claimable) => ({ vendorId: 1155, productId: 22339, productName: 'PP9000', opened: false,
+  configuration: { interfaces: [0, 1].map((n) => ({ interfaceNumber: n, claimed: false,
+    alternate: { alternateSetting: 0, interfaceClass: 7, endpoints: [{ endpointNumber: n + 1, direction: 'out', type: 'bulk' }] }, alternates: [] })) },
+  async open() { this.opened = true }, async close() { this.opened = false }, async selectConfiguration() {}, async selectAlternateInterface() {},
+  async claimInterface(n) { if (!claimable.includes(n)) throw new DOMException('Unable to claim interface.', 'NetworkError'); },
+  async releaseInterface() {}, async transferOut(ep, d) { window.__usbSent += d.byteLength; return { status: 'ok' } } });
+  window.__webusbClaimable = [1];
+  Object.defineProperty(navigator, 'usb', { value: { async getDevices() { return [mk(window.__webusbClaimable)] }, async requestDevice() { return mk(window.__webusbClaimable) } } }); })();"""
 VAT_QR = base64.b64encode(b"".join(bytes([t, len(v)]) + v for t, v in [
     (1, b"Lazeez"), (2, b"310123456700003"), (3, b"2026-12-15T10:00:00Z"), (4, b"5.00"), (5, b"0.65"),
     (6, b"x" * 44), (7, b"y" * 70), (8, b"z" * 88)])).decode()
@@ -360,6 +410,111 @@ class Run:
         self.guard("REP-MOD-05", panels, p2)
         c2.close()
 
+    # ------------------------------------------------------------------ USB printer and cash drawer (iMin field test)
+    def hardware(self, browser):
+        ids = ("REP-MAJ-13", "REP-MAJ-14", "REP-MAJ-15", "REP-MAJ-16")
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800}, has_touch=True,
+                                  user_agent="Mozilla/5.0 (Linux; Android 11; Swan 1 Build/RKQ1; wv) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                             "Version/4.0 Chrome/120.0.6099.230 Safari/537.36 NazadPOSApp/2.3.6")
+        ctx.add_init_script("try{localStorage.setItem('app.language','en')}catch(e){}")
+        ctx.add_init_script(IMIN_BRIDGE)
+        page = ctx.new_page()
+        try:
+            self.sign_in(page); self.finish(page)
+        except Exception as e:  # noqa: BLE001
+            for cid in ids:
+                self.add(cid, "fail", f"Could not sign in to the demo build as the app ({type(e).__name__}).", page)
+            ctx.close(); return
+
+        def go(path):
+            page.evaluate(f"() => {{ history.pushState({{}}, '', '{path}'); dispatchEvent(new PopStateEvent('popstate')); }}")
+            page.wait_for_timeout(1500)
+
+        def sale(mode):
+            name = page.evaluate("async () => { const r = await window.__pos.catalogService.list(); const l = Array.isArray(r) ? r : (r.items ?? r.data ?? []);"
+                                 " return (l.find((i) => /water/i.test(i.nameEn)) || l.find((i) => i.status !== 'inactive' && i.kind !== 'combo') || l[0]).nameEn; }")
+            page.get_by_role("button", name=re.compile(re.escape(name))).first.click(); page.wait_for_timeout(600)
+            own = page.get_by_role("button", name=re.compile("Add on its own"))
+            if own.count(): own.first.click(); page.wait_for_timeout(400)
+            page.get_by_role("button", name=re.compile("^Charge")).first.click(); page.wait_for_timeout(800)
+            dlg = page.locator("[role=dialog]")
+            if mode == "card":
+                dlg.get_by_role("button", name=re.compile(r"^\s*Card")).first.click(); page.wait_for_timeout(300)
+            else:
+                dlg.get_by_role("button", name="Exact").click()
+            dlg.locator("button").filter(has_text="Complete").last.click(); page.wait_for_timeout(700)
+            if page.get_by_role("button", name="Place order").count(): page.get_by_role("button", name="Place order").click()
+            page.wait_for_timeout(2500)
+            for b in page.get_by_role("button", name=re.compile("^(New order|New sale|Done)$")).all()[:1]:
+                b.click(); page.wait_for_timeout(500)
+
+        is_kick = lambda w: w["head"][:4] == [0x1b, 0x40, 0x1b, 0x70]
+        is_receipt = lambda w: w["n"] > 200 and not is_kick(w)
+
+        def auto_setup():
+            go("/pos"); page.wait_for_timeout(2500)
+            saved = page.evaluate("async () => (await window.__pos.printerService.list(null)).filter((p) => p.connection === 'usb')"
+                                  ".map((p) => ({ name: p.name, drawer: !!p.opensDrawer, receipt: p.defaultFor.includes('receipt') }))")
+            page.evaluate("() => { window.__usb.length = 0; window.__bridgeAsked.length = 0 }")
+            sale("cash")
+            w = page.evaluate("() => window.__usb"); asked = page.evaluate("() => window.__bridgeAsked")
+            ok = bool(saved) and saved[0]["drawer"] and saved[0]["receipt"] and any(is_receipt(x) for x in w) and "print" not in asked
+            self.add("REP-MAJ-13", "pass" if ok else "fail",
+                     f"USB printer set up by itself: {saved}; cash sale sent {len(w)} USB writes ({', '.join(str(x['n']) + ' B' for x in w)}); "
+                     f"Android print service {'used' if 'print' in asked else 'not used'}.", page)
+            kick_first = bool(w) and is_kick(w[0]) and any(is_receipt(x) for x in w[1:])
+            page.evaluate("() => { window.__usb.length = 0 }")
+            sale("card")
+            wc = page.evaluate("() => window.__usb")
+            card_ok = any(is_receipt(x) for x in wc) and not any(is_kick(x) for x in wc)
+            self.add("REP-MAJ-15", "pass" if kick_first and card_ok else "fail",
+                     f"Cash: {'drawer then receipt' if kick_first else 'no drawer before the receipt'}; card: "
+                     f"{'receipt only' if card_ok else 'drawer opened or no receipt'} ({len(wc)} writes).", page)
+        self.guard("REP-MAJ-13", auto_setup, page)
+        self.guard("REP-MAJ-15", lambda: None, page)
+        if not any(r.check.id == "REP-MAJ-15" for r in self.results):
+            self.add("REP-MAJ-15", "fail", "Not checked: the cash sale did not complete.", page)
+
+        def manual():
+            go("/pos"); page.wait_for_timeout(1500)
+            page.evaluate("() => { window.__usb.length = 0 }")
+            btn = page.get_by_test_id("pos-open-drawer")
+            shown = btn.count() == 1
+            if shown: btn.click(); page.wait_for_timeout(800)
+            w = page.evaluate("() => window.__usb")
+            self.add("REP-MAJ-16", "pass" if shown and any(is_kick(x) for x in w) else "fail",
+                     f"Drawer button {'shown' if shown else 'missing'}; {'drawer command sent' if any(is_kick(x) for x in w) else 'nothing sent'}.", page)
+        self.guard("REP-MAJ-16", manual, page)
+
+        def test_drawer():
+            r = page.evaluate("""async () => { window.__usb.length = 0; const s = window.__pos.printerService;
+              const p = (await s.list(null)).find((x) => x.connection === 'usb'); if (!p) return { none: true };
+              const o = await s.testDrawer(p); return { ok: o.ok, error: o.error, w: window.__usb } }""")
+            ok = r.get("ok") and any(is_kick(x) for x in r.get("w", []))
+            self.add("REP-MAJ-14", "pass" if ok else "fail",
+                     "Test drawer sent ESC p to the USB printer through the app." if ok else f"Test drawer: {r}", page)
+        self.guard("REP-MAJ-14", test_drawer, page)
+        ctx.close()
+
+        # Chrome (no app) on a computer or tablet with WebUSB.
+        c2 = browser.new_context(viewport={"width": 1280, "height": 800})
+        c2.add_init_script("try{localStorage.setItem('app.language','en')}catch(e){}"); c2.add_init_script(WEBUSB)
+        p2 = c2.new_page()
+
+        def claim():
+            self.sign_in(p2); self.finish(p2)
+            r = p2.evaluate("""async () => { const { printTransports } = window.__pos; const pr = { name: 'PP9000', connection: 'usb', usbVendorId: 1155, usbProductId: 22339 };
+              const kick = new Uint8Array([0x1b, 0x40, 0x1b, 0x70, 0, 50, 250]);
+              let first = null; try { await printTransports.sendUsb(pr, kick) } catch (e) { first = String(e.message) }
+              window.__webusbClaimable = []; const t = { ...pr, usbProductId: 22339 };
+              let none = null; try { await printTransports.sendUsb({ ...t, usbVendorId: 1155 }, kick) } catch (e) { none = String(e.message) }
+              return { first, sent: window.__usbSent, none } }""")
+            ok = r["first"] is None and r["sent"] > 0 and (r["none"] is None or "app" in (r["none"] or ""))
+            self.add("REP-MOD-08", "pass" if ok else "fail",
+                     f"Interface 0 held: {'printed through interface 1' if r['first'] is None else r['first']}; none free: {r['none'] or 'kept the open printer'}.", p2)
+        self.guard("REP-MOD-08", claim, p2)
+        c2.close()
+
     # ------------------------------------------------------------------ device retests
     def device(self):
         path = Path(__file__).resolve().parent.parent / "device_results.json"
@@ -387,6 +542,7 @@ class Run:
                 self.staging(browser)
                 if self.build:
                     self.build_checks(browser)
+                    self.hardware(browser)
                 else:
                     for cid, (_c, kind, _s) in REG.items():
                         if kind == "build":

@@ -7,7 +7,7 @@ import { registerSlice, schedulePersist } from './mock/db';
 import { seedFor } from './mock/seed';
 import { companyService } from './companyService';
 import { buildReceiptModel, renderReceipt, testModel, toBase64, type ReceiptModel } from '@/lib/escpos';
-import { PrintError, sendBluetooth, sendNetwork, sendUsb, withTimeout } from '@/lib/printTransports';
+import { PrintError, appUsbDevices, sendBluetooth, sendNetwork, sendUsb, withTimeout } from '@/lib/printTransports';
 import { DRAWER_KICK } from '@/lib/escpos';
 import { askApp, isNativeApp, appDeviceInfo } from '@/lib/nativeApp';
 import { deviceId } from '@/lib/deviceInfo';
@@ -96,7 +96,7 @@ async function deliver(printer: PrinterConfig, model: ReceiptModel, reference: s
       return { ok: true, printer, bytes: rendered.bytes.length, previewUrl, ms: clock.total(), steps: clock.steps };
     }
     if (printer.connection === 'usb') {
-      for (let i = 0; i < copies; i++) await withTimeout(sendUsb(printer, rendered.bytes), SEND_LIMIT_MS, printer.name);
+      for (let i = 0; i < copies; i++) await withTimeout(sendUsb(printer, rendered.bytes), isNativeApp() ? 70_000 : SEND_LIMIT_MS, printer.name);
       clock.mark('send');
     } else if (printer.connection === 'bluetooth') {
       for (let i = 0; i < copies; i++) await withTimeout(sendBluetooth(printer, rendered.bytes), SEND_LIMIT_MS, printer.name);
@@ -194,6 +194,8 @@ function via(printer: PrinterConfig | null): string | null {
   return printer.connection;
 }
 
+let usbSetup: Promise<PrinterConfig | null> | null = null;
+
 /* ──────────────────────────────────────────────── cash drawer ── */
 
 export interface DrawerOutcome { ok: boolean; ms: number; via: string | null; printer: string | null; error?: string; errorCode?: string }
@@ -205,7 +207,9 @@ export interface DrawerOutcome { ok: boolean; ms: number; via: string | null; pr
  */
 async function openDrawerNow(branchId: string | null, clock = stopwatch()): Promise<DrawerOutcome> {
   try {
-    if (isNativeApp()) {
+    /* The printer the drawer is plugged into first (USB, Bluetooth, LAN); else a SUNMI till's own drawer port. */
+    const printer = forBranch(branchId).find((p) => p.status === 'active' && p.opensDrawer && ['usb', 'bluetooth', 'network'].includes(p.connection));
+    if (!printer && isNativeApp()) {
       const dev = await appDeviceInfo();
       if (dev?.sunmi) {
         const answer = await askApp<{ ms?: number } | null>('openDrawer', {}, 5000);
@@ -214,12 +218,12 @@ async function openDrawerNow(branchId: string | null, clock = stopwatch()): Prom
         return { ok: true, ms: clock.total(), via: 'app-sunmi', printer: dev.model ?? 'SUNMI' };
       }
     }
-    const printer = forBranch(branchId).find((p) => p.status === 'active' && p.opensDrawer && ['usb', 'bluetooth', 'network'].includes(p.connection));
     if (!printer) return { ok: false, ms: clock.total(), via: null, printer: null, error: 'No printer has a cash drawer: Settings → Printers → "A cash drawer is plugged into this printer".', errorCode: 'NO_DRAWER' };
     const send = printer.connection === 'usb' ? sendUsb : printer.connection === 'bluetooth' ? sendBluetooth : sendNetwork;
-    await withTimeout(send(printer, DRAWER_KICK), 5000, printer.name);
+    /* 70 s in the app: the first time Android asks the cashier to allow the USB printer. */
+    await withTimeout(send(printer, DRAWER_KICK), printer.connection === 'usb' && isNativeApp() ? 70_000 : 5000, printer.name);
     clock.mark('send');
-    return { ok: true, ms: clock.total(), via: printer.connection, printer: printer.name };
+    return { ok: true, ms: clock.total(), via: printer.connection === 'usb' && isNativeApp() ? 'app-usb' : printer.connection, printer: printer.name };
   } catch (error) {
     clock.mark('failed');
     const message = error instanceof Error ? error.message : String(error);
@@ -311,6 +315,36 @@ export const printerService = {
       reason: input.reason ?? null, deviceId: deviceId(), source: isNativeApp() ? 'app' : 'web',
     });
     return outcome;
+  },
+
+  /**
+   * In the app: a USB receipt printer plugged into this till is set up by itself — receipts and the cash drawer go
+   * to it, no settings to fill in. Runs when the till opens; does nothing when that printer is already saved.
+   * Answers the printer it added, if any.
+   */
+  autoSetupUsb(branchId: string | null): Promise<PrinterConfig | null> {
+    /* One at a time: the till can ask twice as it opens, which must not add the printer twice. */
+    usbSetup ??= printerService.autoSetupUsbNow(branchId).finally(() => { usbSetup = null; });
+    return usbSetup;
+  },
+
+  /** @internal autoSetupUsb's work. */
+  async autoSetupUsbNow(branchId: string | null): Promise<PrinterConfig | null> {
+    if (!isNativeApp()) return null;
+    const found = (await appUsbDevices()).find((d) => d.printer);
+    if (!found) return null;
+    const mine = forBranch(branchId);
+    if (mine.some((p) => p.connection === 'usb' && p.usbVendorId === found.vendorId && p.usbProductId === found.productId)) return null;
+    /* It takes the receipt unless a real printer (not the screen preview / print dialog) already has it. */
+    const receiptTaken = mine.some((p) => p.status === 'active' && p.defaultFor?.includes('receipt') && !['preview', 'system'].includes(p.connection));
+    const name = [found.manufacturer, found.name].filter(Boolean).join(' ') || 'USB printer';
+    const saved = await printerService.save({
+      name: `${name} (USB)`, branchId, connection: 'usb', paperWidth: 80, mode: 'auto', dataSaver: false, copies: 1,
+      documents: ['receipt', 'kitchen'], defaultFor: receiptTaken ? [] : ['receipt'], status: 'active',
+      usbVendorId: found.vendorId, usbProductId: found.productId, usbName: name, opensDrawer: true,
+    } as Omit<PrinterConfig, 'id'>);
+    logActivity('print', `USB printer set up by itself: ${name}`, { ok: true });
+    return saved;
   },
 
   /** Is there a drawer this till can open? (SUNMI app, or a printer marked with a drawer.) */

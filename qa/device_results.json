@@ -53,5 +53,13 @@
     "by": "QA (2.3.3 retest)",
     "build": "2.3.3 (1233)",
     "note": "drawing fault on the V2's screen; 2.3.4 lets Android draw the WebView itself (hybrid composition)."
+  },
+  "REP-MAJ-17": {
+    "result": "retest",
+    "fixedIn": "app 2.3.6",
+    "date": "2026-12-28",
+    "by": "QA (iMin field test)",
+    "build": "2.3.5 (64-bit)",
+    "note": "app could not reach the USB printer (worked only with a print service); Chrome: Unable to claim interface; Test drawer did not open the Marvel drawer."
   }
 }

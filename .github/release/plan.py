@@ -106,6 +106,12 @@ for a in plan["apps"]:
 plan["version"] = version
 going = [a for a in plan["apps"] if a["include"]]
 if not going: plan["problems"].append("Nothing to release: every chosen app is the same as in production.")
+# Every check (sanity, reported issues from field tests, devices) must have passed on staging before production.
+# A run still going or cancelled is not a pass either: wait for it (or re-run it) and plan again.
+if os.environ.get("SANITY_RESULT") == "failure":
+    plan["problems"].append(f"The latest staging sanity run failed ({os.environ.get('SANITY_URL', '')}): fix what it found, let staging redeploy, then release.")
+elif os.environ.get("SANITY_RESULT") not in (None, "", "success"):
+    plan["problems"].append(f"The latest staging sanity run has not passed yet ({os.environ.get('SANITY_RESULT') or 'running'}): wait for it to finish green, then release.")
 
 # ------------------------------------------------------------------ the page you approve from
 L = [f"# Release {version} to production", ""]

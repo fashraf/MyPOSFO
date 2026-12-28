@@ -540,6 +540,7 @@ export const ar: Dictionary = {
     },
   },
   pos: {
+    usbReady: 'طابعة USB جاهزة: {{name}}. تُطبع الإيصالات عليها ويُفتح درج النقد من خلالها.',
     drawer: {
       open: 'فتح درج النقد',
       opened: 'فُتح درج النقد',
