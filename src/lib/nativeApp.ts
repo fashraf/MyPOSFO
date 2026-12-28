@@ -116,7 +116,7 @@ export function tellAppLanguage(lang: string): void {
   if (isNativeApp()) void askApp('setLanguage', { lang }, 10_000).catch(() => undefined);
 }
 
-export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean; paperDots?: number; drawer?: boolean }
+export interface AppDeviceInfo { manufacturer: string; model: string; appVersion: string; sunmi: boolean; printer: unknown; printLayout?: boolean; paperDots?: number; drawer?: boolean; usb?: boolean }
 
 let info: Promise<AppDeviceInfo | null> | null = null;
 /** The phone or till the app runs on (model, app version, SUNMI printer), asked once. */

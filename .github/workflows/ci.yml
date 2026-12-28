@@ -24,7 +24,9 @@ jobs:
           pip install -q -r qa/requirements.txt && python -m playwright install --with-deps chromium
           npx vite preview --port 4173 --strictPort &
           npx wait-on http://localhost:4173 -t 60000
-          python qa/run_sanity.py --base http://localhost:4173 --env ci --only frontend --out qa-out
+          # Front-end checks, and every issue testers have reported (field tests on real devices included: the app's
+          # bridge, USB printer and cash drawer are played by the checks). A Major that comes back fails the PR.
+          python qa/run_sanity.py --base http://localhost:4173 --build-base http://localhost:4173 --env ci --only frontend --only reported --out qa-out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ci-sanity-report, path: qa-out/ }

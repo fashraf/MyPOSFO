@@ -436,7 +436,7 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 /**
- * Open the cash drawer plugged into the printer (ESC p m t1 t2): pin 2, 50 ms on, 500 ms off — what Epson, Xprinter,
+ * Open the cash drawer plugged into the printer: ESC @ (wake/reset), then ESC p m t1 t2 on pin 2, 100 ms on, 500 ms off — what Epson, Xprinter,
  * Rongta, SUNMI and most other ESC/POS printers expect. Pin 5 is sent too for drawers wired the other way.
  */
-export const DRAWER_KICK = new Uint8Array([0x1b, 0x70, 0x00, 0x19, 0xfa, 0x1b, 0x70, 0x01, 0x19, 0xfa]);
+export const DRAWER_KICK = new Uint8Array([0x1b, 0x40, 0x1b, 0x70, 0x00, 0x32, 0xfa, 0x1b, 0x70, 0x01, 0x32, 0xfa]);

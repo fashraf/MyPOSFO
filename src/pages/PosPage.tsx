@@ -210,7 +210,12 @@ export default function PosPage() {
   const [canDrawer, setCanDrawer] = useState(false);
   useEffect(() => {
     printerService.warm();
-    void printerService.canOpenDrawer(activeBranch?.id ?? null).then(setCanDrawer);
+    const branchId = activeBranch?.id ?? null;
+    /* In the app, a USB printer plugged into this till is set up by itself (receipts + cash drawer). */
+    void printerService.autoSetupUsb(branchId)
+      .then((added) => { if (added) toast.success(t('pos.usbReady', { name: added.usbName ?? added.name })); })
+      .catch(() => undefined)
+      .finally(() => void printerService.canOpenDrawer(branchId).then(setCanDrawer));
   }, [activeBranch]);
 
   /* Keep focus in the scan field: a hardware scanner is a keyboard, and it types

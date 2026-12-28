@@ -541,6 +541,7 @@ export const en = {
     },
   },
   pos: {
+    usbReady: 'USB printer ready: {{name}}. Receipts print on it and the cash drawer opens through it.',
     drawer: {
       open: 'Open cash drawer',
       opened: 'Cash drawer opened',
