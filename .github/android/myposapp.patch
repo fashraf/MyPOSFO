@@ -1,7 +1,7 @@
 From 90c144c6c8d9c1f0800d97b8f9fbe982b09fb147 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 15:49:56 +0300
-Subject: [PATCH 01/11] chore: server addresses by domain, http only where
+Subject: [PATCH 01/12] chore: server addresses by domain, http only where
  needed, README refresh
 
 - No server IP addresses in the repository (it is public): builds, docs and tests use
@@ -230,7 +230,7 @@ index bbb437e..b3fd659 100644
 From d55ed99013dcb8f089ded60ff67992951c123a53 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 19:07:51 +0300
-Subject: [PATCH 02/11] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server?=
+Subject: [PATCH 02/12] =?UTF-8?q?feat:=20app=202.0.0=20=E2=80=94=20server?=
  =?UTF-8?q?=20compatibility=20check=20(GET=20/api/version),=20version=20in?=
  =?UTF-8?q?=20the=20user=20agent,=20offline=20and=20versioning=20notes?=
 MIME-Version: 1.0
@@ -514,7 +514,7 @@ index b3fd659..382f0ea 100644
 From 013e2e5cc9a6a4f6d378f3892c5a2ca7dec8f05d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 1 Dec 2026 20:06:13 +0300
-Subject: [PATCH 03/11] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20?=
+Subject: [PATCH 03/12] =?UTF-8?q?feat:=20app=202.1.0=20=E2=80=94=20full=20?=
  =?UTF-8?q?screen,=20theme-matched=20frame,=20R8=20shrink,=20per-CPU=20bui?=
  =?UTF-8?q?lds=20(smaller,=20faster)?=
 MIME-Version: 1.0
@@ -726,7 +726,7 @@ index de25078..3628663 100644
 From 03c0376c965af3f846f09520db97b64745246994 Mon Sep 17 00:00:00 2001
 From: ci <ci@example.invalid>
 Date: Wed, 2 Dec 2026 15:00:15 +0300
-Subject: [PATCH 04/11] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen?=
+Subject: [PATCH 04/12] =?UTF-8?q?feat:=20app=202.2.0=20=E2=80=94=20reopen?=
  =?UTF-8?q?=20instead=20of=20closing=20when=20the=20page=20renderer=20is?=
  =?UTF-8?q?=20killed=20(APP-MAJ-01),=20large=20heap=20for=20small=20tills?=
 MIME-Version: 1.0
@@ -25656,7 +25656,7 @@ index 0000000..7b61e5c
 From 420ea68ccf06376563bb8b3b57b938dc1cffcc00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 09:00:43 +0300
-Subject: [PATCH 05/11] feat: Nazad logo, order feedback, faster SUNMI
+Subject: [PATCH 05/12] feat: Nazad logo, order feedback, faster SUNMI
  printing, APK build
 
 - Nazad mark: launcher icon (adaptive on Android 8+), splash on navy, setup screen; iOS icons.
@@ -30687,7 +30687,7 @@ index 9524f67..def9cc2 100644
 From d3a16068027647da1f330911817ff2e94ad5f8e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 15 Dec 2026 10:24:41 +0300
-Subject: [PATCH 06/11] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad?=
+Subject: [PATCH 06/12] =?UTF-8?q?feat:=20app=202.3.0=20=E2=80=94=20Nazad?=
  =?UTF-8?q?=20logo,=20order=20feedback,=20faster=20SUNMI=20printing;=20arm?=
  =?UTF-8?q?32=20+=20arm64=20APKs=20from=20CI;=20Android=206+;=20lighter?=
 MIME-Version: 1.0
@@ -31560,7 +31560,7 @@ index 1d5858f..45eb90b 100644
 From c769cabd28151226970064b950433ef9d91c0bc1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 16 Dec 2026 10:42:47 +0300
-Subject: [PATCH 07/11] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20dra?=
+Subject: [PATCH 07/12] =?UTF-8?q?fix:=20app=202.3.1=20=E2=80=94=20QR=20dra?=
  =?UTF-8?q?wn=20module=20by=20module=20in=20whole=20dots=20(SUNMI=20defect?=
  =?UTF-8?q?=2003);=20report=20paper=20width?=
 MIME-Version: 1.0
@@ -31762,7 +31762,7 @@ index def9cc2..01c2db6 100644
 From 3b79eedd95072d34fab4b1099c272736dcefb286 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 18 Dec 2026 05:23:30 +0300
-Subject: [PATCH 08/11] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20?=
+Subject: [PATCH 08/12] =?UTF-8?q?fix:=20app=202.3.2=20=E2=80=94=20blank=20?=
  =?UTF-8?q?start=20on=20SUNMI=20V2:=20script=20types=20from=20file=20names?=
  =?UTF-8?q?,=20type=20kept=20before=20the=20file,=20empty=20kept=20files?=
  =?UTF-8?q?=20refetched,=20compressed=20answers=20never=20kept;=20start-up?=
@@ -32381,7 +32381,7 @@ index 0000000..37b912d
 From 9257e026c348d489f60b4858ce9cff300ba22a4e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 19 Dec 2026 11:28:16 +0300
-Subject: [PATCH 09/11] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20t?=
+Subject: [PATCH 09/12] =?UTF-8?q?feat:=20app=202.3.3=20=E2=80=94=20the=20t?=
  =?UTF-8?q?ill=20ships=20inside=20the=20APK=20(assets/web)=20and=20opens?=
  =?UTF-8?q?=20from=20it=20when=20the=20server=20cannot=20be=20reached=20(f?=
  =?UTF-8?q?resh=20install,=20no=20internet,=20broken=20first=20download);?=
@@ -32596,7 +32596,7 @@ index 37b912d..2f640c2 100644
 From df9c417d5bc344ad51d352cbe506cd5dbde20889 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 20 Dec 2026 14:32:56 +0300
-Subject: [PATCH 10/11] =?UTF-8?q?fix:=20app=202.3.4=20=E2=80=94=20Android?=
+Subject: [PATCH 10/12] =?UTF-8?q?fix:=20app=202.3.4=20=E2=80=94=20Android?=
  =?UTF-8?q?=20draws=20the=20WebView=20itself=20(hybrid=20composition)?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -32672,7 +32672,7 @@ index 42b9976..8484401 100644
 From 19e61a1dc263cea7f9fd26a12c8f49d93a164a10 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 27 Dec 2026 12:16:16 +0300
-Subject: [PATCH 11/11] =?UTF-8?q?feat:=20app=202.3.5=20=E2=80=94=20open=20?=
+Subject: [PATCH 11/12] =?UTF-8?q?feat:=20app=202.3.5=20=E2=80=94=20open=20?=
  =?UTF-8?q?the=20cash=20drawer=20on=20SUNMI=20tills=20(openDrawer),=20draw?=
  =?UTF-8?q?er=20in=20deviceInfo?=
 MIME-Version: 1.0
@@ -32754,6 +32754,351 @@ index 8484401..e0c96f9 100644
  # of the product and file versions while build-number is used as the build suffix.
 -version: 2.3.4+234
 +version: 2.3.5+235
+ 
+ environment:
+   sdk: ^3.13.5
+-- 
+2.43.0
+
+
+From 01ace309f5515128ca95b6c5c3d14dfbd440ae63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 12:10:15 +0300
+Subject: [PATCH 12/12] =?UTF-8?q?feat:=20app=202.3.6=20=E2=80=94=20USB=20r?=
+ =?UTF-8?q?eceipt=20printers=20and=20their=20cash=20drawer,=20no=20other?=
+ =?UTF-8?q?=20app=20needed?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- android UsbPrinter (channel nazad/usb_printer): list, write ESC/POS by bulk transfer, permission asked once,
+  claimInterface(force) so a print service or other app cannot block it, reopen once after a replug
+- bridge: usbDevices, usbWrite; deviceInfo usb: true
+- opens on a plugged-in USB printer (class 7) so Android can remember the permission
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ android/app/src/main/AndroidManifest.xml      |   6 +
+ .../com/nazad/nazad_pos/MainActivity.kt       |  16 +-
+ .../kotlin/com/nazad/nazad_pos/UsbPrinter.kt  | 173 ++++++++++++++++++
+ .../src/main/res/xml/usb_printer_filter.xml   |   6 +
+ lib/bridge/native_bridge.dart                 |  22 +++
+ pubspec.yaml                                  |   2 +-
+ 6 files changed, 223 insertions(+), 2 deletions(-)
+ create mode 100644 android/app/src/main/kotlin/com/nazad/nazad_pos/UsbPrinter.kt
+ create mode 100644 android/app/src/main/res/xml/usb_printer_filter.xml
+
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index b357108..4687572 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -3,6 +3,8 @@
+          the server at all (Flutter adds it only to debug and profile). -->
+     <uses-permission android:name="android.permission.INTERNET"/>
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
++    <!-- USB receipt printers and their cash drawer (optional: phones without USB host still install). -->
++    <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
+ 
+     <application
+         android:label="Nazad POS"
+@@ -32,6 +34,10 @@
+                 <action android:name="android.intent.action.MAIN"/>
+                 <category android:name="android.intent.category.LAUNCHER"/>
+             </intent-filter>
++            <intent-filter>
++                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/>
++            </intent-filter>
++            <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_printer_filter"/>
+         </activity>
+         <!-- Don't delete the meta-data below.
+              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+diff --git a/android/app/src/main/kotlin/com/nazad/nazad_pos/MainActivity.kt b/android/app/src/main/kotlin/com/nazad/nazad_pos/MainActivity.kt
+index 7ffc900..c50d69b 100644
+--- a/android/app/src/main/kotlin/com/nazad/nazad_pos/MainActivity.kt
++++ b/android/app/src/main/kotlin/com/nazad/nazad_pos/MainActivity.kt
+@@ -1,5 +1,19 @@
+ package com.nazad.nazad_pos
+ 
+ import io.flutter.embedding.android.FlutterActivity
++import io.flutter.embedding.engine.FlutterEngine
+ 
+-class MainActivity : FlutterActivity()
++class MainActivity : FlutterActivity() {
++    private var usb: UsbPrinter? = null
++
++    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
++        super.configureFlutterEngine(flutterEngine)
++        /* USB receipt printers (and the cash drawer plugged into them): ESC/POS straight to the printer. */
++        usb = UsbPrinter(applicationContext).also { it.attach(flutterEngine.dartExecutor.binaryMessenger) }
++    }
++
++    override fun onDestroy() {
++        usb?.close()
++        super.onDestroy()
++    }
++}
+diff --git a/android/app/src/main/kotlin/com/nazad/nazad_pos/UsbPrinter.kt b/android/app/src/main/kotlin/com/nazad/nazad_pos/UsbPrinter.kt
+new file mode 100644
+index 0000000..9ac59ad
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/nazad/nazad_pos/UsbPrinter.kt
+@@ -0,0 +1,173 @@
++package com.nazad.nazad_pos
++
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.hardware.usb.UsbConstants
++import android.hardware.usb.UsbDevice
++import android.hardware.usb.UsbDeviceConnection
++import android.hardware.usb.UsbEndpoint
++import android.hardware.usb.UsbInterface
++import android.hardware.usb.UsbManager
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import io.flutter.plugin.common.BinaryMessenger
++import io.flutter.plugin.common.MethodCall
++import io.flutter.plugin.common.MethodChannel
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.Executors
++import java.util.concurrent.TimeUnit
++
++/**
++ * USB receipt printers, with no other app and no Android print service: the till's receipt (ESC/POS bytes, drawn by
++ * the page) goes straight to the printer over USB, and the cash drawer plugged into the printer opens with the
++ * drawer command. Works on any Android POS with a USB host port (iMin, SUNMI T2/D2, generic boxes).
++ *
++ * Channel "nazad/usb_printer":
++ *   list                      → [{ vendorId, productId, name, manufacturer, printer, permission }]
++ *   write { vendorId, productId, data: ByteArray, timeoutMs }
++ *                             → { ms, permission, open, send }   (time of each step)
++ *
++ * "Unable to claim interface" (what Chrome hits) happens when the system or another app holds the printer's
++ * interface: claimInterface(force = true) detaches it, so the till can always print.
++ */
++class UsbPrinter(private val context: Context) : MethodChannel.MethodCallHandler {
++    private val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
++    private val worker = Executors.newSingleThreadExecutor()
++    private val main = Handler(Looper.getMainLooper())
++    private var channel: MethodChannel? = null
++
++    /** One open connection per printer, kept between receipts so the next one starts at once. */
++    private class Open(val device: UsbDevice, val connection: UsbDeviceConnection, val itf: UsbInterface, val out: UsbEndpoint)
++    private val open = HashMap<String, Open>()
++
++    fun attach(messenger: BinaryMessenger) {
++        channel = MethodChannel(messenger, "nazad/usb_printer").also { it.setMethodCallHandler(this) }
++    }
++
++    fun close() {
++        worker.execute { open.values.forEach { runCatching { it.connection.releaseInterface(it.itf); it.connection.close() } }; open.clear() }
++        channel?.setMethodCallHandler(null)
++    }
++
++    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
++        worker.execute {
++            try {
++                val answer: Any? = when (call.method) {
++                    "list" -> list()
++                    "write" -> write(
++                        call.argument<Int>("vendorId") ?: throw Problem("no_device", "No printer given."),
++                        call.argument<Int>("productId") ?: throw Problem("no_device", "No printer given."),
++                        call.argument<ByteArray>("data") ?: ByteArray(0),
++                        call.argument<Int>("timeoutMs") ?: 5000,
++                    )
++                    else -> { main.post { result.notImplemented() }; return@execute }
++                }
++                main.post { result.success(answer) }
++            } catch (p: Problem) {
++                main.post { result.error(p.code, p.message, null) }
++            } catch (e: Exception) {
++                main.post { result.error("failed", e.message ?: e.toString(), null) }
++            }
++        }
++    }
++
++    private class Problem(val code: String, message: String) : Exception(message)
++
++    private fun key(d: UsbDevice) = "${d.vendorId}:${d.productId}"
++
++    private fun isPrinter(d: UsbDevice): Boolean =
++        d.deviceClass == UsbConstants.USB_CLASS_PRINTER ||
++            (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_PRINTER }
++
++    /** The interface and bulk OUT endpoint print data goes to: the printer interface first, else any bulk OUT. */
++    private fun outEndpoint(d: UsbDevice): Pair<UsbInterface, UsbEndpoint>? {
++        val all = (0 until d.interfaceCount).map { d.getInterface(it) }
++        val ordered = all.filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER } + all.filter { it.interfaceClass != UsbConstants.USB_CLASS_PRINTER }
++        for (itf in ordered) for (i in 0 until itf.endpointCount) {
++            val ep = itf.getEndpoint(i)
++            if (ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_OUT) return itf to ep
++        }
++        return null
++    }
++
++    private fun list(): List<Map<String, Any?>> = manager.deviceList.values
++        .filter { outEndpoint(it) != null }
++        .map {
++            mapOf(
++                "vendorId" to it.vendorId, "productId" to it.productId,
++                "name" to (it.productName ?: it.deviceName), "manufacturer" to it.manufacturerName,
++                "printer" to isPrinter(it), "permission" to manager.hasPermission(it),
++            )
++        }
++
++    /** Asks the cashier once ("Allow Nazad POS to access …?"); Android remembers it while the printer stays plugged in. */
++    private fun permission(d: UsbDevice) {
++        if (manager.hasPermission(d)) return
++        val action = "${context.packageName}.USB_PERMISSION"
++        val latch = CountDownLatch(1)
++        var granted = false
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(c: Context, intent: Intent) {
++                if (intent.action == action) { granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false); latch.countDown() }
++            }
++        }
++        val filter = IntentFilter(action)
++        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
++        else @Suppress("UnspecifiedRegisterReceiverFlag") context.registerReceiver(receiver, filter)
++        try {
++            val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
++            val intent = PendingIntent.getBroadcast(context, 0, Intent(action).setPackage(context.packageName), flags)
++            main.post { manager.requestPermission(d, intent) }
++            latch.await(60, TimeUnit.SECONDS)
++        } finally {
++            runCatching { context.unregisterReceiver(receiver) }
++        }
++        if (!granted && !manager.hasPermission(d)) throw Problem("permission", "USB permission was not given for ${d.productName ?: "the printer"}. Tap Allow when Android asks.")
++    }
++
++    private fun connect(d: UsbDevice): Open {
++        open[key(d)]?.let { if (it.device.deviceId == d.deviceId) return it else { runCatching { it.connection.close() }; open.remove(key(d)) } }
++        val (itf, ep) = outEndpoint(d) ?: throw Problem("not_printer", "This USB device does not take print data. Is it the printer?")
++        val connection = manager.openDevice(d) ?: throw Problem("open", "The printer could not be opened. Unplug it and plug it in again.")
++        if (!connection.claimInterface(itf, true)) {
++            connection.close()
++            throw Problem("claim", "Another app is using the printer. Close other print apps (or remove the print service) and try again.")
++        }
++        return Open(d, connection, itf, ep).also { open[key(d)] = it }
++    }
++
++    private fun write(vendorId: Int, productId: Int, data: ByteArray, timeoutMs: Int): Map<String, Int> {
++        val t0 = System.nanoTime()
++        fun ms(from: Long) = ((System.nanoTime() - from) / 1_000_000).toInt()
++        val d = manager.deviceList.values.firstOrNull { it.vendorId == vendorId && it.productId == productId }
++            ?: throw Problem("not_connected", "The USB printer is not connected. Check the cable and that the printer is on.")
++        permission(d)
++        val tPerm = ms(t0)
++        val t1 = System.nanoTime()
++        var link = connect(d)
++        val tOpen = ms(t1)
++        val t2 = System.nanoTime()
++        var sent = 0
++        var retried = false
++        val chunk = 4096
++        while (sent < data.size) {
++            val n = minOf(chunk, data.size - sent)
++            val r = link.connection.bulkTransfer(link.out, data, sent, n, timeoutMs)
++            if (r < 0) {
++                /* The printer was reset or replugged: open it again once, then give up with the reason. */
++                runCatching { link.connection.close() }; open.remove(key(d))
++                if (retried) throw Problem("send", "The printer did not take the data (out of paper, cover open, or switched off).")
++                retried = true
++                link = connect(manager.deviceList.values.firstOrNull { it.vendorId == vendorId && it.productId == productId }
++                    ?: throw Problem("not_connected", "The USB printer was disconnected."))
++                continue
++            }
++            sent += r
++        }
++        return mapOf("ms" to ms(t0), "permission" to tPerm, "open" to tOpen, "send" to ms(t2))
++    }
++}
+diff --git a/android/app/src/main/res/xml/usb_printer_filter.xml b/android/app/src/main/res/xml/usb_printer_filter.xml
+new file mode 100644
+index 0000000..7c46ce9
+--- /dev/null
++++ b/android/app/src/main/res/xml/usb_printer_filter.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- A USB receipt printer plugged in: Android offers to open Nazad POS, and with "Always" the till may print to it
++     without asking again. -->
++<resources>
++    <usb-device class="7" />
++</resources>
+diff --git a/lib/bridge/native_bridge.dart b/lib/bridge/native_bridge.dart
+index 72b91ef..ae17a56 100644
+--- a/lib/bridge/native_bridge.dart
++++ b/lib/bridge/native_bridge.dart
+@@ -29,6 +29,9 @@ import 'sunmi_receipt_printer.dart';
+ ///   { "id": "…", "type": "setLanguage", "lang": "ar" }   the shell's own screens follow the till
+ ///   { "id": "…", "type": "setTheme", "theme": "dark" }       the frame around the page follows the till's theme
+ ///   { "id": "…", "type": "shellCached" }                 the page's service worker has the app cached
++///   { "id": "…", "type": "usbDevices" }                   → { devices: [{ vendorId, productId, name, manufacturer, printer, permission }] }
++///   { "id": "…", "type": "usbWrite", "vendorId": 1155, "productId": 22339, "base64": "G0A…" }  ESC/POS to a USB printer
++///                                                       → { ms, permission, open, send }
+ ///   { "id": "…", "type": "feedback", "kind": "success" } an order placed (or "error": refused): vibration and sound
+ ///
+ /// A print answers with data { ms, check, draw, send, total } (how long each step took) for the page's log.
+@@ -40,6 +43,9 @@ import 'sunmi_receipt_printer.dart';
+ /// the page, so the web app can wait for one receipt before sending the next.
+ /// deviceInfo, secureGet, print and openDrawer answer with data.
+ class NativeBridge {
++  /// USB receipt printers (android/…/UsbPrinter.kt).
++  static const _usb = MethodChannel('nazad/usb_printer');
++
+   NativeBridge({required this.reply, this.onOpenSettings, this.onShellCached, this.onTheme});
+ 
+   /// The page switched light/dark: the area around the page follows, so no white strip shows in dark mode.
+@@ -79,6 +85,18 @@ class NativeBridge {
+             throw PrinterProblem('This device has no cash drawer port.');
+           }
+           data = {'ms': await SunmiReceiptPrinter.openDrawer()};
++        case 'usbDevices':
++          /* USB devices that take print data (receipt printers), for the page's printer setup. */
++          data = {'devices': await _usb.invokeMethod<List<dynamic>>('list') ?? const []};
++        case 'usbWrite':
++          /* ESC/POS bytes from the page (a receipt, or the drawer command) straight to the USB printer. */
++          final answer = await _usb.invokeMapMethod<String, dynamic>('write', {
++            'vendorId': (message['vendorId'] as num).toInt(),
++            'productId': (message['productId'] as num).toInt(),
++            'data': base64Decode(message['base64']?.toString() ?? ''),
++            'timeoutMs': (message['timeoutMs'] as num?)?.toInt() ?? 5000,
++          });
++          data = answer ?? const {};
+         case 'feedback':
+           await _feedback(message['kind']?.toString() ?? '');
+         case 'download':
+@@ -112,6 +130,8 @@ class NativeBridge {
+         PrintCancelled() => PrintCancelled.code,
+         LayoutFailed() => LayoutFailed.code,
+         PrinterProblem() => error.message,
++        /* USB printer: the reason in words (not connected, permission, out of paper…). */
++        PlatformException() => error.message ?? error.code,
+         _ => error.toString(),
+       });
+     }
+@@ -175,6 +195,8 @@ class NativeBridge {
+       'printLayout': true,
+       /* A SUNMI till can open the cash drawer on its drawer port ("openDrawer"). */
+       'drawer': sunmi,
++      /* USB receipt printers (and their cash drawer) straight from the app: usbDevices / usbWrite. */
++      'usb': Platform.isAndroid,
+       /* The print head's width in dots, so the page sizes the QR for it. */
+       if (sunmi) 'paperDots': await SunmiReceiptPrinter.paperDots(),
+     };
+diff --git a/pubspec.yaml b/pubspec.yaml
+index e0c96f9..edd3d34 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+ # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
+ # In Windows, build-name is used as the major, minor, and patch parts
+ # of the product and file versions while build-number is used as the build suffix.
+-version: 2.3.5+235
++version: 2.3.6+236
  
  environment:
    sdk: ^3.13.5
