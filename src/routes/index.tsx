@@ -16,6 +16,9 @@ import { BASE_PATH } from '@/config/env';
  * every cashier would download it just to open the till.
  */
 const DashboardPage = lazyPage(() => import('@/pages/DashboardPage'));
+const ReportsPage = lazyPage(() => import('@/features/reports/ReportsPage'));
+const ReportRunPage = lazyPage(() => import('@/features/reports/ReportRunPage'));
+const ReportBuilderPage = lazyPage(() => import('@/features/reports/ReportBuilderPage'));
 const PosPage = lazyPage(() => import('@/pages/PosPage'));
 const SalesPage = lazyPage(() => import('@/pages/SalesPage'));
 const CatalogPage = lazyPage(() => import('@/pages/CatalogPage'));
@@ -170,6 +173,15 @@ export const router = createBrowserRouter([
           { path: ROUTES.subscription.slice(1), element: <Page><SubscriptionPage /></Page> },
           { path: 'activity', element: <Page><ActivityPage /></Page> },
           { path: ROUTES.audit.slice(1), element: <Page><AuditPage /></Page> },
+          { path: 'reports', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/generic', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/custom', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/scheduled', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/history', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/audit', element: <Page><ReportsPage /></Page> },
+          { path: 'reports/custom/new', element: <Page><ReportBuilderPage /></Page> },
+          { path: 'reports/custom/:id', element: <Page><ReportBuilderPage /></Page> },
+          { path: 'reports/run/:kind/:key', element: <Page><ReportRunPage /></Page> },
           { path: ROUTES.branches.slice(1), element: <Page><BranchesPage /></Page> },
           { path: ROUTES.devices.slice(1), element: <Page><DevicesPage /></Page> },
           { path: ROUTES.deviceNew.slice(1), element: <Page><DeviceFormPage /></Page> },

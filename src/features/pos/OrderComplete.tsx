@@ -2,6 +2,7 @@ import { CheckCircle2, ChefHat, Eye, Plus, Printer, Receipt, X } from 'lucide-re
 import { Button, CurrencyDisplay, Modal } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ORDER_TYPE_ICON } from './OrderTypePicker';
+import { useCheckoutRules } from '@/services/menuConfigService';
 import { qrPhase } from '@/lib/zatca';
 import { ZatcaQr } from '@/components/ui/ZatcaQr';
 import { useEffect, useState } from 'react';
@@ -73,6 +74,8 @@ export function OrderComplete({
   const { t } = useTranslation();
   const { language } = useI18n();
   const wide = useMediaQuery('(min-width: 1024px)');
+  /* A business type without order types (barber, grocery…) never shows one, even on older sales. */
+  const { orderTypes } = useCheckoutRules();
   /* On screen at the printed size (Ayn's QR size: 8 dots = 1 mm, about 3.8 CSS px per mm), never under 140 px.
      It was a fixed 88 px, too small to scan from the screen. Tap it to show it full screen. */
   const [screenQr, setScreenQr] = useState(140);
@@ -85,7 +88,7 @@ export function OrderComplete({
 
   const methods = [...new Set(sale.payments.map((p) => p.method))];
   const giveChangeH = Math.max(0, changeH - refundH);
-  const TypeIcon = sale.orderType ? ORDER_TYPE_ICON[sale.orderType] : null;
+  const TypeIcon = sale.orderType && orderTypes.length > 0 ? ORDER_TYPE_ICON[sale.orderType] : null;
 
   return (
     <Modal open={open} onClose={onClose} size="lg" className="order-complete">

@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { LATE_AFTER_SECONDS, prepMinutes } from '@/types/kitchen';
 import type { KitchenOrder, OrderType } from '@/types/kitchen';
 import { ticketLabel, viewOf } from './kds';
+import { useCheckoutRules } from '@/services/menuConfigService';
 
 /**
  * Today in the kitchen, on one screen.
@@ -16,6 +17,8 @@ import { ticketLabel, viewOf } from './kds';
 export function KitchenAnalytics({ open, onClose, orders }: { open: boolean; onClose: () => void; orders: KitchenOrder[] }) {
   const { t } = useTranslation();
   const { language } = useI18n();
+  /* Only this business's order types (none for a barber or a laundry: the section is left out). */
+  const { orderTypes } = useCheckoutRules();
 
   const data = useMemo(() => {
     const today = new Date().toDateString();
@@ -38,7 +41,7 @@ export function KitchenAnalytics({ open, onClose, orders }: { open: boolean; onC
     const maxH = Math.max(...hourKeys, new Date().getHours());
     const byHour = Array.from({ length: maxH - minH + 1 }, (_, i) => ({ hour: minH + i, count: hours.get(minH + i) ?? 0 }));
 
-    const types: OrderType[] = ['dine_in', 'takeaway', 'delivery'];
+    const types: OrderType[] = orderTypes;
     const byType = types.map((type) => {
       const list = todays.filter((o) => o.orderType === type);
       return { type, count: list.length, avg: avg(list.filter((o) => o.readyAt).map((o) => prepMinutes(o) ?? 0)) };
@@ -68,7 +71,7 @@ export function KitchenAnalytics({ open, onClose, orders }: { open: boolean; onC
       cancelled: statuses.cancelled, items, byHour, byType, topItems, slowest, statuses,
       fastest: preps.length ? Math.min(...preps) : null,
     };
-  }, [orders, language]);
+  }, [orders, language, orderTypes]);
 
   const mins = (m: number | null) => (m === null ? '—' : t('kdsStats.minutes', { n: m < 10 ? m.toFixed(1) : String(Math.round(m)) }));
   const pct = (p: number | null) => (p === null ? '—' : `${Math.round(p * 100)}%`);
@@ -123,7 +126,7 @@ export function KitchenAnalytics({ open, onClose, orders }: { open: boolean; onC
 
       <div className="grid gap-4 sm:grid-cols-2">
         {/* By order type */}
-        <section>
+        {data.byType.length > 0 && <section>
           <Heading>{t('kdsStats.byType')}</Heading>
           <ul className="space-y-1.5">
             {data.byType.map((x) => (
@@ -138,7 +141,7 @@ export function KitchenAnalytics({ open, onClose, orders }: { open: boolean; onC
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
 
         {/* Top items */}
         <section>

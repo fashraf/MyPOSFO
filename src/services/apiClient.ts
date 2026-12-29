@@ -255,8 +255,33 @@ async function fetchBlob(path: string): Promise<Blob> {
   return response.blob();
 }
 
+/** A POST that answers with a file (a report PDF or Excel): the file and the name the server gave it. */
+async function postBlob(path: string, body: unknown): Promise<{ blob: Blob; name: string }> {
+  assertNetworkAllowed('POST', path);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: '*/*', 'Accept-Language': currentLanguage, 'X-Api-Major': String(API_MAJOR), 'X-Device-Id': deviceId(), ...clientHeaders(path) };
+  const send = () => {
+    const token = tokenStore.getAccessToken();
+    return fetch(buildUrl(path), { method: 'POST', headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers, body: JSON.stringify(body) });
+  };
+  let response = await send();
+  if (response.status === 401 && (await refreshSession())) response = await send();
+  if (!response.ok) {
+    let error: ApiErrorBody | null = null;
+    try { error = (await response.json()) as ApiErrorBody; } catch { /* not JSON */ }
+    throw new HttpError({
+      status: response.status,
+      code: error?.code ?? 'download_failed',
+      message: (currentLanguage === 'ar' ? error?.messageAr : error?.messageEn) ?? (currentLanguage === 'ar' ? 'تعذر إنشاء الملف.' : 'The file could not be made.'),
+    }, error);
+  }
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const raw = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'report';
+  return { blob: await response.blob(), name: decodeURIComponent(raw) };
+}
+
 export const api = {
   blob: fetchBlob,
+  postBlob,
 
   get: <T>(path: string, options: Omit<ApiRequestOptions, 'method' | 'body'> = {}) =>
     send<T>(path, { ...options, method: 'GET' }, true),

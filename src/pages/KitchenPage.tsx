@@ -29,6 +29,7 @@ import { playChime, ticketLabel, viewOf } from '@/features/kitchen/kds';
 import { EditedBadge } from '@/features/kitchen/EditedBadge';
 import { KitchenOrderDialog, type OrderAction } from '@/features/kitchen/KitchenOrderDialog';
 import { KitchenAnalytics } from '@/features/kitchen/KitchenAnalytics';
+import { useCheckoutRules } from '@/services/menuConfigService';
 
 /*
  * The kitchen screen.
@@ -72,6 +73,8 @@ export default function KitchenPage() {
   const [tab, setTab] = useState<Tab>('active');
   const [station, setStation] = useState('all');
   const [typeFilter, setTypeFilter] = useState<OrderType | 'all'>('all');
+  /* Only the order types this business uses (Ayn → type menu → checkout); none for barbers, laundries… */
+  const { orderTypes } = useCheckoutRules();
   const [stations, setStations] = useState<PrintGroup[]>([]);
   const [stationOf, setStationOf] = useState<Map<string, string | null>>(new Map());
   const [view, setView] = useState<'grid' | 'list'>(() => (readFlag('kds.list', false) ? 'list' : 'grid'));
@@ -280,13 +283,13 @@ export default function KitchenPage() {
             ))}
           </FilterGroup>
         )}
-        <FilterGroup label={t('kds.filters.type')}>
-          {(['all', 'dine_in', 'takeaway', 'delivery'] as const).map((type) => (
+        {orderTypes.length > 1 && <FilterGroup label={t('kds.filters.type')}>
+          {(['all', ...orderTypes] as const).map((type) => (
             <FilterChip key={type} on={typeFilter === type} onClick={() => setTypeFilter(type)}>
               {type === 'all' ? t('kds.filters.all') : t(`kitchen.orderType.${type}`)}
             </FilterChip>
           ))}
-        </FilterGroup>
+        </FilterGroup>}
         {filtersOn > 0 && (
           <button type="button" onClick={() => { setStation('all'); setTypeFilter('all'); }} className="text-sm font-medium text-info-700 hover:underline">
             {t('kds.filters.clear')}
@@ -353,6 +356,7 @@ function Card({ order, now, language, fresh, inStation, onOpen, onPrimary }: {
   inStation: (i: KitchenOrderItem) => boolean; onOpen: () => void; onPrimary: () => void;
 }) {
   const { t } = useTranslation();
+  const showType = useCheckoutRules().orderTypes.length > 0;
   const live = order.status === 'open' || order.status === 'preparing';
   const band = live ? urgencyOf(elapsedSeconds(order, now)) : 'normal';
   const TypeIcon = TYPE_ICON[order.orderType] ?? Package;
@@ -372,7 +376,7 @@ function Card({ order, now, language, fresh, inStation, onOpen, onPrimary }: {
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="numeric text-lg font-bold text-ink-900 touch:text-xl">{ticketLabel(order)}</span>
             <EditedBadge order={order} />
-            <TypeIcon className="h-4 w-4 shrink-0 text-ink-400" aria-label={t(`kitchen.orderType.${order.orderType}`)} />
+            {showType && <TypeIcon className="h-4 w-4 shrink-0 text-ink-400" aria-label={t(`kitchen.orderType.${order.orderType}`)} />}
             {order.customerName && <span className="truncate text-xs text-ink-400">{order.customerName}</span>}
           </span>
           {live ? (
@@ -430,6 +434,7 @@ function ListView({ orders, now, language, inStation, onOpen, onPrimary }: {
   onOpen: (o: KitchenOrder) => void; onPrimary: (o: KitchenOrder) => void;
 }) {
   const { t } = useTranslation();
+  const showType = useCheckoutRules().orderTypes.length > 0;
   return (
     <div className="overflow-hidden rounded-xl border border-ink-200 bg-surface">
       <table className="w-full text-sm">
@@ -456,7 +461,7 @@ function ListView({ orders, now, language, inStation, onOpen, onPrimary }: {
                 <td className="whitespace-nowrap px-3 py-2">
                   <span className="numeric font-bold text-ink-900">{ticketLabel(order)}</span>
                   <span className="ms-2"><EditedBadge order={order} /></span>
-                  <span className="ms-2 inline-flex items-center gap-1 text-xs text-ink-500"><TypeIcon className="h-3.5 w-3.5" />{t(`kitchen.orderType.${order.orderType}`)}</span>
+                  {showType && <span className="ms-2 inline-flex items-center gap-1 text-xs text-ink-500"><TypeIcon className="h-3.5 w-3.5" />{t(`kitchen.orderType.${order.orderType}`)}</span>}
                 </td>
                 <td className="px-3 py-2 text-ink-700">
                   <span className="line-clamp-1">{items.map((i) => `${i.quantity}× ${viewOf(i, language).name}`).join(' · ')}</span>

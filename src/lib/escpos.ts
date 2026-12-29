@@ -5,6 +5,11 @@ import { lineGrossH } from '@/types/sales';
 import type { CompanyProfile } from '@/types/company';
 import type { PrintDocKind, RenderMode } from '@/types/printers';
 import { charsPerLine, dotsPerLine } from '@/types/printers';
+import { checkoutRules } from '@/services/menuConfigService';
+
+const ORDER_TYPE_LABEL: Record<string, [string, string]> = {
+  dine_in: ['DINE-IN', 'محلي'], takeaway: ['TAKEAWAY', 'سفري'], delivery: ['DELIVERY', 'توصيل'],
+};
 
 /**
  * Thermal receipts.
@@ -93,7 +98,8 @@ export function buildReceiptModel(ctx: ThermalContext): ReceiptModel {
     rows.push({ t: 'text', text: T.kitchen, align: 'center', bold: true, size: 2 });
     rows.push({ t: 'text', text: sale.orderNo ? `#${sale.orderNo}` : `#${sale.invoiceNumber}`, align: 'center', bold: true, size: 2 });
     rows.push({ t: 'pair', left: sale.invoiceNumber, right: when });
-    if (sale.orderType) rows.push({ t: 'text', text: sale.orderType.replace('_', ' ').toUpperCase(), bold: true });
+    /* The order type, in the ticket's language, only for businesses that use order types (not a barber or a laundry). */
+    if (sale.orderType && checkoutRules().orderTypes.length > 0) rows.push({ t: 'text', text: ORDER_TYPE_LABEL[sale.orderType]?.[ar ? 1 : 0] ?? sale.orderType, bold: true });
     rows.push({ t: 'rule' });
     for (const line of sale.lines) {
       rows.push({ t: 'text', text: `${line.quantity} x ${name(line)}`, bold: true, size: 2 });

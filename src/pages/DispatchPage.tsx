@@ -12,6 +12,7 @@ import { formatElapsed } from '@/types/kitchen';
 import type { KitchenOrder, OrderType } from '@/types/kitchen';
 import { playChime, ticketLabel, viewOf } from '@/features/kitchen/kds';
 import { EditedBadge } from '@/features/kitchen/EditedBadge';
+import { useCheckoutRules } from '@/services/menuConfigService';
 
 /*
  * Collection & dispatch — the pass.
@@ -35,6 +36,9 @@ export default function DispatchPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('ready');
   const [type, setType] = useState<OrderType | 'all'>('all');
+  /* Only this business's order types; none at all for a barber or a laundry. */
+  const { orderTypes } = useCheckoutRules();
+  const showType = orderTypes.length > 0;
   const [now, setNow] = useState(() => Date.now());
   const [confirm, setConfirm] = useState<{ order: KitchenOrder; to: 'completed' | 'ready' } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,7 +112,7 @@ export default function DispatchPage() {
             <p className="numeric text-3xl font-bold leading-none text-ink-900">{ticketLabel(o)}</p>
             <div className="mt-1"><EditedBadge order={o} /></div>
             <p className="mt-1 flex items-center gap-1.5 truncate text-sm text-ink-600">
-              <Icon className="h-4 w-4 text-ink-400" /> {t(`kitchen.orderType.${o.orderType}`)}
+              {showType && <><Icon className="h-4 w-4 text-ink-400" /> {t(`kitchen.orderType.${o.orderType}`)}</>}
               {o.customerName && <span className="truncate text-ink-400">· {o.customerName}</span>}
             </p>
           </div>
@@ -149,14 +153,14 @@ export default function DispatchPage() {
             );
           })}
         </div>
-        <div className="ms-auto flex flex-wrap items-center gap-1 rounded-xl border border-ink-200 bg-surface px-2 py-1 max-sm:order-last max-sm:ms-0 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:no-scrollbar">
-          {(['all', 'delivery', 'takeaway', 'dine_in'] as const).map((k) => (
+        {orderTypes.length > 1 && <div className="ms-auto flex flex-wrap items-center gap-1 rounded-xl border border-ink-200 bg-surface px-2 py-1 max-sm:order-last max-sm:ms-0 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:no-scrollbar">
+          {(['all', ...(['delivery', 'takeaway', 'dine_in'] as const).filter((x) => orderTypes.includes(x))] as const).map((k) => (
             <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}
               className={cn('min-h-[2rem] shrink-0 whitespace-nowrap rounded-full border px-2.5 text-sm font-medium touch:min-h-[2.5rem] touch:px-3.5', type === k ? 'border-info-200 bg-info-50 text-info-700' : 'border-transparent text-ink-600 hover:bg-ink-100')}>
               {k === 'all' ? t('kds.filters.all') : t(`kitchen.orderType.${k}`)}
             </button>
           ))}
-        </div>
+        </div>}
       </header>
 
       {loading ? (
@@ -196,7 +200,7 @@ export default function DispatchPage() {
                   <li key={o.id} className="flex items-center gap-3 px-3 py-2 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3">
                     <span className="numeric w-16 font-bold text-ink-900">{ticketLabel(o)}</span>
                     <EditedBadge order={o} />
-                    <span className="inline-flex w-28 items-center gap-1 text-sm text-ink-600"><Icon className="h-4 w-4 text-ink-400" />{t(`kitchen.orderType.${o.orderType}`)}</span>
+                    {showType && <span className="inline-flex w-28 items-center gap-1 text-sm text-ink-600"><Icon className="h-4 w-4 text-ink-400" />{t(`kitchen.orderType.${o.orderType}`)}</span>}
                     <span className="min-w-0 flex-1 truncate text-sm text-ink-600 max-sm:order-last max-sm:basis-full">{o.items.map((i) => `${i.quantity}× ${viewOf(i, language).name}`).join(' · ')}</span>
                     <span className="numeric text-xs text-ink-500">
                       {o.orderType === 'delivery' ? t('collect.dispatchedAt') : t('collect.handedAt')}{' '}
