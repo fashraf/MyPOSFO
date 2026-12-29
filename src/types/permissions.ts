@@ -85,6 +85,11 @@ export type PermissionKey =
   | 'finance.reverse'
   | 'reports.view'
   | 'reports.export'
+  | 'reports.custom_create'
+  | 'reports.custom_manage'
+  | 'reports.schedule'
+  | 'reports.history'
+  | 'reports.audit'
   | 'devices.view'
   | 'devices.manage'
   | 'devices.command'
@@ -147,7 +152,12 @@ export type PermissionAction =
   | 'view_history'
   | 'view_reports'
   | 'movement_create'
-  | 'movement_view';
+  | 'movement_view'
+  | 'custom_create'
+  | 'custom_manage'
+  | 'schedule'
+  | 'history'
+  | 'audit';
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -230,6 +240,11 @@ export const PERMISSIONS: PermissionDefinition[] = [
 
   { key: 'reports.view', module: 'reports', action: 'view', sensitivity: 'financial' },
   { key: 'reports.export', module: 'reports', action: 'export', sensitivity: 'financial' },
+  { key: 'reports.custom_create', module: 'reports', action: 'custom_create', sensitivity: 'financial' },
+  { key: 'reports.custom_manage', module: 'reports', action: 'custom_manage', sensitivity: 'financial' },
+  { key: 'reports.schedule', module: 'reports', action: 'schedule', sensitivity: 'financial' },
+  { key: 'reports.history', module: 'reports', action: 'history', sensitivity: 'financial' },
+  { key: 'reports.audit', module: 'reports', action: 'audit', sensitivity: 'personal' },
 
   /* Mirrors migration 19. The trail records who did what, which is staff
      conduct, so it is marked personal; timings are not. */

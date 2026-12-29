@@ -27,6 +27,7 @@ import {
   CalendarClock,
   CreditCard,
   ListChecks,
+  BarChart3,
 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 import type { PermissionKey, PermissionModule } from '@/types/permissions';
@@ -134,6 +135,20 @@ const ALL_NAVIGATION: NavSection[] = [
           { id: 'finance-ledger', to: '/finance/ledger', labelKey: 'finance.tabs.ledger' },
         ],
       },
+      {
+        id: 'reports',
+        to: ROUTES.reports,
+        labelKey: 'nav.reports',
+        icon: BarChart3,
+        module: 'reports',
+        children: [
+          { id: 'reports-all', to: '/reports', labelKey: 'rpt.tabs.all' },
+          { id: 'reports-generic', to: '/reports/generic', labelKey: 'rpt.tabs.generic' },
+          { id: 'reports-custom', to: '/reports/custom', labelKey: 'rpt.tabs.custom' },
+          { id: 'reports-scheduled', to: '/reports/scheduled', labelKey: 'rpt.tabs.scheduled' },
+          { id: 'reports-history', to: '/reports/history', labelKey: 'rpt.tabs.history' },
+        ],
+      },
       { id: 'zatca', to: ROUTES.zatca, labelKey: 'nav.zatca', icon: QrCode, module: 'zatca', end: true },
       { id: 'zatcaLog', to: ROUTES.zatcaLog, labelKey: 'nav.zatcaLog', icon: ScrollText, module: 'zatca' },
     ],
@@ -227,6 +242,10 @@ export const ROUTE_ACCESS: { prefix: string; anyOf: PermissionKey[] }[] = [
   { prefix: '/finance/cash', anyOf: ['finance.view', 'shifts.view'] },
   { prefix: '/finance', anyOf: ['finance.view'] },
   { prefix: '/zatca', anyOf: ['zatca.view'] },
+  { prefix: '/reports', anyOf: ['reports.view'] },
+  { prefix: '/reports/custom/new', anyOf: ['reports.custom_create', 'reports.custom_manage'] },
+  { prefix: '/reports/history', anyOf: ['reports.history'] },
+  { prefix: '/reports/audit', anyOf: ['reports.audit'] },
   { prefix: '/users', anyOf: ['users.view'] },
   { prefix: '/roles', anyOf: ['roles.view'] },
   { prefix: '/branches', anyOf: ['branches.view'] },

@@ -111,6 +111,13 @@ export async function downloadInApp(filename: string, mimeType: string, content:
   await askApp('download', { filename, mimeType, base64 });
 }
 
+/** A binary file (a report PDF or Excel) through the app's save/share sheet. */
+export async function downloadBytesInApp(filename: string, mimeType: string, bytes: Uint8Array): Promise<void> {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  await askApp('download', { filename, mimeType, base64: btoa(binary) });
+}
+
 /** The app's own screens (offline page, admin PIN) follow the till's language. */
 export function tellAppLanguage(lang: string): void {
   if (isNativeApp()) void askApp('setLanguage', { lang }, 10_000).catch(() => undefined);

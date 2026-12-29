@@ -157,6 +157,22 @@ issue("REP-MAJ-18", "Major", "Frontend", "A barber's checkout asks for Dine-in /
       "FO · src/config/menuByType.ts (checkoutRulesFor), src/pages/PosPage.tsx, src/features/pos/CheckoutModal.tsx; API · /api/business/menu checkout",
       "build", "Field photo 2026-12-28: barber shop checkout showed restaurant order types")
 
+issue("REP-MAJ-19", "Major", "Frontend", "Order types still show for businesses that have none",
+      "Order types follow the business type everywhere: kitchen and collection screens, their filters, kitchen tickets (in the ticket's "
+      "language) and reports; a barber or a laundry sees none, a restaurant sees Dine-in / Takeaway / Delivery",
+      "Open the kitchen screen and build a kitchen ticket as a restaurant and as a barber.",
+      "Restaurant: type filter and DINE-IN / محلي on the ticket. Barber: no types anywhere.",
+      "FO · KitchenPage, DispatchPage, KitchenAnalytics, OrderComplete, lib/escpos.ts (useCheckoutRules); API · reports OrderTypeOnly fields",
+      "build", "Request 2026-12-29: make sure the order type is reflected everywhere")
+
+issue("REP-MAJ-20", "Major", "Frontend", "Reports module missing or not reachable",
+      "Reports has its menu entry (All, Generic, Custom, Scheduled, History) for anyone with reports.view, its pages open, "
+      "and in browser-only mode it says reports need the server instead of failing",
+      "Sign in as the owner, open /reports and /reports/custom/new.",
+      "Menu entry Reports; the page opens (server message in demo mode); no script errors.",
+      "FO · src/features/reports/*, config/navigation.ts; API · /api/reports/* (e2e: tests/reports/e2e_client_reports.py)",
+      "build", "Request 2026-12-29: POSMAIN reporting module")
+
 C = {cid: v[0] for cid, v in REG.items()}
 
 # An iMin Swan 1 running the app (not SUNMI), with a ProPOS USB printer plugged in. Records what the page asks the app
@@ -544,6 +560,44 @@ class Run:
         self.guard("REP-MAJ-18", run, page)
         ctx.close()
 
+    # ------------------------------------------------------------------ order types everywhere, reports module
+    def order_types_and_reports(self, browser):
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800})
+        ctx.add_init_script("try{localStorage.setItem('app.language','en')}catch(e){}")
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)[:160]))
+
+        def types():
+            self.sign_in(page); self.finish(page)
+            r = page.evaluate("""async () => {
+              const { buildReceiptModel } = await import('/src/lib/escpos.ts');
+              const sale = { orderType: 'dine_in', orderNo: 7, invoiceNumber: '12', soldAt: new Date().toISOString(), lines: [], payments: [] };
+              const text = (lang) => buildReceiptModel({ sale, company: null, language: lang, kind: 'kitchen' }).rows.filter((x) => x.t === 'text').map((x) => x.text);
+              const go = async (t) => { window.__pos.menuConfigService.apply({ businessType: t, overrides: {}, checkout: null });
+                history.pushState({}, '', '/kitchen'); dispatchEvent(new PopStateEvent('popstate')); await new Promise((r) => setTimeout(r, 1800));
+                return [...document.querySelectorAll('main button, main span')].filter((e) => /^(Dine-in|Takeaway|Delivery)$/.test(e.textContent.trim())).length; };
+              const rest = await go('restaurant'); const en = text('en'), ar = text('ar');
+              const barber = await go('barber'); const bt = text('en');
+              window.__pos.menuConfigService.apply({ businessType: 'restaurant', overrides: {}, checkout: null });
+              return { rest, barber, en: en.includes('DINE-IN'), ar: ar.includes('محلي'), barberTicket: bt.some((x) => /DINE-IN|TAKEAWAY|DELIVERY/.test(x)) } }""")
+            ok = r["rest"] > 0 and r["barber"] == 0 and r["en"] and r["ar"] and not r["barberTicket"]
+            self.add("REP-MAJ-19", "pass" if ok else "fail",
+                     f"Restaurant kitchen: {r['rest']} type labels; barber: {r['barber']}; ticket EN/AR {r['en']}/{r['ar']}; barber ticket type {r['barberTicket']}.", page)
+        self.guard("REP-MAJ-19", types, page)
+
+        def reports():
+            page.evaluate("() => { history.pushState({}, '', '/reports'); dispatchEvent(new PopStateEvent('popstate')); }"); page.wait_for_timeout(2500)
+            menu = page.locator("nav a[href='/reports'], aside a[href='/reports']").count() > 0
+            shown = page.get_by_test_id("reports-page").count() > 0 or page.get_by_text("Reports need the server").count() > 0
+            page.evaluate("() => { history.pushState({}, '', '/reports/custom/new'); dispatchEvent(new PopStateEvent('popstate')); }"); page.wait_for_timeout(2000)
+            builder = page.get_by_test_id("report-builder").count() > 0 or page.get_by_text("Reports need the server").count() > 0
+            ok = menu and shown and builder and not errors
+            self.add("REP-MAJ-20", "pass" if ok else "fail",
+                     f"Menu entry {menu}; reports page {shown}; builder {builder}; script errors {errors[:2] or 'none'}.", page)
+        self.guard("REP-MAJ-20", reports, page)
+        ctx.close()
+
     # ------------------------------------------------------------------ device retests
     def device(self):
         path = Path(__file__).resolve().parent.parent / "device_results.json"
@@ -573,6 +627,7 @@ class Run:
                     self.build_checks(browser)
                     self.hardware(browser)
                     self.checkout_by_type(browser)
+                    self.order_types_and_reports(browser)
                 else:
                     for cid, (_c, kind, _s) in REG.items():
                         if kind == "build":
