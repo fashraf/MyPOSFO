@@ -69,18 +69,50 @@ with sync_playwright() as p:
         pg.get_by_test_id("report-xlsx").click()
     check("Excel downloads", d.value.suggested_filename.endswith(".xlsx"), d.value.suggested_filename)
 
-    # builder
+    # list view
+    pg.goto(B + "/reports"); pg.wait_for_selector("[data-testid=reports-page]", timeout=20000); pg.wait_for_timeout(800)
+    pg.get_by_test_id("view-list").click(); pg.wait_for_timeout(500)
+    check("list view shows every report as a line", pg.locator("[data-testid^=report-line-]").count() >= 25)
+    pg.reload(); pg.wait_for_selector("[data-testid=reports-page]", timeout=20000); pg.wait_for_timeout(1200)
+    check("list view is remembered", pg.locator("[data-testid=reports-list]").count() == 1)
+    pg.get_by_test_id("view-cards").click()
+
+    # send by email from the report page
+    pg.goto(B + "/reports/run/generic/sales_daily"); pg.wait_for_selector("[data-testid=report-count]", timeout=20000)
+    pg.get_by_test_id("report-email").click(); pg.wait_for_selector("[data-testid=email-dialog]")
+    quota = pg.get_by_test_id("email-quota").inner_text()
+    check("email dialog shows today's allowance and the no-reply sender", "report emails left today" in quota and "no-reply@auth.nazadapp.com" in quota, quota)
+    pg.get_by_test_id("email-recipients").fill("ui-send@alnoor.test")
+    pg.get_by_test_id("email-send").click(); pg.wait_for_timeout(4000)
+    check("send now: dialog closes after sending", pg.locator("[data-testid=email-dialog]").count() == 0)
+
+    # builder for anyone: choose data, tick columns, arrange, totals
     name = "UI mix " + uuid.uuid4().hex[:5]
     pg.goto(B + "/reports/custom/new"); pg.wait_for_selector("[data-testid=report-builder]", timeout=20000)
-    pg.get_by_test_id("builder-name").fill(name)
-    pg.get_by_test_id("builder-source").get_by_role("combobox").click(); pg.get_by_role("option", name="Sales", exact=True).click(); pg.wait_for_timeout(400)
-    check("choosing a source adds starter columns", pg.get_by_test_id("builder-column").count() >= 3)
+    pg.get_by_test_id("source-sales").click(); pg.wait_for_timeout(400)
+    check("choosing data adds starter columns", pg.get_by_test_id("builder-column").count() >= 3)
+    pg.get_by_test_id("field-payment_methods").check(); pg.get_by_test_id("field-total").check()
+    if pg.get_by_test_id("field-cashier").is_checked():
+        pg.get_by_test_id("field-cashier").uncheck()
+    cols = pg.locator("[data-testid=builder-column]")
+    last = cols.nth(cols.count() - 1).get_attribute("data-field")
+    pg.get_by_test_id(f"col-up-{last}").click()
+    order = [cols.nth(i).get_attribute("data-field") for i in range(cols.count())]
+    check("ticking adds columns, the arrows reorder them", "payment_methods" in order and "cashier" not in order and order[-2] == last, order)
+    src_i, dst_i = cols.count() - 1, 0
+    moving = cols.nth(src_i).get_attribute("data-field")
+    cols.nth(src_i).drag_to(cols.nth(dst_i)); pg.wait_for_timeout(300)
+    check("drag moves a column", cols.nth(0).get_attribute("data-field") == moving, [cols.nth(i).get_attribute("data-field") for i in range(cols.count())])
+    pg.get_by_test_id("mode-totals").click()
     pg.get_by_test_id("builder-group").get_by_role("combobox").click(); pg.get_by_role("option", name="Payment methods").click(); pg.wait_for_timeout(300)
+    check("totals by a field puts it first", cols.nth(0).get_attribute("data-field") == "payment_methods")
     pg.get_by_test_id("filter-add").first.click()
-    pg.get_by_test_id("filter-add-group").first.click()
+    check("advanced filter groups are hidden until asked for", pg.get_by_test_id("filter-add-group").count() == 0)
+    pg.get_by_test_id("filter-advanced").click(); pg.get_by_test_id("filter-add-group").first.click()
     check("filter has a nested group", pg.get_by_test_id("filter-group-2").count() == 1)
+    pg.get_by_test_id("builder-name").fill(name)
     pg.get_by_test_id("builder-preview").click(); pg.wait_for_timeout(2500)
-    check("preview shows the grouped result", pg.locator("[data-testid=report-table] [data-kind=data]").count() >= 1)
+    check("preview shows the totals", pg.locator("[data-testid=report-table] [data-kind=data]").count() >= 1)
     pg.get_by_test_id("builder-save").click(); pg.wait_for_url("**/reports/custom", timeout=15000); pg.wait_for_timeout(1500)
     row = pg.locator("[data-testid^=custom-row-]", has_text=name)
     check("saved report listed", row.count() == 1)

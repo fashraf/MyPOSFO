@@ -45,7 +45,9 @@ export interface ReportCatalog {
   periods: string[];
   timeZones: string[];
   can: string[];
+  email?: EmailQuota;
 }
+export interface EmailQuota { limit: number; sentToday: number; left: number; from: string }
 export interface SourceField { key: string; label: string; type: FieldType }
 export interface ReportSource { key: string; name: string; dated: boolean; fields: SourceField[] }
 
@@ -74,10 +76,10 @@ export interface Schedule extends ScheduleInput {
 
 export interface ReportRun {
   id: number; reportKind: ReportKind; reportKey: string; reportName: string; scheduleId?: number | null;
-  trigger: 'manual' | 'scheduled' | 'export' | 'print'; executedBy?: string; branchId?: number | null;
+  trigger: 'manual' | 'scheduled' | 'export' | 'print' | 'email'; executedBy?: string; branchId?: number | null;
   periodFromUtc?: string | null; periodToUtc?: string | null; startedAtUtc: string; durationMs: number; rowCount: number;
   status: 'success' | 'failed'; error?: string | null; format?: ReportFormat | null; fileName?: string | null; hasFile?: boolean;
-  emailStatus?: 'sent' | 'partial' | 'failed' | null; emailDetail?: string | null;
+  emailStatus?: 'sent' | 'partial' | 'failed' | 'limited' | null; emailDetail?: string | null;
 }
 export interface AuditItem {
   audit_id: number; occurred_at_utc: string; username?: string; action: string; entity_type?: string; entity_id?: string;
@@ -113,6 +115,11 @@ export const reportService = {
     await saveBlob(blob, name);
     return name;
   },
+
+  emailQuota: () => api.get<EmailQuota>('/api/reports/email-quota'),
+  /** Email the report as it is on screen, now (Nazad's no-reply address; 10 report emails a day per business). */
+  emailNow: (req: RunRequest & { format: ReportFormat; recipients: string[] }) =>
+    api.post<{ runId: number; status: string; sent: number; total: number; left: number; limit: number; detail: string }>('/api/reports/email', req),
 
   customList: () => api.get<CustomReport[]>('/api/reports/custom'),
   customGet: (id: number | string) => api.get<CustomReport>(`/api/reports/custom/${id}`),

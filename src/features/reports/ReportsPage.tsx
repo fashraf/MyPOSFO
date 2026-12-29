@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  BarChart3, CalendarClock, Copy, Download, Eye, Pause, Pencil, Play, Plus, Power, RotateCcw, Send, Trash2,
+  BarChart3, CalendarClock, Copy, Download, Eye, LayoutGrid, List, Pause, Pencil, Play, Plus, Power, RotateCcw, Send, Trash2,
 } from 'lucide-react';
 import {
   Badge, Button, Card, CardBody, ConfirmModal, EmptyState, LoadingState, Modal, PageHeader, Pagination, RefreshButton, SearchInput, Select,
@@ -75,6 +75,11 @@ function CatalogView({ catalog, withCustom }: { catalog: ReportCatalog; withCust
   const [custom, setCustom] = useState<CustomReport[]>([]);
   const [target, setTarget] = useState<ScheduleTarget | null>(null);
   const canSchedule = catalog.can.includes('reports.schedule');
+  /* Cards or a compact list; the choice is remembered on this device. */
+  const [view, setView] = useState<'cards' | 'list'>(() => {
+    try { return localStorage.getItem('reports.view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; }
+  });
+  const chooseView = (v: 'cards' | 'list') => { setView(v); try { localStorage.setItem('reports.view', v); } catch { /* private mode */ } };
 
   useEffect(() => {
     if (withCustom) reportService.customList().then(setCustom).catch(() => setCustom([]));
@@ -90,8 +95,54 @@ function CatalogView({ catalog, withCustom }: { catalog: ReportCatalog; withCust
         <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder={t('rpt.search')} className="sm:max-w-sm" />
         <Select value={category} onChange={setCategory} isClearable placeholder={t('rpt.allCategories')} className="sm:w-72"
           options={catalog.categories.map((c) => ({ value: c.key, label: c.name }))} />
+        <div className="inline-flex self-start rounded-md border border-ink-200 bg-surface p-0.5 sm:ms-auto" role="group" aria-label={t('rpt.view')}>
+          {(['cards', 'list'] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)} data-testid={`view-${v}`}
+              className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-medium ${view === v ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:text-ink-800'}`}>
+              {v === 'cards' ? <LayoutGrid className="h-4 w-4" /> : <List className="h-4 w-4" />}
+              {t(v === 'cards' ? 'rpt.viewCards' : 'rpt.viewList')}
+            </button>
+          ))}
+        </div>
       </div>
-      {catalog.categories.filter((c) => !category || c.key === category).map((c) => {
+      {view === 'list' && (reports.length > 0 || customs.length > 0) && (
+        <Card>
+          <Table data-testid="reports-list">
+            <TableHead>
+              <tr>
+                <TableHeaderCell>{t('rpt.col.name')}</TableHeaderCell>
+                <TableHeaderCell>{t('rpt.col.category')}</TableHeaderCell>
+                <TableHeaderCell>{t('rpt.shows')}</TableHeaderCell>
+                <TableHeaderCell align="end">{t('rpt.col.actions')}</TableHeaderCell>
+              </tr>
+            </TableHead>
+            <TableBody>
+              {reports.map((r) => (
+                <TableRow key={r.key} data-testid={`report-line-${r.key}`}>
+                  <TableCell><div className="font-medium text-ink-900">{r.name}</div><div className="text-xs text-ink-500">{r.about}</div></TableCell>
+                  <TableCell className="text-sm">{catalog.categories.find((c) => c.key === r.category)?.name}</TableCell>
+                  <TableCell className="max-w-sm text-xs text-ink-500">{r.shows}</TableCell>
+                  <TableCell align="end">
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" disabled={!r.allowed} title={r.allowed ? undefined : t('rpt.noAccess')} leadingIcon={<Play className="h-3.5 w-3.5" />} onClick={() => navigate(`/reports/run/generic/${r.key}`)}>{t('rpt.open')}</Button>
+                      {canSchedule && r.allowed && <Button size="sm" variant="ghost" leadingIcon={<CalendarClock className="h-3.5 w-3.5" />} onClick={() => setTarget({ kind: 'generic', key: r.key, name: r.name })}>{t('rpt.schedule')}</Button>}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {withCustom && customs.map((r) => (
+                <TableRow key={`c${r.id}`}>
+                  <TableCell><div className="font-medium text-ink-900">{r.name}</div>{r.description && <div className="text-xs text-ink-500">{r.description}</div>}</TableCell>
+                  <TableCell className="text-sm">{t('rpt.tabs.custom')}</TableCell>
+                  <TableCell />
+                  <TableCell align="end"><Button size="sm" leadingIcon={<Play className="h-3.5 w-3.5" />} onClick={() => navigate(`/reports/run/custom/${r.id}`)}>{t('rpt.open')}</Button></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+      {view === 'cards' && catalog.categories.filter((c) => !category || c.key === category).map((c) => {
         const list = reports.filter((r) => r.category === c.key);
         if (!list.length) return null;
         return (
@@ -122,7 +173,7 @@ function CatalogView({ catalog, withCustom }: { catalog: ReportCatalog; withCust
           </section>
         );
       })}
-      {withCustom && customs.length > 0 && (
+      {view === 'cards' && withCustom && customs.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">{t('rpt.tabs.custom')}</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -323,7 +374,7 @@ function HistoryView() {
   const download = async (r: ReportRun) => {
     try { await reportService.historyFile(r); } catch (e) { showError(t('rpt.exportFailed'), (e as Error).message); }
   };
-  const statusTone = (s: string) => (s === 'success' || s === 'sent' ? 'success' : s === 'partial' ? 'warning' : 'danger');
+  const statusTone = (s: string) => (s === 'success' || s === 'sent' ? 'success' : s === 'partial' || s === 'limited' ? 'warning' : 'danger');
 
   return (
     <Card>
