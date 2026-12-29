@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CalendarClock, FileSpreadsheet, FileText, Play, Printer } from 'lucide-react';
+import { CalendarClock, FileSpreadsheet, FileText, Mail, Play, Printer } from 'lucide-react';
 import { Alert, Button, Card, CardBody, DatePicker, EmptyState, FormField, Input, LoadingState, PageHeader, Select } from '@/components/ui';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useSession } from '@/contexts/SessionContext';
@@ -13,6 +13,7 @@ import {
 import { ReportTable, reportPrintHtml } from './ReportTable';
 import { ScheduleDialog } from './ScheduleDialog';
 import { ServerOnly } from './ServerOnly';
+import { EmailNowDialog } from './EmailNowDialog';
 
 /** Run one report: period, branch and quick filters; view, print, download PDF or Excel, or schedule it. */
 export default function ReportRunPage() {
@@ -33,6 +34,7 @@ export default function ReportRunPage() {
   const [busy, setBusy] = useState<'' | 'pdf' | 'xlsx' | 'print'>('');
   const [problem, setProblem] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
+  const [emailing, setEmailing] = useState(false);
 
   useEffect(() => {
     if (!reportService.available) return;
@@ -115,6 +117,7 @@ export default function ReportRunPage() {
             <Button variant="secondary" leadingIcon={<Printer className="h-4 w-4" />} onClick={print} loading={busy === 'print'} disabled={!result} data-testid="report-print">{t('rpt.print')}</Button>
             {canExport && <Button variant="secondary" leadingIcon={<FileText className="h-4 w-4" />} onClick={() => download('pdf')} loading={busy === 'pdf'} data-testid="report-pdf">PDF</Button>}
             {canExport && <Button variant="secondary" leadingIcon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => download('xlsx')} loading={busy === 'xlsx'} data-testid="report-xlsx">Excel</Button>}
+            {canExport && <Button variant="secondary" leadingIcon={<Mail className="h-4 w-4" />} onClick={() => setEmailing(true)} disabled={!result} data-testid="report-email">{t('rpt.mail.button')}</Button>}
             {canSchedule && <Button variant="secondary" leadingIcon={<CalendarClock className="h-4 w-4" />} onClick={() => setScheduling(true)} data-testid="report-schedule">{t('rpt.schedule')}</Button>}
           </>
         }
@@ -161,6 +164,7 @@ export default function ReportRunPage() {
           {result.rows.length === 0 ? <EmptyState title={t('rpt.noRows')} description={t('rpt.noRowsHint')} size="sm" /> : <ReportTable result={result} />}
         </Card>
       )}
+      <EmailNowDialog open={emailing} onClose={() => setEmailing(false)} request={request} title={name ?? ''} />
       <ScheduleDialog
         open={scheduling}
         onClose={() => setScheduling(false)}
