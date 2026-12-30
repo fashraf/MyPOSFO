@@ -60,6 +60,8 @@ export interface ReportResult {
   columns: ResultColumn[]; rows: ResultRow[]; totals?: unknown[] | null; rowCount: number; truncated: boolean; durationMs: number;
   /** NREP-08: the filters behind these numbers, the time zone of every date, and the run number printed on files. */
   filters?: string | null; zone?: string | null; runId?: number | null;
+  /** The headline figures, the same tiles the report email shows. */
+  summary?: { label: string; value: string; sub?: string | null }[];
 }
 
 export interface CustomReport {

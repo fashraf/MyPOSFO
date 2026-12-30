@@ -181,6 +181,17 @@ export default function ReportRunPage() {
             <span data-testid="report-count">{t('rpt.rowCount', { n: result.rowCount })} · {result.durationMs} ms</span>
           </div>
           <p className="px-4 pt-2 text-xs text-ink-500" data-testid="report-zone">{t('rpt.generated')}: {result.generatedAt}{result.zone ? ` · ${result.zone}` : ''}{result.runId ? ` · ${t('rpt.runNo')} #${result.runId}` : ''}</p>
+          {result.summary && result.summary.length > 0 && (
+            <div className="grid grid-cols-2 gap-2 px-4 pt-3 sm:grid-cols-4" data-testid="report-summary">
+              {result.summary.map((s) => (
+                <div key={s.label} className="rounded-lg border border-ink-100 p-3">
+                  <p className="text-2xs uppercase tracking-wide text-ink-500">{s.label}</p>
+                  <p className="text-lg font-bold tabular-nums text-ink-900">{s.value}</p>
+                  {s.sub && <p className="truncate text-xs text-ink-500">{s.sub}</p>}
+                </div>
+              ))}
+            </div>
+          )}
           {result.truncated && <Alert tone="warning" className="m-3">{t('rpt.truncated')}</Alert>}
           {result.rows.length === 0 ? <EmptyState title={t('rpt.noRowsScope')} description={t('rpt.noRowsHint')} size="sm" /> : <ReportTable result={result} />}
         </Card>

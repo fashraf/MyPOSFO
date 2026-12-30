@@ -434,6 +434,9 @@ class Run:
             s, empty = run_report(api, "sales_daily", {"from": "2001-01-01", "to": "2001-01-02"})
             ok &= s == 200 and empty["rowCount"] == 0 and not any(v for v in (empty.get("totals") or []) if v not in (None, "", "Grand total"))
             msgs.append(f"no-rows totals {empty.get('totals') if s == 200 else s}")
+            s, full = run_report(api, "sales_daily")
+            tiles = [t.get("label") for t in (full.get("summary") or [])] if s == 200 else []
+            ok &= "Records" in tiles and any("Total" in (t or "") for t in tiles); msgs.append(f"summary tiles {tiles[:4]}")
             self.part("NREP-MAJ-09", ok, "; ".join(msgs))
         self.guard("NREP-MAJ-09", rep09)
 
