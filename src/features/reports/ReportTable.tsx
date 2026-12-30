@@ -72,12 +72,13 @@ export function reportPrintHtml(r: ReportResult, logo: string | null, lang: stri
     table { width: 100%; border-collapse: collapse; } thead { display: table-header-group; }
     th { background: #0f2030; color: #fff; text-align: start; padding: 5px 4px; font-size: 8pt; } td { padding: 3.5px 4px; border-bottom: 0.5px solid #e5e7eb; }
     tr:nth-child(even) td { background: #f9fafb; } .num { text-align: end; white-space: nowrap; }
-    tr { break-inside: avoid; page-break-inside: avoid; } .scope { margin: 0 0 8px; color: #374151; } .none { padding: 18px 0; color: #4b5563; }
+    tr { break-inside: avoid; page-break-inside: avoid; } .scope { margin: 0 0 8px; color: #374151; } .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 10px; } .tile { border: 0.5px solid #d1d5db; border-radius: 6px; padding: 5px 7px; } .tl { font-size: 7pt; color: #6b7280; text-transform: uppercase; } .tv { font-size: 11pt; font-weight: 700; } .none { padding: 18px 0; color: #4b5563; }
     tr.sub td { background: #eef2f7; font-weight: 600; } tr.tot td { background: #dbe4ee; font-weight: 700; border-top: 1px solid #0f2030; }
     footer { position: fixed; bottom: -10mm; left: 0; right: 0; display: flex; justify-content: space-between; font-size: 7.5pt; color: #6b7280; border-top: 0.5px solid #d1d5db; padding-top: 3px; }
   </style></head><body>
     <header>${logo ? `<img src="${esc(logo)}" alt="">` : ''}<div class="who"><div class="biz">${esc(r.business)}</div><div class="branch">${esc(r.branch ?? '')}</div><div class="title">${esc(r.title)}</div></div>
       <div class="meta">${esc(labels.period)}: ${esc(r.period)}<br>${esc(labels.generated)}: ${esc(r.generatedAt)}${r.zone ? ` (${esc(r.zone)})` : ''}${r.runId ? `<br>${esc(labels.run ?? 'Run')} #${r.runId}` : ''}</div></header>
+    ${r.summary && r.summary.length ? `<div class="tiles">${r.summary.map((s) => `<div class="tile"><div class="tl">${esc(s.label)}</div><div class="tv">${esc(s.value)}</div></div>`).join('')}</div>` : ''}
     ${r.filters ? `<p class="scope">${esc(labels.filters ?? 'Filters')}: ${esc(r.filters)}</p>` : ''}
     ${r.rows.length === 0 ? `<p class="none">${esc(labels.none ?? 'No records for the selected scope.')}</p>` : `<table><thead><tr>${head}</tr></thead><tbody>${body}${total}</tbody></table>`}
     <footer><span>${esc(labels.generated)} ${esc(r.generatedAt)}${r.zone ? ` ${esc(r.zone)}` : ''} · ${r.rowCount} ${esc(labels.rows)}${r.runId ? ` · #${r.runId}` : ''}</span><span>Powered by <b>Nazad</b></span></footer>
