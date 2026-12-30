@@ -23,7 +23,7 @@ import { VAT_RATE } from '@/types/sales';
 import { isProduct, stockLevelOf } from '@/types/catalog';
 import type { Product, Vendor } from '@/types/catalog';
 import { HttpError } from './http';
-import { catalogService } from './catalogService';
+import { catalogService, registerItemUse } from './catalogService';
 import { credit, debit, ledgerService } from './ledgerService';
 import { seedFor } from './mock/seed';
 import { registerSlice } from './mock/db';
@@ -45,6 +45,8 @@ let vendors: Vendor[] = [];
 let vendorBalances: Record<string, number> = {};
 let purchaseSequence = 117;
 let vendorPaymentSequence = 80;
+
+registerItemUse((id) => (movements.some((m) => m.itemId === id) ? 'stock' : null));
 
 registerSlice('inventory', {
   capture: () => ({

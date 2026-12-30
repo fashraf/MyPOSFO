@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CornerDownRight, CupSoda, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
 import { Button, Input, Select, SizedDialog } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatCurrency, fromMinorUnits, toMinorUnits } from '@/lib/format';
-import { extraName, findPreset, SLOT_PRESETS } from '@/lib/optionPresets';
+import { extraName, findPreset, GENERIC_SLOT_PRESETS, SLOT_PRESETS } from '@/lib/optionPresets';
+import { isFoodService, useFoodService } from '@/services/menuConfigService';
+import { bundleT } from './bundleWords';
 import { useTranslation } from '@/i18n';
 import { isCombo } from '@/types/catalog';
 import type { CatalogItem, ComboSlot } from '@/types/catalog';
@@ -76,7 +78,8 @@ export function slotsFromDraft(slots: SlotDraft[], ingredients: Ingredient[] = [
 }
 
 const emptySlot = (): SlotDraft => ({
-  id: uid(), nameEn: 'Main', nameAr: 'الوجبة الرئيسية', quantity: 1, defaultItemId: '', choices: [], sizes: [], extras: [],
+  id: uid(), ...(isFoodService() ? { nameEn: 'Main', nameAr: 'الوجبة الرئيسية' } : { nameEn: 'Item', nameAr: 'العنصر' }),
+  quantity: 1, defaultItemId: '', choices: [], sizes: [], extras: [],
 });
 
 /* ---- Editor: the nested list ---------------------------------------------- */
@@ -102,7 +105,9 @@ export function ComboContentsEditor({
   ingredients: Ingredient[];
   priceH: number;
 }) {
-  const { t, language } = useTranslation();
+  const { t: tAll, language } = useTranslation();
+  const food = useFoodService();
+  const t = useMemo(() => bundleT(tAll, food), [tAll, food]);
   const ar = language === 'ar';
   const money = (h: number) => formatCurrency(h, { language });
   const byId = (id: string) => catalog.find((item) => item.id === id);
@@ -163,7 +168,9 @@ function PartCard({ slot, index, catalog, ingredients, ar, money, onEdit, onDele
   slot: SlotDraft; index: number; catalog: CatalogItem[]; ingredients: Ingredient[]; ar: boolean;
   money: (h: number) => string; onEdit: () => void; onDelete: () => void; readOnly?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t: tAll } = useTranslation();
+  const food = useFoodService();
+  const t = useMemo(() => bundleT(tAll, food), [tAll, food]);
   const name = (e: { nameAr: string; nameEn: string }) => (ar ? e.nameAr : e.nameEn);
   const main = catalog.find((c) => c.id === slot.defaultItemId);
   const plus = (p: string) => (toMinorUnits(p || '0') ? `+${money(toMinorUnits(p))}` : t('itemWizard.combo.free'));
@@ -242,7 +249,9 @@ function PartModal({ slot, isNew, onClose, onSave, catalog, ingredients }: {
   slot: SlotDraft | null; isNew: boolean; onClose: () => void; onSave: (s: SlotDraft) => void;
   catalog: CatalogItem[]; ingredients: Ingredient[];
 }) {
-  const { t, language } = useTranslation();
+  const { t: tAll, language } = useTranslation();
+  const food = useFoodService();
+  const t = useMemo(() => bundleT(tAll, food), [tAll, food]);
   const ar = language === 'ar';
   const name = (e: { nameAr: string; nameEn: string }) => (ar ? e.nameAr : e.nameEn);
   const money = (h: number) => formatCurrency(h, { language });
@@ -347,8 +356,8 @@ function PartModal({ slot, isNew, onClose, onSave, catalog, ingredients }: {
             <section className="col-span-12">
               <StepLabel title={t('combo2.partName')} hint={t('combo3.partNameHint')} />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {SLOT_PRESETS.map((p) => {
-                  const on = findPreset(SLOT_PRESETS, draft.nameEn)?.key === p.key;
+                {(food ? SLOT_PRESETS : GENERIC_SLOT_PRESETS).map((p) => {
+                  const on = findPreset(food ? SLOT_PRESETS : GENERIC_SLOT_PRESETS, draft.nameEn)?.key === p.key;
                   return (
                     <button key={p.key} type="button" aria-pressed={on} onClick={() => set({ nameEn: p.en, nameAr: p.ar })}
                       className={cn('h-12 rounded-xl border text-sm font-medium transition',
@@ -494,7 +503,9 @@ function PartModal({ slot, isNew, onClose, onSave, catalog, ingredients }: {
 }
 
 function StepLabel({ title, hint, optional }: { title: string; hint?: string; optional?: boolean }) {
-  const { t } = useTranslation();
+  const { t: tAll } = useTranslation();
+  const food = useFoodService();
+  const t = useMemo(() => bundleT(tAll, food), [tAll, food]);
   return (
     <div className="mb-3">
       <p className="flex items-center gap-2 text-base font-semibold text-ink-900">

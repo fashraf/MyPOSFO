@@ -71,7 +71,7 @@ export function EmailNowDialog({ open, onClose, request, title }: { open: boolea
           <Textarea rows={3} value={recipients} onChange={(e) => setRecipients(e.target.value)} placeholder="owner@business.sa" dir="ltr" data-testid="email-recipients" />
         </FormField>
         <FormField label={t('rpt.sch.format')}>
-          <Select value={format} onChange={(v) => setFormat(v as ReportFormat)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'xlsx', label: 'Excel (.xlsx)' }]} />
+          <Select value={format} onChange={(v) => setFormat(v as ReportFormat)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'xlsx', label: 'Excel (.xlsx)' }, { value: 'csv', label: 'CSV' }]} />
         </FormField>
         {quota && (
           <div className={`rounded-md px-3 py-2 text-sm ${quota.left === 0 || over ? 'bg-danger-50 text-danger-700' : 'bg-ink-50 text-ink-600'}`} data-testid="email-quota">

@@ -1,3 +1,4 @@
+import { ALL_PERMISSIONS } from '@/types/permissions';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Save, Users } from 'lucide-react';
@@ -282,7 +283,7 @@ export default function RoleFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
         {/* Live menu preview — the fastest way to understand a permission set */}
         <div className="space-y-4">
-          <MenuPreview permissions={form.permissions} />
+          <MenuPreview permissions={isOwnerRole ? ALL_PERMISSIONS : form.permissions} />
         </div>
       </div>
 
@@ -299,7 +300,7 @@ export default function RoleFormPage({ mode }: { mode: 'create' | 'edit' }) {
         )}
 
         <PermissionMatrix
-          selected={form.permissions}
+          selected={isOwnerRole ? ALL_PERMISSIONS : form.permissions}
           onChange={(permissions) => set('permissions', permissions)}
           readOnly={isOwnerRole}
           external={form.external}

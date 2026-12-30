@@ -80,6 +80,15 @@ export const SLOT_PRESETS: Preset[] = [
   { key: 'extra', en: 'Extra', ar: 'إضافة' },
 ];
 
+/** Names for the parts of a package outside food service (salon, retail, laundry…). */
+export const GENERIC_SLOT_PRESETS: Preset[] = [
+  { key: 'item', en: 'Item', ar: 'العنصر' },
+  { key: 'service', en: 'Service', ar: 'الخدمة' },
+  { key: 'product', en: 'Product', ar: 'المنتج' },
+  { key: 'addon', en: 'Add-on', ar: 'إضافة' },
+  { key: 'gift', en: 'Gift', ar: 'هدية' },
+];
+
 export const findPreset = (list: Preset[], en: string) =>
   list.find((p) => p.en.toLowerCase() === en.trim().toLowerCase() || p.key === en);
 

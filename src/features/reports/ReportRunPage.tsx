@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CalendarClock, FileSpreadsheet, FileText, Mail, Play, Printer } from 'lucide-react';
+import { CalendarClock, FileDown, FileSpreadsheet, FileText, Mail, Play, Printer } from 'lucide-react';
 import { Alert, Button, Card, CardBody, DatePicker, EmptyState, FormField, Input, LoadingState, PageHeader, Select } from '@/components/ui';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useSession } from '@/contexts/SessionContext';
@@ -31,7 +31,9 @@ export default function ReportRunPage() {
   const [quick, setQuick] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ReportResult | null>(null);
   const [running, setRunning] = useState(false);
-  const [busy, setBusy] = useState<'' | 'pdf' | 'xlsx' | 'print'>('');
+  const [busy, setBusy] = useState<'' | 'pdf' | 'xlsx' | 'csv' | 'print'>('');
+  /* NREP-08: each quick filter offers the values in this report's own data (names backed by real records), not free text. */
+  const [choices, setChoices] = useState<Record<string, string[] | null>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [emailing, setEmailing] = useState(false);
@@ -73,7 +75,19 @@ export default function ReportRunPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generic?.key, custom?.id]);
 
-  const download = async (format: 'pdf' | 'xlsx') => {
+  const filters = kind === 'generic' ? generic?.quickFilters ?? [] : [];
+  const filterKeys = filters.map((f) => f.key).join(',');
+  useEffect(() => {
+    if (!filterKeys || kind !== 'generic') return;
+    let live = true;
+    const params: ReportParams = period === 'custom' ? { from: from || null, to: to || null } : { period };
+    if (branchId) params.branchId = Number(branchId);
+    void Promise.all(filterKeys.split(',').map(async (field) => [field, await reportService.options({ kind, key, field, params, lang: language }).catch(() => null)] as const))
+      .then((list) => { if (live) setChoices(Object.fromEntries(list)); });
+    return () => { live = false; };
+  }, [filterKeys, kind, key, period, from, to, branchId, language]);
+
+  const download = async (format: 'pdf' | 'xlsx' | 'csv') => {
     setBusy(format);
     try {
       const file = await reportService.export({ ...request(), format });
@@ -92,7 +106,7 @@ export default function ReportRunPage() {
       const logo = await logoService.get().catch(() => null);
       await printHtml(reportPrintHtml(r, logo, language, {
         period: t('rpt.period.label'), generated: t('rpt.generated'), subtotal: t('rpt.subtotal'), total: t('rpt.grandTotal'),
-        rows: t('rpt.rowsWord'), page: t('rpt.page'), sar: t('rpt.sar'),
+        rows: t('rpt.rowsWord'), page: t('rpt.page'), sar: t('rpt.sar'), filters: t('rpt.filters'), run: t('rpt.runNo'), none: t('rpt.noRowsScope'),
       }));
     } catch (e) {
       showError(t('rpt.printFailed'), (e as Error).message);
@@ -104,8 +118,6 @@ export default function ReportRunPage() {
   if (!reportService.available) return <ServerOnly />;
 
   const periodOptions = [...(catalog?.periods ?? ['today']).filter((p) => p !== 'since_last_run'), 'custom'].map((p) => ({ value: p, label: t(`rpt.period.${p}` as TranslationKey) }));
-  const filters = kind === 'generic' ? generic?.quickFilters ?? [] : [];
-
   return (
     <div className="space-y-4" data-testid="report-run">
       <PageHeader
@@ -117,6 +129,7 @@ export default function ReportRunPage() {
             <Button variant="secondary" leadingIcon={<Printer className="h-4 w-4" />} onClick={print} loading={busy === 'print'} disabled={!result} data-testid="report-print">{t('rpt.print')}</Button>
             {canExport && <Button variant="secondary" leadingIcon={<FileText className="h-4 w-4" />} onClick={() => download('pdf')} loading={busy === 'pdf'} data-testid="report-pdf">PDF</Button>}
             {canExport && <Button variant="secondary" leadingIcon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => download('xlsx')} loading={busy === 'xlsx'} data-testid="report-xlsx">Excel</Button>}
+            {canExport && <Button variant="secondary" leadingIcon={<FileDown className="h-4 w-4" />} onClick={() => download('csv')} loading={busy === 'csv'} data-testid="report-csv">CSV</Button>}
             {canExport && <Button variant="secondary" leadingIcon={<Mail className="h-4 w-4" />} onClick={() => setEmailing(true)} disabled={!result} data-testid="report-email">{t('rpt.mail.button')}</Button>}
             {canSchedule && <Button variant="secondary" leadingIcon={<CalendarClock className="h-4 w-4" />} onClick={() => setScheduling(true)} data-testid="report-schedule">{t('rpt.schedule')}</Button>}
           </>
@@ -143,7 +156,14 @@ export default function ReportRunPage() {
             )}
             {filters.map((f) => (
               <FormField key={f.key} label={f.label}>
-                <Input value={quick[f.key] ?? ''} onChange={(e) => setQuick({ ...quick, [f.key]: e.target.value })} placeholder={t('rpt.any')} data-testid={`quick-${f.key}`} />
+                {choices[f.key] ? (
+                  <div data-testid={`quick-${f.key}`}>
+                    <Select value={quick[f.key] ?? ''} onChange={(v) => setQuick({ ...quick, [f.key]: v })} isClearable placeholder={t('rpt.any')}
+                      options={choices[f.key]!.map((v) => ({ value: v, label: v }))} emptyMessage={t('rpt.noChoices')} />
+                  </div>
+                ) : (
+                  <Input value={quick[f.key] ?? ''} onChange={(e) => setQuick({ ...quick, [f.key]: e.target.value })} placeholder={t('rpt.any')} data-testid={`quick-${f.key}`} />
+                )}
               </FormField>
             ))}
             <div className="flex items-end">
@@ -157,11 +177,12 @@ export default function ReportRunPage() {
       {result && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm text-ink-500">
-            <span>{result.branch ?? t('rpt.allBranches')} · {result.period}</span>
+            <span data-testid="report-scope">{result.branch ?? t('rpt.allBranches')} · {result.period}{result.filters ? ` · ${t('rpt.filters')}: ${result.filters}` : ''}</span>
             <span data-testid="report-count">{t('rpt.rowCount', { n: result.rowCount })} · {result.durationMs} ms</span>
           </div>
+          <p className="px-4 pt-2 text-xs text-ink-500" data-testid="report-zone">{t('rpt.generated')}: {result.generatedAt}{result.zone ? ` · ${result.zone}` : ''}{result.runId ? ` · ${t('rpt.runNo')} #${result.runId}` : ''}</p>
           {result.truncated && <Alert tone="warning" className="m-3">{t('rpt.truncated')}</Alert>}
-          {result.rows.length === 0 ? <EmptyState title={t('rpt.noRows')} description={t('rpt.noRowsHint')} size="sm" /> : <ReportTable result={result} />}
+          {result.rows.length === 0 ? <EmptyState title={t('rpt.noRowsScope')} description={t('rpt.noRowsHint')} size="sm" /> : <ReportTable result={result} />}
         </Card>
       )}
       <EmailNowDialog open={emailing} onClose={() => setEmailing(false)} request={request} title={name ?? ''} />

@@ -27,13 +27,14 @@ import { payrollService, safeCall } from '@/services';
 import type { PayrollRun } from '@/types/finance';
 import type { BadgeTone } from '@/components/ui';
 
-type PeriodStatus = 'paid' | 'draft' | 'due' | 'upcoming';
+type PeriodStatus = 'paid' | 'draft' | 'due' | 'upcoming' | 'not_set';
 
 const STATUS_TONES: Record<PeriodStatus, BadgeTone> = {
   paid: 'success',
   draft: 'info',
   due: 'danger',
   upcoming: 'neutral',
+  not_set: 'neutral',
 };
 
 interface PeriodRow {
@@ -81,6 +82,9 @@ export default function PayrollListPage() {
 
   const rows = useMemo<PeriodRow[]>(() => {
     const thisPeriod = new Date().toISOString().slice(0, 7);
+    /* NQA-23: payroll is due only from the first month it was set up (the first run). Before that, or with no run
+       at all, a month is "not set up", not unpaid. */
+    const firstPeriod = runs.map((r) => r.period).sort()[0] ?? null;
 
     return recentPeriods().map((period) => {
       const run = runs.find((candidate) => candidate.period === period) ?? null;
@@ -92,7 +96,9 @@ export default function PayrollListPage() {
             ? 'draft'
             : period === thisPeriod
               ? 'upcoming'
-              : 'due';
+              : !firstPeriod || period < firstPeriod
+                ? 'not_set'
+                : 'due';
 
       return { period, run, status };
     });

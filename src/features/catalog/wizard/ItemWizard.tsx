@@ -25,6 +25,8 @@ import { OptionGroupsEditor, fromDraft, groupProblems, toDraft, type GroupDraft 
 import { RecipeEditor, recipeFromDraft, recipeToDraft, type RecipeDraft } from './RecipeEditor';
 import type { Ingredient } from '@/types/ingredients';
 import { ComboContentsEditor, ComboReview, slotsFromDraft, slotsToDraft, type SlotDraft } from './ComboContentsEditor';
+import { isFoodService, useFoodService, useIngredientsOn } from '@/services/menuConfigService';
+import { bundleT } from './bundleWords';
 
 type ItemType = 'product' | 'service' | 'combo';
 const UNITS: UnitOfMeasure[] = ['piece', 'kg', 'gram', 'litre', 'ml', 'metre', 'box', 'pack'];
@@ -60,7 +62,7 @@ function empty(type: ItemType): State {
   return {
     type, nameAr: '', nameEn: '', categoryId: '', description: '', price: '', cost: '', sku: '', barcode: '',
     vendorId: '', unit: 'piece', trackInventory: type === 'product', stockQuantity: '', minStockLevel: '5',
-    duration: '', providerId: '', showOnPos: true, requiresPreparation: type === 'combo', printGroupId: '', taxRateId: '', active: true,
+    duration: '', providerId: '', showOnPos: true, requiresPreparation: type === 'combo' && isFoodService(), printGroupId: '', taxRateId: '', active: true,
     groups: [], slots: [], recipe: [],
   };
 }
@@ -81,6 +83,19 @@ function fromItem(item: CatalogItem): State {
     };
   }
   return { ...base, duration: item.durationMinutes === null ? '' : String(item.durationMinutes), providerId: item.providerId ?? '' };
+}
+
+/** NQA-21: examples that fit the business (no cappuccino in a salon). */
+function namePlaceholder(type: string, food: boolean): string {
+  if (type === 'combo') return food ? 'Classic Burger Meal' : 'Haircut + beard oil';
+  if (type === 'service') return food ? 'Catering for 10' : 'Haircut';
+  return food ? 'Cappuccino' : 'Shampoo 500 ml';
+}
+
+function namePlaceholderAr(type: string, food: boolean): string {
+  if (type === 'combo') return food ? 'وجبة برجر كلاسيك' : 'قص شعر + زيت لحية';
+  if (type === 'service') return food ? 'تموين لعشرة أشخاص' : 'قص شعر';
+  return food ? 'كابتشينو' : 'شامبو 500 مل';
 }
 
 /** A readable SKU from the category and name: "Classic Burger Meal" in Meals → MEA-CLASSIC-BURG. */
@@ -146,7 +161,12 @@ export interface ItemWizardProps {
  * the till — ribbon included — before anything is saved.
  */
 export function ItemWizard({ open, onClose, item, defaultKind = 'product', categories, vendors, staff, printGroups, onSubmit }: ItemWizardProps) {
-  const { t, language } = useTranslation();
+  const { t: tAll, language } = useTranslation();
+  const food = useFoodService();
+  /* NQA-10: recipes and ingredients only where the Ingredients page is part of this business (or the item already has one). */
+  const recipesOn = useIngredientsOn() || Boolean(item?.recipe?.length);
+  /* NQA-05: a bundle outside food service is a package, not a meal. */
+  const t = useMemo(() => bundleT(tAll, food), [tAll, food]);
   const tax = useTax();
   const ar = language === 'ar';
   const name = (e: { nameAr: string; nameEn: string }) => (ar ? e.nameAr : e.nameEn);
@@ -209,7 +229,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
     <div className="space-y-3 rounded-lg border border-ink-200 p-3">
       <p className="eyebrow">{t('itemWizard.steps.where')}</p>
       <Switch checked={state.showOnPos} onCheckedChange={(on) => set('showOnPos', on)} label={t('catalog.form.showOnPos')} />
-      <Switch checked={state.requiresPreparation} onCheckedChange={(on) => set('requiresPreparation', on)} label={t('catalog.form.requiresPreparation')} />
+      {(food || state.requiresPreparation) && <Switch checked={state.requiresPreparation} onCheckedChange={(on) => set('requiresPreparation', on)} label={t('catalog.form.requiresPreparation')} />}
       <Switch checked={state.active} onCheckedChange={(on) => set('active', on)} label={t('catalog.form.activeStatus')} />
       <Select value={state.printGroupId} onChange={(v) => set('printGroupId', v)} aria-label={t('catalog.form.printGroup')} placeholder={t('catalog.form.noPrintGroup')}
         options={[{ value: '', label: t('catalog.form.noPrintGroup') }, ...printGroups.filter((g) => g.status === 'active').map((g) => ({ value: g.id, label: name(g) }))]} />
@@ -235,7 +255,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
             const locked = Boolean(item) && fromItem(item!).type !== type;
             return (
               <button key={type} type="button" disabled={locked}
-                onClick={() => setState((s) => ({ ...s, type, trackInventory: type === 'product', requiresPreparation: type === 'combo' ? true : s.requiresPreparation }))}
+                onClick={() => setState((s) => ({ ...s, type, trackInventory: type === 'product', requiresPreparation: type === 'combo' ? food : s.requiresPreparation }))}
                 className={cn(
                   'flex flex-col items-start gap-3 rounded-xl border p-4 text-start transition',
                   on ? 'border-info-300 bg-info-50/60 ring-1 ring-info-200' : 'border-ink-200 hover:border-ink-400',
@@ -269,10 +289,10 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label={t('catalog.form.nameEn')} required>
-              <Input value={state.nameEn} dir="ltr" autoFocus placeholder={state.type === 'combo' ? 'Classic Burger Meal' : 'Cappuccino'} onChange={(e) => set('nameEn', e.target.value)} />
+              <Input value={state.nameEn} dir="ltr" autoFocus placeholder={namePlaceholder(state.type, food)} onChange={(e) => set('nameEn', e.target.value)} />
             </FormField>
             <FormField label={t('catalog.form.nameAr')} hint={t('itemWizard.details.arHint')}>
-              <Input value={state.nameAr} dir="rtl" placeholder={state.type === 'combo' ? 'وجبة برجر كلاسيك' : 'كابتشينو'} onChange={(e) => set('nameAr', e.target.value)} />
+              <Input value={state.nameAr} dir="rtl" placeholder={namePlaceholderAr(state.type, food)} onChange={(e) => set('nameAr', e.target.value)} />
             </FormField>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -329,7 +349,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
             title: t('itemWizard.steps.stock'),
             description: t('itemWizard.stock.question'),
             validate: () =>
-              state.trackInventory && !item && !(Number(state.stockQuantity) > 0)
+              state.trackInventory && !item && !(state.stockQuantity.trim() !== '' && Number.isFinite(Number(state.stockQuantity)) && Number(state.stockQuantity) >= 0)
                   ? t('itemWizard.stock.needStock')
                   : null,
             content: (
@@ -372,7 +392,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
               </div>
             ),
           },
-    ...(state.type === 'product'
+    ...(state.type === 'product' && recipesOn
       ? [{
           id: 'recipe',
           title: t('itemWizard.steps.recipe'),
@@ -432,7 +452,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
             <ReviewRow label={t('catalog.form.sellingPrice')} value={money(priceH)} />
             <ReviewRow label={t('catalog.form.category')} value={categories.find((c) => c.id === state.categoryId) ? name(categories.find((c) => c.id === state.categoryId)!) : '—'} muted={!state.categoryId} />
             {state.type === 'product' && <ReviewRow label={t('catalog.form.sku')} value={state.sku || '—'} />}
-            {state.type === 'product' && (
+            {state.type === 'product' && recipesOn && (
               <ReviewRow label={t('itemWizard.steps.recipe')}
                 value={state.recipe.length ? t('itemWizard.recipe.summary', { count: String(state.recipe.length), cost: money(recipeCostH(recipeFromDraft(state.recipe), ingredients)) }) : t('itemWizard.review.noOptions')}
                 muted={state.recipe.length === 0} />
@@ -440,7 +460,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
             <ReviewRow label={t('itemWizard.steps.options')}
               value={state.groups.length ? fromDraft(state.groups, ingredients, catalog).map((g) => `${name(g)} (${g.options.length})`).join(', ') : t('itemWizard.review.noOptions')}
               muted={state.groups.length === 0} />
-            <ReviewRow label={t('itemWizard.review.kitchen')} value={state.requiresPreparation ? t('common.yes') : t('common.no')} />
+            {(food || state.requiresPreparation) && <ReviewRow label={t('itemWizard.review.kitchen')} value={state.requiresPreparation ? t('common.yes') : t('common.no')} />}
           </dl>
           )}
           {serverError && <p role="alert" className="text-sm text-danger-600 md:col-span-2">{serverError}</p>}
@@ -452,9 +472,9 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
   /* Combos: name, price and contents on one screen, no separate options step —
      three steps in all. Parts keep their own options (Large fries) anyway. */
   const flow: WizardStep[] = (() => {
-    /* Services: no "Service details" (duration, provider) and no "Options" step — a service is name, price and
-       where it shows. */
-    if (state.type === 'service') return steps.filter((x) => x.id !== 'service' && x.id !== 'options');
+    /* Services: no "Service details" (duration, provider). Options stay (NQA-10): a service has sizes and tiers too
+       (Adult / Child, Shirt / Suit, Sedan / SUV), the same as the import offers. */
+    if (state.type === 'service') return steps.filter((x) => x.id !== 'service');
     if (state.type !== 'combo') return steps;
     const details = steps.find((x) => x.id === 'details')!;
     const contents = steps.find((x) => x.id === 'contents')!;
@@ -468,10 +488,10 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
         <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <div className="space-y-3">
             <FormField label={t('catalog.form.nameEn')} required>
-              <Input value={state.nameEn} dir="ltr" autoFocus placeholder="Classic Burger Meal" onChange={(e) => set('nameEn', e.target.value)} />
+              <Input value={state.nameEn} dir="ltr" autoFocus placeholder={namePlaceholder('combo', food)} onChange={(e) => set('nameEn', e.target.value)} />
             </FormField>
             <FormField label={t('catalog.form.nameAr')} hint={t('itemWizard.details.arHint')}>
-              <Input value={state.nameAr} dir="rtl" placeholder="وجبة برجر كلاسيك" onChange={(e) => set('nameAr', e.target.value)} />
+              <Input value={state.nameAr} dir="rtl" placeholder={namePlaceholderAr('combo', food)} onChange={(e) => set('nameAr', e.target.value)} />
             </FormField>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
               <FormField label={t('itemWizard.details.mealPrice')} required>

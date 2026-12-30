@@ -35,6 +35,12 @@ export interface EndpointPerformance {
   avgDatabaseMs: number;
   failures: number;
   failurePercent: number;
+  /** NQA-25: spread and kind of failure (4xx = caller's mistake, expected; 5xx = ours). */
+  p50Ms?: number;
+  p95Ms?: number;
+  p99Ms?: number;
+  expectedFailures?: number;
+  unexpectedFailures?: number;
   rating: 'Excellent' | 'Good' | 'Acceptable' | 'Slow' | 'Critical';
   lastCalledAtUtc?: string | null;
 }
@@ -94,6 +100,11 @@ export const auditApi = {
         failures: number;
         criticalCalls: number;
         slowCalls: number;
+        p50Ms?: number;
+        p95Ms?: number;
+        p99Ms?: number;
+        expectedFailures?: number;
+        unexpectedFailures?: number;
       };
     }>('/api/audit/performance', { query });
   },

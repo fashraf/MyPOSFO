@@ -24,6 +24,18 @@ const OPS: Record<FieldType, string[]> = {
 };
 const NO_VALUE = new Set(['is_empty', 'not_empty', 'is_true', 'is_false']);
 const NUMERIC = (t?: FieldType) => t === 'money' || t === 'number';
+/** NREP-01: what "add up" may mean for a field. A price, margin or balance is never summed; an invoice number is counted. */
+const aggsFor = (f?: SourceField): string[] => {
+  switch (f?.role) {
+    case 'measure': case 'strict': return ['sum', 'avg', 'min', 'max', 'count'];
+    case 'ratio': return ['avg'];
+    case 'nonadditive': return ['avg', 'min', 'max', 'count'];
+    case 'identifier': return ['count_distinct', 'count'];
+    case 'dimension': return ['count_distinct', 'count'];
+    default: return NUMERIC(f?.type) ? ['sum', 'avg', 'min', 'max', 'count'] : ['count', 'count_distinct'];
+  }
+};
+const defaultAgg = (f?: SourceField) => aggsFor(f)[0];
 const GROUPABLE = (t?: FieldType) => t === 'text' || t === 'date' || t === 'bool';
 
 const SOURCE_ICON: Record<string, LucideIcon> = {
@@ -133,7 +145,7 @@ export default function ReportBuilderPage() {
     source,
     columns: columns.map((c) => ({
       field: c.field, label: c.label?.trim() || null,
-      agg: totals && c.field !== groupField ? c.agg || (NUMERIC(field(c.field)?.type) ? 'sum' : 'count') : null,
+      agg: totals && c.field !== groupField ? (c.agg && aggsFor(field(c.field)).includes(c.agg) ? c.agg : defaultAgg(field(c.field))) : null,
     })),
     filter: filter.items.length ? fromGroup(filter) : null,
     groupBy: totals ? [groupField] : null,
@@ -269,10 +281,10 @@ export default function ReportBuilderPage() {
                               onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
                               className="h-8 w-full rounded border border-transparent bg-transparent px-1 text-sm font-medium text-ink-900 placeholder:text-ink-800 hover:border-ink-200 focus:border-brand-500 focus:outline-none" />
                             {aggregated && (
-                              <select value={c.agg ?? (NUMERIC(f?.type) ? 'sum' : 'count')} aria-label={t('rpt.e.howToAdd')}
+                              <select value={c.agg && aggsFor(f).includes(c.agg) ? c.agg : defaultAgg(f)} aria-label={t('rpt.e.howToAdd')} data-testid={`agg-${c.field}`}
                                 onChange={(e) => setColumns(columns.map((x, j) => (j === i ? { ...x, agg: e.target.value } : x)))}
                                 className="mt-0.5 h-7 rounded border border-ink-200 bg-surface px-1 text-xs text-ink-600">
-                                {(NUMERIC(f?.type) ? ['sum', 'avg', 'min', 'max', 'count'] : ['count', 'count_distinct']).map((a) => (
+                                {aggsFor(f).map((a) => (
                                   <option key={a} value={a}>{t(`rpt.agg.${a}` as TranslationKey)}</option>
                                 ))}
                               </select>

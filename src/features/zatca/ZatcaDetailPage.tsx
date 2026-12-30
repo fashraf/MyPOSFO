@@ -134,7 +134,10 @@ function InvoicesTab({ overview, branchName, initialBranch }: { overview: ZatcaO
       </div>
 
       {!data ? <SkeletonTable rows={6} /> : data.items.length === 0 ? (
-        <EmptyState title={t('zatca2.detail.emptyTitle')} description={t('zatca2.detail.emptyBody')} />
+        /* NQA-24: an empty filter says what it means ("nothing needs attention"); "connect a branch" only when nothing was ever sent. */
+        group || debounced.trim() || branch
+          ? <EmptyState title={t(group ? (`zatca2.detail.emptyGroup.${group}` as TranslationKey) : 'zatca2.detail.emptyFilter')} description={t('zatca2.detail.emptyFilterBody')} />
+          : <EmptyState title={t('zatca2.detail.emptyTitle')} description={t('zatca2.detail.emptyBody')} />
       ) : (
         <div className="divide-y divide-ink-100 overflow-hidden rounded-2xl border border-ink-200 bg-surface" data-testid="zatca-docs">
           <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,0.7fr)_6.5rem_10rem_minmax(0,2fr)_6rem] gap-3 bg-ink-50 px-4 py-2 text-2xs font-semibold uppercase tracking-wide text-ink-500 lg:grid">

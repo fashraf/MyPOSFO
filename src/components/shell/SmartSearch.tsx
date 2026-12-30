@@ -129,6 +129,7 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
   const ar = language === 'ar';
   const { can, permissions } = useSession();
   const hiddenMenu = useHiddenMenu();
+  const food = !hiddenMenu.has('kitchen');
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -270,6 +271,7 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
 
     for (const a of HELP_ARTICLES) {
       if (a.permission && !can(a.permission)) continue;
+      if (a.food !== undefined && a.food !== food) continue;
       push({ id: `h-${a.id}`, category: 'help', icon: BookOpen, title: ar ? a.ar : a.en, article: a, run: () => setArticle(a) },
         `${a.en} ${a.ar} ${a.keywords}`, tokens.length ? -10 : 0);
     }

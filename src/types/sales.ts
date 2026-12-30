@@ -336,10 +336,58 @@ export interface CreditNote extends Timestamped {
   taxH: number;
   totalH: number;
   refundMethod: PaymentMethod;
+  /** NQA-04: how the refund was paid back when it went to more than one method (5 card + 20 cash paid, the same back).
+      Missing on single-method notes, where refundMethod carries the whole total. */
+  refunds?: RefundPart[];
   /** The restaurant session the refund was paid out in. */
   sessionId?: ID;
   issuedBy: string;
   issuedAt: string;
+}
+
+export interface RefundPart {
+  method: PaymentMethod;
+  amountH: number;
+}
+
+/** Every refund on a note, by method (older notes: the whole total by their one method). */
+export function refundParts(note: Pick<CreditNote, 'refunds' | 'refundMethod' | 'totalH'>): RefundPart[] {
+  return note.refunds && note.refunds.length > 0 ? note.refunds : [{ method: note.refundMethod, amountH: note.totalH }];
+}
+
+/** NQA-04: what is still refundable by each method the customer paid with, after earlier credit notes. */
+export function refundableByMethod(sale: Pick<Sale, 'payments'>, notes: Pick<CreditNote, 'refunds' | 'refundMethod' | 'totalH'>[]): Record<PaymentMethod, number> {
+  const left: Record<PaymentMethod, number> = { cash: 0, card: 0, credit: 0 };
+  for (const p of sale.payments) left[p.method] += p.amountH;
+  for (const n of notes) for (const r of refundParts(n)) left[r.method] = Math.max(0, left[r.method] - r.amountH);
+  return left;
+}
+
+/**
+ * NQA-04: a refund goes back the way it was paid. Each method gets its share of what is left refundable by that
+ * method (a full return of 5 card + 20 cash gives back 5 card + 20 cash); halalas left by rounding go to the largest.
+ */
+export function allocateRefund(sale: Pick<Sale, 'payments'>, notes: Pick<CreditNote, 'refunds' | 'refundMethod' | 'totalH'>[], totalH: number): RefundPart[] {
+  const left = refundableByMethod(sale, notes);
+  const methods = (Object.keys(left) as PaymentMethod[]).filter((m) => left[m] > 0);
+  const pool = methods.reduce((sum, m) => sum + left[m], 0);
+  if (totalH <= 0 || pool <= 0) return [];
+  const want = Math.min(totalH, pool);
+  const parts = methods.map((m) => ({ method: m, amountH: Math.min(left[m], Math.floor((want * left[m]) / pool)) }));
+  let rest = want - parts.reduce((sum, p) => sum + p.amountH, 0);
+  for (const p of [...parts].sort((a, b) => left[b.method] - left[a.method])) {
+    const room = left[p.method] - p.amountH;
+    const add = Math.min(room, rest);
+    p.amountH += add;
+    rest -= add;
+    if (rest === 0) break;
+  }
+  return parts.filter((p) => p.amountH > 0);
+}
+
+/** Ledger account a refund leaves from. */
+export function refundAccount(method: PaymentMethod): string {
+  return method === 'cash' ? '1000' : method === 'credit' ? '1400' : '1150';
 }
 
 /**

@@ -1,7 +1,7 @@
 import { credit, debit, ledgerService } from './ledgerService';
 import { saleLedgerLines, salesSnapshot } from './salesService';
 import { reverseLines, type JournalEntry, type JournalLine } from '@/types/finance';
-import type { CreditNote, Sale } from '@/types/sales';
+import { refundAccount, refundParts, type CreditNote, type Sale } from '@/types/sales';
 
 /*
  * WEB-01 (historical): bring the ledger in line with the documents without touching what is already posted.
@@ -27,6 +27,8 @@ export interface ReconcileItem {
   amountH: number;
   date: string;
   detail: string;
+  /** relink: the entry to point at the document. */
+  entryId?: string;
 }
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -36,16 +38,16 @@ function returnLines(note: CreditNote, sale: Sale | undefined): JournalLine[] {
     const saleLine = sale?.lines.find((candidate) => candidate.id === line.saleLineId);
     return saleLine?.kind === 'product' ? sum + (saleLine.unitCostH ?? 0) * line.quantity : sum;
   }, 0);
-  const refundAccount = note.refundMethod === 'cash' ? '1000' : note.refundMethod === 'credit' ? '1400' : '1150';
   return [
     debit('4100', note.subtotalH, 'Sales returns'),
     debit('2100', note.taxH, 'Output VAT reversed'),
-    credit(refundAccount, note.totalH, 'Refund'),
+    ...refundParts(note).map((p) => credit(refundAccount(p.method), p.amountH, 'Refund')),
     debit('1200', costH, 'Returned to inventory'),
     credit('5100', costH, 'Cost of goods returned'),
   ].filter((line) => line.debitH > 0 || line.creditH > 0);
 }
 
+const entryTotalH = (entry: JournalEntry) => entry.lines.reduce((sum, line) => sum + line.debitH, 0);
 const sumOf = (entry: JournalEntry, code: string, side: 'debitH' | 'creditH') =>
   entry.lines.filter((line) => line.accountCode === code).reduce((total, line) => total + line[side], 0);
 
@@ -60,35 +62,60 @@ async function state(): Promise<State> {
   return { entries: await ledgerService.everything(), sales, notes: creditNotes };
 }
 
-const saleEntry = (s: State, invoice: string) => s.entries.find((e) => e.kind === 'sale' && e.sourceReference === invoice && !e.reversesEntryId);
+/** An entry really is this sale's: same net and VAT, posted within 15 minutes of the sale (or linked by the sale's id). */
+const fits = (e: JournalEntry, sale: Sale) =>
+  (e.sourceId != null && e.sourceId === sale.id) ||
+  (sumOf(e, '4100', 'creditH') === sale.subtotalH && sumOf(e, '2100', 'creditH') === sale.taxH &&
+    Math.abs(new Date(e.postedAt).getTime() - new Date(sale.soldAt).getTime()) <= 15 * 60_000);
+
+/**
+ * NQA-02: which sale each sale entry really belongs to. Before 2026-12-30 a temporary till number could equal a real
+ * invoice number, and renaming it moved other sales' entries too (17 entries pointed at 8 sales). An entry counts for
+ * the sale it names only when it fits that sale; otherwise it is matched to the sale it does fit.
+ */
+function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entry: JournalEntry; sale: Sale }[]; strays: JournalEntry[] } {
+  const own = new Map<string, JournalEntry>();
+  const loose: JournalEntry[] = [];
+  const byNumber = new Map(s.sales.map((x) => [x.invoiceNumber, x]));
+  const saleEntries = s.entries.filter((e) => e.kind === 'sale' && !e.reversesEntryId)
+    .sort((a, b) => a.postedAt.localeCompare(b.postedAt));
+  for (const e of saleEntries) {
+    const named = byNumber.get(e.sourceReference);
+    if (named && !own.has(named.invoiceNumber) && fits(e, named)) own.set(named.invoiceNumber, e);
+    else loose.push(e);
+  }
+  const moves: { entry: JournalEntry; sale: Sale }[] = [];
+  const strays: JournalEntry[] = [];
+  for (const e of loose) {
+    const sale = s.sales.find((x) => !own.has(x.invoiceNumber) && fits(e, x));
+    if (sale) { own.set(sale.invoiceNumber, e); if (e.sourceReference !== sale.invoiceNumber || e.sourceId !== sale.id) moves.push({ entry: e, sale }); }
+    else if (byNumber.has(e.sourceReference)) strays.push(e);
+  }
+  return { own, moves, strays };
+}
+
+const saleEntry = (s: State, invoice: string) => matchEntries(s).own.get(invoice);
 const voidEntry = (s: State, invoice: string) => s.entries.find((e) => e.kind === 'void' && e.sourceReference === invoice);
 const returnEntry = (s: State, note: CreditNote) =>
   s.entries.find((e) => e.kind === 'return' && (e.sourceReference === note.noteNumber || e.description.includes(`Return ${note.noteNumber}`) || e.description.includes(`return ${note.noteNumber}`)));
-
-/** A sale entry posted under a temporary number that matches this sale exactly (amounts, VAT, within 15 minutes). */
-function orphanFor(s: State, sale: Sale, taken: Set<string>): JournalEntry | undefined {
-  const invoices = new Set(s.sales.map((x) => x.invoiceNumber));
-  return s.entries.find((e) =>
-    e.kind === 'sale' && !e.reversesEntryId && !invoices.has(e.sourceReference) && !taken.has(e.id) &&
-    sumOf(e, '4100', 'creditH') === sale.subtotalH && sumOf(e, '2100', 'creditH') === sale.taxH &&
-    Math.abs(new Date(e.postedAt).getTime() - new Date(sale.soldAt).getTime()) <= 15 * 60_000);
-}
 
 /** What reconciling would do, without doing it. */
 export async function planLedgerReconcile(): Promise<ReconcileItem[]> {
   const s = await state();
   const items: ReconcileItem[] = [];
-  const taken = new Set<string>();
-  const posted = new Set<string>();
+  const { own, moves, strays } = matchEntries(s);
+  const posted = new Set(own.keys());
+  for (const { entry, sale } of moves) {
+    items.push({ kind: 'relink', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, entryId: entry.id,
+      detail: `${entry.reference} was linked to ${entry.sourceReference}; its amounts and time are those of invoice ${sale.invoiceNumber}` });
+  }
+  for (const entry of strays) {
+    items.push({ kind: 'missing', document: entry.sourceReference, amountH: entryTotalH(entry), date: entry.postedAt,
+      detail: `${entry.reference} names invoice ${entry.sourceReference} but its amounts or time do not match it: review it (nothing is changed)` });
+  }
   for (const sale of s.sales) {
-    if (saleEntry(s, sale.invoiceNumber)) { posted.add(sale.invoiceNumber); continue; }
-    const orphan = orphanFor(s, sale, taken);
-    if (orphan) {
-      taken.add(orphan.id); posted.add(sale.invoiceNumber);
-      items.push({ kind: 'relink', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, detail: `${orphan.reference} was posted as ${orphan.sourceReference}` });
-    } else if (sale.status !== 'voided') {
-      items.push({ kind: 'missing', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, detail: 'No entry of its own (may be in a summary entry): reported, not posted' });
-    }
+    if (posted.has(sale.invoiceNumber) || sale.status === 'voided') continue;
+    items.push({ kind: 'missing', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, detail: 'No entry of its own (may be in a summary entry): reported, not posted' });
   }
   for (const sale of s.sales) {
     if (sale.status === 'voided' && posted.has(sale.invoiceNumber) && !voidEntry(s, sale.invoiceNumber)) {
@@ -117,10 +144,9 @@ export async function applyLedgerReconcile(actor: string): Promise<ReconcileItem
     const s = await state();
     if (item.kind === 'relink') {
       const sale = s.sales.find((x) => x.invoiceNumber === item.document);
-      if (!sale || saleEntry(s, sale.invoiceNumber)) continue;
-      const orphan = orphanFor(s, sale, new Set());
-      if (!orphan) continue;
-      ledgerService.relabel('sale', orphan.sourceReference, sale.invoiceNumber);
+      const move = sale && matchEntries(s).moves.find((m) => m.entry.id === item.entryId && m.sale.id === sale.id);
+      if (!sale || !move) continue;
+      ledgerService.relink(move.entry.id, sale.invoiceNumber, sale.id, move.entry.sourceReference);
       done.push(item);
     } else if (item.kind === 'void') {
       const sale = s.sales.find((x) => x.invoiceNumber === item.document);

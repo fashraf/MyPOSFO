@@ -173,6 +173,9 @@ export interface JournalEntry extends Timestamped {
   kind: TransactionKind;
   /** The document this came from — an invoice number, a receipt number. */
   sourceReference: string;
+  /** NQA-02: the document's own id (the sale or credit note id), which never changes and never repeats; the number in
+      sourceReference is only for people. Missing on entries posted before 2026-12-30. */
+  sourceId?: ID | null;
   description: string;
   postedAt: string;
   lines: JournalLine[];

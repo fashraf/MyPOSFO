@@ -195,11 +195,13 @@ export default function RestaurantDashboardPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {summary.byMethod.map((m) => (
                   <div key={m.method} className="rounded-xl border border-ink-100 p-3">
-                    <div className="text-xs text-ink-500">{r(`method.${m.method}`)} · {r('countOrders', { n: m.count })}</div>
+                    <div className="text-xs text-ink-500">{r(`method.${m.method}`)} · {r('countPayments', { n: m.count })}</div>
                     <div className="text-lg font-semibold tabular-nums">{money(m.amountH)}</div>
                   </div>
                 ))}
               </div>
+              {/* NQA-15: tenders are payments, not orders — a split bill is one invoice paid two ways. */}
+              <p className="mt-2 text-xs text-ink-500" data-testid="tender-note">{r('paymentsVsInvoices', { invoices: summary.completed, payments: summary.byMethod.reduce((n, m) => n + m.count, 0) })}</p>
             </Panel>
           )}
 

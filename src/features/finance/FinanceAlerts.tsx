@@ -79,7 +79,9 @@ export function FinanceAlerts({ className }: { className?: string }) {
       lastMonth.setMonth(lastMonth.getMonth() - 1);
       const period = lastMonth.toISOString().slice(0, 7);
 
-      if (!runs.data.some((run) => run.period === period && run.status === 'paid')) {
+      /* NQA-23: only once payroll is in use (a first run exists at or before that month). */
+      const inUse = runs.data.some((run) => run.period <= period);
+      if (inUse && !runs.data.some((run) => run.period === period && run.status === 'paid')) {
         found.push({
           id: 'payroll',
           tone: 'warning',

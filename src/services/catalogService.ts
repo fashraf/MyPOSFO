@@ -45,6 +45,19 @@ import {
  * snapshot on sign-in, persisted after every write, reseeded on reset.
  */
 let items: CatalogItem[] = [];
+
+/** Why an item is history and cannot be removed (sold, stock moved…); other services register their check (NQA-07). */
+export type ItemUse = 'sold' | 'stock' | 'bundle';
+const useChecks: ((id: string) => ItemUse | null)[] = [];
+export function registerItemUse(check: (id: string) => ItemUse | null): void {
+  useChecks.push(check);
+}
+export class ItemInUseError extends Error {
+  constructor(readonly use: ItemUse) {
+    super(`item_in_use:${use}`);
+    this.name = 'ItemInUseError';
+  }
+}
 let categories: Category[] = [];
 let staff: StaffMember[] = [];
 
@@ -159,7 +172,12 @@ function validate(input: CatalogItemInput): void {
   }
 
   if (input.kind === 'product') {
-    /* SKU is optional: many restaurants never use one. */
+    /* SKU is optional, but a SKU names one item (NQA-22): a code another item uses is refused (unchanged codes on an
+       edit are left alone, see update). */
+    const sku = input.sku?.trim().toLowerCase();
+    if (sku && items.some((item) => isProduct(item) && item.sku.trim().toLowerCase() === sku)) {
+      errors.sku = ['Another item already uses this SKU. Give each item its own code.'];
+    }
 
     const barcode = input.barcode?.trim();
     if (barcode) {
@@ -227,7 +245,9 @@ const mockCatalogService = {
 
     let result = viewItems().filter((item) => {
       if (kind && kind !== 'all' && item.kind !== kind) return false;
-      if (categoryId && categoryId !== 'all' && item.categoryId !== categoryId) return false;
+      /* NQA-22: "none" lists items with no category, so they can be found and sorted. */
+      if (categoryId === 'none') { if (item.categoryId) return false; }
+      else if (categoryId && categoryId !== 'all' && item.categoryId !== categoryId) return false;
       if (status && status !== 'all' && item.status !== status) return false;
       if (stockLevel && stockLevel !== 'all' && stockLevelOf(item) !== stockLevel) return false;
       if (feature === 'combo' && !item.combo) return false;
@@ -268,7 +288,9 @@ const mockCatalogService = {
     if (!existing) throw notFound('Catalog item', id);
 
     /* Exclude self from the barcode uniqueness check. */
-    const others = items.filter((candidate) => candidate.id !== id);
+    /* An old duplicate SKU that is not being changed does not block the edit. */
+    const keepSku = isProduct(existing) && (input.sku ?? '').trim().toLowerCase() === existing.sku.trim().toLowerCase();
+    const others = items.filter((candidate) => candidate.id !== id && !(keepSku && isProduct(candidate) && candidate.sku.trim().toLowerCase() === existing.sku.trim().toLowerCase()));
     const previous = items;
     items = others;
     try {
@@ -300,6 +322,21 @@ const mockCatalogService = {
     const updated = { ...existing, status: 'inactive' as const, showOnPos: false, updatedAt: timestamp() };
     items = items.map((candidate) => (candidate.id === id ? updated : candidate));
     return updated;
+  },
+
+  /**
+   * NQA-07: remove an item that was never used (a test or a mistake). Anything sold, with stock history or inside a
+   * bundle is history and is refused with the reason; it can only be deactivated.
+   */
+  async remove(id: string): Promise<void> {
+    await delay(200);
+    const existing = items.find((candidate) => candidate.id === id);
+    if (!existing) throw notFound('Catalog item', id);
+    const inBundle = items.some((other) => other.id !== id && other.combo?.slots.some((s) => s.defaultItemId === id || s.choices.some((c) => c.itemId === id)));
+    const use = useChecks.map((check) => check(id)).find(Boolean) ?? (inBundle ? 'bundle' : null);
+    if (use) throw new ItemInUseError(use);
+    items = items.filter((candidate) => candidate.id !== id);
+    delete branchStock[id];
   },
 
   async activate(id: string): Promise<CatalogItem> {

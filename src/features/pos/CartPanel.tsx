@@ -135,6 +135,7 @@ export function CartPanel({
                       cart.setQuantity(line.id, Number(event.target.value) || 0)
                     }
                     aria-label={nameOf(line)}
+                    data-testid={`cart-qty-${line.itemId}`}
                     className="numeric h-6 w-9 border-x border-ink-200 bg-surface text-center text-xs text-ink-900 outline-none focus:bg-brand-50/50 touch:h-11 touch:w-11 touch:text-md max-sm:h-11 max-sm:w-11 max-sm:text-md [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
 
@@ -142,6 +143,7 @@ export function CartPanel({
                     type="button"
                     onClick={() => cart.increment(line.id)}
                     aria-label={t('pos.cart.increase')}
+                    data-testid={`cart-inc-${line.itemId}`}
                     className="flex h-6 w-6 items-center justify-center rounded-e text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 active:bg-ink-200 touch:h-11 touch:w-11 max-sm:h-11 max-sm:w-11"
                   >
                     <Plus aria-hidden className="h-3 w-3 touch:h-4 touch:w-4" />

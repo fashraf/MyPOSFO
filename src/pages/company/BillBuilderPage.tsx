@@ -81,7 +81,8 @@ export default function BillBuilderPage({ mode }: { mode: 'create' | 'edit' }) {
     if (!template) return;
     setSaving(true);
 
-    const { id: _id, createdAt: _c, updatedAt: _u, ...input } = template;
+    const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = template;
+    const input = rest.audience === 'customer' ? { ...rest, showZatcaQr: true, showVatNumber: true } : rest;
     const result = await safeCall(() =>
       mode === 'edit' && id
         ? billTemplateService.update(id, input)
@@ -101,16 +102,24 @@ export default function BillBuilderPage({ mode }: { mode: 'create' | 'edit' }) {
   if (loading || !template || !company) return <LoadingState className="py-20" />;
 
   /** A labelled on/off row — the builder is mostly these. */
-  const toggle = (key: keyof BillTemplate, label: string, description?: string) => (
-    <div className="rounded-md border border-ink-200 px-3 py-2">
-      <Switch
-        checked={Boolean(template[key])}
-        onCheckedChange={(checked) => set(key, checked as never)}
-        label={label}
-        description={description}
-      />
-    </div>
-  );
+  /* NQA-19: on a customer bill the ZATCA QR code and the VAT number are required on every simplified tax invoice,
+     so they cannot be switched off there (kitchen and group slips are not tax invoices and stay free). */
+  const fiscal = template.audience === 'customer';
+  const FISCAL_KEYS: (keyof BillTemplate)[] = ['showZatcaQr', 'showVatNumber'];
+  const toggle = (key: keyof BillTemplate, label: string, description?: string) => {
+    const locked = fiscal && FISCAL_KEYS.includes(key);
+    return (
+      <div className="rounded-md border border-ink-200 px-3 py-2" data-testid={`bill-toggle-${String(key)}`}>
+        <Switch
+          checked={locked ? true : Boolean(template[key])}
+          onCheckedChange={(checked) => set(key, checked as never)}
+          disabled={locked}
+          label={label}
+          description={locked ? t('bill.fiscalLocked') : description}
+        />
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">

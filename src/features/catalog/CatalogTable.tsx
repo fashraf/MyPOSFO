@@ -1,4 +1,4 @@
-import { Box, MoreHorizontal, Pencil, Power, PowerOff, Wrench } from 'lucide-react';
+import { Box, MoreHorizontal, Pencil, Power, PowerOff, Trash2, Wrench } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -19,7 +19,9 @@ import {
 import { cn } from '@/lib/cn';
 import { formatNumber, formatPercent } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
-import { isProduct, isService, marginOf, stockLevelOf } from '@/types/catalog';
+import { isCombo, isProduct, isService, marginOf, stockLevelOf } from '@/types/catalog';
+import { useFoodService } from '@/services/menuConfigService';
+import type { TranslationKey } from '@/i18n';
 import type { CatalogItem, Category, StockLevel } from '@/types/catalog';
 import type { BadgeTone } from '@/components/ui';
 
@@ -47,7 +49,16 @@ export interface CatalogTableProps {
   onRetry: () => void;
   onEdit: (item: CatalogItem) => void;
   onToggleStatus: (item: CatalogItem) => void;
+  /** NQA-07: shown to people with Products & Services → Delete; the server refuses anything that is history. */
+  onDelete?: (item: CatalogItem) => void;
   onCreate: () => void;
+}
+
+/** "Combo meal" in food service, "Bundle" elsewhere, and "products + services" when it mixes both kinds. */
+function bundleKindLabel(item: CatalogItem, known: CatalogItem[], food: boolean, t: (k: TranslationKey) => string): string {
+  const kinds = new Set((item.combo?.slots ?? []).map((s) => known.find((k) => k.id === s.defaultItemId)?.kind).filter(Boolean));
+  if (kinds.size > 1) return t('bundle.kindMixed');
+  return food ? t('bundle.kindCombo') : t('bundle.kindBundle');
 }
 
 export function CatalogTable({
@@ -59,10 +70,12 @@ export function CatalogTable({
   onRetry,
   onEdit,
   onToggleStatus,
+  onDelete,
   onCreate,
 }: CatalogTableProps) {
   const { t } = useTranslation();
   const { language } = useI18n();
+  const food = useFoodService();
 
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
@@ -158,8 +171,9 @@ export function CatalogTable({
                   </TableCell>
 
                   <TableCell className="hidden xl:table-cell">
-                    <Badge tone={isProduct(item) ? 'info' : 'brand'}>
-                      {t(`catalog.kind.${item.kind}`)}
+                    {/* NQA-06: a bundle is shown as one, with what it is made of; never as a plain product. */}
+                    <Badge tone={isCombo(item) ? 'warning' : isProduct(item) ? 'info' : 'brand'} data-testid={`kind-${item.id}`}>
+                      {isCombo(item) ? bundleKindLabel(item, items, food, t) : t(`catalog.kind.${item.kind}`)}
                     </Badge>
                   </TableCell>
 
@@ -234,6 +248,13 @@ export function CatalogTable({
                             separated: true,
                             onSelect: () => onToggleStatus(item),
                           },
+                          ...(onDelete ? [{
+                            key: 'delete',
+                            label: t('catalog.actions.delete'),
+                            icon: <Trash2 />,
+                            destructive: true,
+                            onSelect: () => onDelete(item),
+                          }] : []),
                         ]}
                       />
                     </div>

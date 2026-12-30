@@ -13,7 +13,7 @@ import { syncSessions } from './hybrid/serverCore';
 import { kitchenService } from './kitchenService';
 import { salesSnapshot } from './salesService';
 import type { PermissionKey } from '@/types/permissions';
-import type { CreditNote, Sale } from '@/types/sales';
+import { refundParts, type CreditNote, type Sale } from '@/types/sales';
 import {
   businessDateOf,
   expectedCash,
@@ -330,7 +330,7 @@ async function computeSummary(s: RestaurantSession): Promise<SessionSummary> {
       }
     }
   }
-  for (const note of notes) bucket(note.refundMethod).refundsH += note.totalH;
+  for (const note of notes) for (const part of refundParts(note)) bucket(part.method).refundsH += part.amountH;
   for (const sale of lateVoids) {
     for (const payment of sale.payments) bucket(payment.method).refundsH += payment.amountH;
   }

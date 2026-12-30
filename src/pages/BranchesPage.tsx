@@ -6,6 +6,7 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/contexts/ToastContext';
 import { branchService } from '@/services/userService';
+import { deviceService } from '@/services/deviceService';
 import { useDataVersion } from '@/services/dataVersion';
 import type { BranchRow, SaveBranchBody } from '@/services/api';
 
@@ -23,12 +24,19 @@ export default function BranchesPage() {
   const version = useDataVersion('branches');
 
   const [branches, setBranches] = useState<BranchRow[]>([]);
+  const [deviceCounts, setDeviceCounts] = useState<Record<string, { registered: number; waiting: number }>>({});
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<BranchRow | 'new' | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setBranches(await branchService.manage());
+      const [rows, devices] = await Promise.all([branchService.manage(), deviceService.list().catch(() => [])]);
+      /* NQA-23: count the devices actually set up for each branch, registered and waiting apart. */
+      setDeviceCounts(Object.fromEntries(rows.map((b) => {
+        const mine = devices.filter((d) => String(d.branchId) === String(b.branchId));
+        return [b.branchId, { registered: mine.filter((d) => d.isRegistered).length, waiting: mine.filter((d) => !d.isRegistered).length }];
+      })));
+      setBranches(rows);
     } catch (caught) {
       showError(t('branchesPage.couldNotLoadBranches2'), (caught as Error).message);
     } finally {
@@ -85,11 +93,12 @@ export default function BranchesPage() {
               <div className="flex items-center gap-4 border-t border-ink-100 pt-3 text-xs text-ink-500">
                 <span className="flex items-center gap-1">
                   <Users className="h-3.5 w-3.5" aria-hidden />
-                  {branch.staffCount} staff
+                  {t('branchesPage.staffCount', { n: branch.staffCount })}
                 </span>
                 <span className="flex items-center gap-1">
                   <Smartphone className="h-3.5 w-3.5" aria-hidden />
-                  {branch.deviceCount} devices
+                  {t('branchesPage.deviceCount', { n: deviceCounts[branch.branchId]?.registered ?? branch.deviceCount })}
+                  {(deviceCounts[branch.branchId]?.waiting ?? 0) > 0 && ` · ${t('branchesPage.deviceWaiting', { n: deviceCounts[branch.branchId]!.waiting })}`}
                 </span>
                 {/* Nobody can select this branch. Worth saying rather than
                     leaving someone to wonder why it never appears. */}

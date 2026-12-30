@@ -142,7 +142,8 @@ export default function RolesPage() {
                     </TableCell>
 
                     <TableCell numeric className="text-ink-500">
-                      {formatNumber(role.permissions.length, { language })} /{' '}
+                      {/* NQA-17: the owner holds every permission, including ones added after the role was made. */}
+                      {formatNumber(role.kind === 'owner' ? PERMISSIONS.length : role.permissions.length, { language })} /{' '}
                       {formatNumber(PERMISSIONS.length, { language })}
                     </TableCell>
 

@@ -6,6 +6,7 @@ import type { Sale } from '@/types/sales';
 import {
   pushChangedTickets,
   saveCatalogItem,
+  removeCatalogItem,
   saveCategory,
   serverBacked,
   stockMoves,
@@ -156,7 +157,7 @@ export function hybridSales<T extends AnyService>(base: T): T {
           () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
           /* Where the order was taken (web or app, which device and versions) travels with it. */
           (local) => api.post<Sale>('/api/sales', { sale: { ...local, source: deviceSource() }, idempotencyKey: key, stockMovements: stockMoves(local.lines) })
-            .then((server) => { ledgerService.relabel('sale', local.invoiceNumber, server?.invoiceNumber); return server; }),
+            .then((server) => { ledgerService.relabel('sale', local.invoiceNumber, server?.invoiceNumber, local.id, server?.id); return server; }),
           async () => {
             await Promise.all([syncSales(true), syncSessions(true)]);
             void syncCatalog(true).catch(() => undefined);
@@ -200,7 +201,7 @@ export function hybridReturns<T extends AnyService>(base: T): T {
       return serverBacked(
         () => base.issue(input),
         (local: any) => api.post<any>(`/api/sales/${encodeURIComponent(input.saleId)}/returns`, { note: local, idempotencyKey: key })
-          .then((server: any) => { ledgerService.relabel('return', local?.noteNumber, server?.noteNumber ?? server?.note?.noteNumber); return server; }),
+          .then((server: any) => { ledgerService.relabel('return', local?.noteNumber, server?.noteNumber ?? server?.note?.noteNumber, local?.id, server?.id ?? server?.note?.id); return server; }),
         async () => {
           await syncSales(true);
           void syncCatalog(true).catch(() => undefined);
@@ -225,6 +226,13 @@ export function hybridCatalog<T extends AnyService>(base: T): T {
     update: write('update'),
     activate: write('activate'),
     deactivate: write('deactivate'),
+    /* NQA-07: the server decides (it knows every invoice and stock movement), then the local copy follows. */
+    async remove(id: string): Promise<void> {
+      await syncCatalog();
+      if (/^\d+$/.test(id)) await removeCatalogItem(id);
+      await (base.remove as (x: string) => Promise<void>)(id).catch(() => undefined);
+      await syncCatalog(true);
+    },
     setCost: write('setCost'),
     /* adjustStock is NOT pushed: during a sale the local inventory step calls it, and pushing that local figure
        overwrote the server's stock (60 became -1). Sales move stock on the server, inside the sale transaction; the

@@ -175,7 +175,7 @@ export function ScheduleDialog({ open, onClose, target, existing, periods, timeZ
           <DatePicker value={endsOn} onChange={setEndsOn} min={startsOn || undefined} />
         </FormField>
         <FormField label={t('rpt.sch.format')}>
-          <Select value={format} onChange={(v) => setFormat(v as ReportFormat)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'xlsx', label: 'Excel (.xlsx)' }]} />
+          <Select value={format} onChange={(v) => setFormat(v as ReportFormat)} options={[{ value: 'pdf', label: 'PDF' }, { value: 'xlsx', label: 'Excel (.xlsx)' }, { value: 'csv', label: 'CSV' }]} />
         </FormField>
         <FormField label={t('rpt.sch.recipients')} hint={t('rpt.sch.recipientsHint')} className="sm:col-span-2" error={invalid ? t('rpt.sch.badEmail', { email: invalid }) : undefined}>
           <Textarea rows={3} value={recipients} onChange={(e) => setRecipients(e.target.value)} placeholder="owner@business.sa" data-testid="schedule-recipients" dir="ltr" />

@@ -85,6 +85,12 @@ export async function rowsBatch(doc: ImportDoc, branchId: string | null, importT
   return api.post<Batch>(`${BASE}/batches`, { branchId, importType, method, document: doc, fileName });
 }
 
+/** Throw away a draft that will not be imported. */
+export async function discardBatch(batchId: string): Promise<void> {
+  if (MOCK) return; /* the offline demo keeps no import history */
+  await api.post(`${BASE}/batches/${encodeURIComponent(batchId)}/cancel`, {});
+}
+
 export async function confirmBatch(batchId: string, body: { requestId: string; requiresPreparation: boolean; document: ImportDoc }): Promise<ImportResult> {
   if (MOCK || batchId.startsWith('local')) return applyLocally(batchId, body.document, body.requiresPreparation);
   return api.post<ImportResult>(`${BASE}/batches/${batchId}/confirm`, body);

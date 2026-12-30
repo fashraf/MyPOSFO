@@ -95,3 +95,20 @@ export function useCheckoutRules(): CheckoutRules {
 export function checkoutRules(): CheckoutRules {
   return rules;
 }
+
+/**
+ * Food service: the kitchen screen is part of this business (restaurants, cafés, or a type that switched it on).
+ * Elsewhere (salon, retail, laundry…) bundles are "packages", nothing goes to a kitchen, and food examples are not used.
+ */
+export function isFoodService(): boolean {
+  return !hidden.has('kitchen');
+}
+
+export function useFoodService(): boolean {
+  return !useHiddenMenu().has('kitchen');
+}
+
+/** Recipes and ingredients are offered only where the Ingredients page is part of the menu (NQA-10). */
+export function useIngredientsOn(): boolean {
+  return !useHiddenMenu().has('ingredients');
+}

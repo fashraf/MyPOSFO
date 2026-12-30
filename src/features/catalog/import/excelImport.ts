@@ -116,17 +116,29 @@ export async function readSpreadsheet(file: File): Promise<string[][]> {
 }
 
 /** The template: one sheet with the headers in English and Arabic and two example rows to replace. */
-export async function downloadTemplate(language: 'en' | 'ar'): Promise<void> {
+/** NQA-09: service businesses get service examples ("service" type, no stock), not coffee. */
+const SERVICE_SAMPLES: Partial<Record<Col, string[]>> = {
+  categoryEn: ['Hair', 'Hair', 'Products'], categoryAr: ['الشعر', 'الشعر', 'منتجات'],
+  nameEn: ['Haircut', 'Haircut', 'Beard oil 50 ml'], nameAr: ['قص شعر', 'قص شعر', 'زيت لحية 50 مل'],
+  variantEn: ['Adult', 'Child', ''], variantAr: ['بالغ', 'طفل', ''],
+  kind: ['service', 'service', 'product'], price: ['40', '25', '39'], cost: ['', '', '18'],
+  sku: ['', '', 'OIL-50'], barcode: ['', '', '6281234567891'], stock: ['', '', '20'], description: ['Wash and cut', 'Under 12', ''],
+};
+
+export async function downloadTemplate(language: 'en' | 'ar', importType: 'product' | 'service' = 'product'): Promise<void> {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(language === 'ar' ? 'الأصناف' : 'Items', { views: [{ state: 'frozen', ySplit: 1, rightToLeft: language === 'ar' }] });
   ws.columns = TEMPLATE_COLUMNS.map((c) => ({ header: c.en, key: c.col, width: Math.max(14, c.en.length + 6) }));
-  TEMPLATE_COLUMNS[0].sample.forEach((_, i) => ws.addRow(Object.fromEntries(TEMPLATE_COLUMNS.map((c) => [c.col, c.sample[i]]))));
+  const sample = (c: (typeof TEMPLATE_COLUMNS)[number]) => (importType === 'service' ? SERVICE_SAMPLES[c.col] ?? c.sample.map(() => '') : c.sample);
+  TEMPLATE_COLUMNS[0].sample.forEach((_, i) => ws.addRow(Object.fromEntries(TEMPLATE_COLUMNS.map((c) => [c.col, sample(c)[i]]))));
   ws.getRow(1).font = { bold: true };
   const notes = wb.addWorksheet(language === 'ar' ? 'تعليمات' : 'How to fill');
   [
     ['Name (EN) or Name (AR) is required; fill both if you can. / الاسم مطلوب بلغة واحدة على الأقل.'],
-    ['Type: "menu item" (dishes, services, no stock) or "product" (stock items). / النوع: صنف قائمة أو منتج.'],
+    [importType === 'service'
+      ? 'Type: "service" (work or time you sell, no stock) or "product" (stock items). / النوع: خدمة أو منتج.'
+      : 'Type: "menu item" (dishes, drinks, no stock) or "product" (stock items). / النوع: صنف قائمة أو منتج.'],
     ['Price in SAR, numbers only. / السعر بالريال، أرقام فقط.'],
     ['Sizes or options (Small/Large, Shirt/Suit, Sedan/SUV): one row per option with the same name; the item gets one option per row. / الأحجام أو الخيارات: صف لكل خيار بنفس الاسم.'],
     ['SKU / barcode: used to recognise items you already have. / الرمز والباركود للتعرف على الأصناف الموجودة.'],
@@ -135,6 +147,6 @@ export async function downloadTemplate(language: 'en' | 'ar'): Promise<void> {
   notes.getColumn(1).width = 110;
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  const a = document.createElement('a'); a.href = url; a.download = 'nazad-items-template.xlsx'; a.click();
+  const a = document.createElement('a'); a.href = url; a.download = importType === 'service' ? 'nazad-services-template.xlsx' : 'nazad-items-template.xlsx'; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

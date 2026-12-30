@@ -19,8 +19,12 @@ import type {
   Sale,
   SaleLine,
   SalePayment,
+  RefundPart,
 } from '@/types/sales';
 import {
+  refundAccount,
+  refundableByMethod,
+  refundParts,
   buildStatement,
   computeReturnTotals,
   computeTotals,
@@ -31,7 +35,8 @@ import { HttpError } from './http';
 import { inventoryService } from './inventoryService';
 import { kitchenService } from './kitchenService';
 import { ingredientService } from './ingredientService';
-import { catalogService } from './catalogService';
+import { catalogService, registerItemUse } from './catalogService';
+import { phoneOk } from '@/lib/validation';
 import { credit, debit, ledgerService } from './ledgerService';
 import { reverseLines, type JournalLine } from '@/types/finance';
 import { commissionService } from './payrollService';
@@ -94,6 +99,8 @@ function saleInScope(sale: Sale, branchId?: string | null): boolean {
 export function salesSnapshot(): { sales: Sale[]; creditNotes: CreditNote[] } {
   return { sales, creditNotes };
 }
+
+registerItemUse((id) => (sales.some((s) => s.lines.some((l) => l.itemId === id)) ? 'sold' : null));
 
 registerSlice('sales', {
   capture: () => ({
@@ -431,6 +438,7 @@ const baseSalesService = {
     await ledgerService.post({
       kind: 'sale',
       sourceReference: sale.invoiceNumber,
+      sourceId: sale.id,
       description: `Sale ${sale.invoiceNumber}`,
       actor: input.cashierName,
       branchId: input.branchId ?? null,
@@ -715,6 +723,7 @@ const baseSalesService = {
       await ledgerService.post({
         kind: 'void',
         sourceReference: sale.invoiceNumber,
+        sourceId: sale.id,
         description: `Cancel sale ${sale.invoiceNumber}${reason.trim() ? ` — ${reason.trim()}` : ''}`,
         actor,
         branchId: sale.branchId ?? null,
@@ -1054,7 +1063,30 @@ export interface ReturnInput {
   reason: ReturnReason;
   note: string;
   refundMethod: PaymentMethod;
+  /** NQA-04: split refund (as paid). When missing, the whole total goes back by refundMethod. */
+  refunds?: RefundPart[];
   issuedBy: string;
+}
+
+/**
+ * NQA-04: checks a refund before any credit note exists: something to refund, the parts add up to the total, and no
+ * method gets back more than was paid with it (after earlier notes). Returns the parts to record.
+ */
+export function checkRefund(sale: Sale, notes: CreditNote[], totalH: number, input: { refundMethod: PaymentMethod; refunds?: RefundPart[] }): RefundPart[] {
+  if (totalH <= 0) throw new HttpError({ status: 422, code: 'nothing_to_refund', message: 'Choose at least one item to return.' });
+  const parts = (input.refunds && input.refunds.length > 0 ? input.refunds : [{ method: input.refundMethod, amountH: totalH }])
+    .filter((p) => p.amountH > 0);
+  const sum = parts.reduce((s, p) => s + p.amountH, 0);
+  if (sum !== totalH) {
+    throw new HttpError({ status: 422, code: 'refund_mismatch', message: `The refund parts add up to ${(sum / 100).toFixed(2)}, not the ${(totalH / 100).toFixed(2)} being returned.` });
+  }
+  const left = refundableByMethod(sale, notes);
+  for (const p of parts) {
+    if (p.amountH > left[p.method]) {
+      throw new HttpError({ status: 422, code: 'refund_over_method', message: `Only ${(left[p.method] / 100).toFixed(2)} was paid by ${p.method} and not yet refunded.` });
+    }
+  }
+  return parts;
 }
 
 const baseReturnsService = {
@@ -1141,10 +1173,12 @@ const baseReturnsService = {
     }
 
     const totals = computeReturnTotals(lines, sale);
+    const parts = checkRefund(sale, creditNotes.filter((n) => n.saleId === sale.id), totals.totalH, input);
     const now = timestamp();
     creditNoteSequence += 1;
 
-    if (input.refundMethod === 'cash') requireOpenSession(sale.branchId);
+    if (parts.some((p) => p.method === 'cash')) requireOpenSession(sale.branchId);
+    const primary = [...parts].sort((a, b) => b.amountH - a.amountH)[0]!.method;
 
     const note: CreditNote = {
       id: nextId('crn'),
@@ -1157,7 +1191,8 @@ const baseReturnsService = {
       subtotalH: totals.subtotalH,
       taxH: totals.taxH,
       totalH: totals.totalH,
-      refundMethod: input.refundMethod,
+      refundMethod: primary,
+      ...(parts.length > 1 ? { refunds: parts } : {}),
       sessionId: openSessionSync(sale.branchId)?.id,
       issuedBy: input.issuedBy,
       issuedAt: now,
@@ -1198,17 +1233,17 @@ const baseReturnsService = {
       const saleLine = sale.lines.find((candidate) => candidate.id === line.saleLineId);
       return saleLine?.kind === 'product' ? sum + (saleLine.unitCostH ?? 0) * line.quantity : sum;
     }, 0);
-    const refundAccount = input.refundMethod === 'cash' ? '1000' : input.refundMethod === 'credit' ? '1400' : '1150';
     await ledgerService.post({
       kind: 'return',
       sourceReference: note.noteNumber,
+      sourceId: note.id,
       description: `Return ${note.noteNumber} on invoice ${sale.invoiceNumber}`,
       actor: input.issuedBy,
       branchId: sale.branchId ?? null,
       lines: [
         debit('4100', note.subtotalH, 'Sales returns'),
         debit('2100', note.taxH, 'Output VAT reversed'),
-        credit(refundAccount, note.totalH, 'Refund'),
+        ...parts.map((p) => credit(refundAccount(p.method), p.amountH, 'Refund')),
         debit('1200', returnedCostH, 'Returned to inventory'),
         credit('5100', returnedCostH, 'Cost of goods returned'),
       ],
@@ -1216,10 +1251,11 @@ const baseReturnsService = {
     invalidate('sales', 'inventory', 'cash', 'sessions', 'ledger');
 
     /* A refund on a credit sale reduces what the customer owes. */
-    if (input.refundMethod === 'credit' && sale.customerId) {
+    const creditBackH = parts.filter((p) => p.method === 'credit').reduce((sum, p) => sum + p.amountH, 0);
+    if (creditBackH > 0 && sale.customerId) {
       customers = customers.map((customer) =>
         customer.id === sale.customerId
-          ? { ...customer, balanceH: customer.balanceH - note.totalH, updatedAt: now }
+          ? { ...customer, balanceH: customer.balanceH - creditBackH, updatedAt: now }
           : customer,
       );
     }
@@ -1282,8 +1318,9 @@ function ledgerH(id: string): number {
   }
   for (const payment of paymentsStore) if (payment.customerId === id) total -= payment.amountH;
   for (const note of creditNotes) {
-    if (note.refundMethod !== 'credit') continue;
-    if (sales.find((sale) => sale.id === note.saleId)?.customerId === id) total -= note.totalH;
+    const back = refundParts(note).filter((p) => p.method === 'credit').reduce((sum, p) => sum + p.amountH, 0);
+    if (back === 0) continue;
+    if (sales.find((sale) => sale.id === note.saleId)?.customerId === id) total -= back;
   }
   return total;
 }
@@ -1347,6 +1384,8 @@ export const customerService = {
     const phone = input.phone.trim();
     if (!phone) {
       errors.phone = ['A phone number is required so you can reach them about a balance.'];
+    } else if (!phoneOk(phone)) {
+      errors.phone = ['Enter a valid phone number (9 to 15 digits).'];
     } else if (customers.some((customer) => customer.phone.replace(/\s/g, '') === phone.replace(/\s/g, ''))) {
       errors.phone = ['Another customer already uses this number.'];
     }
@@ -1552,14 +1591,14 @@ export const customerService = {
     const credited = creditNotes
       .filter((note) => {
         const sale = sales.find((candidate) => candidate.id === note.saleId);
-        return sale?.customerId === id && note.refundMethod === 'credit';
+        return sale?.customerId === id && refundParts(note).some((p) => p.method === 'credit');
       })
       .map((note) => ({
         id: note.id,
         kind: 'credit_note' as const,
         reference: note.noteNumber,
         date: note.issuedAt,
-        amountH: -note.totalH,
+        amountH: -refundParts(note).filter((p) => p.method === 'credit').reduce((sum, p) => sum + p.amountH, 0),
       }));
 
     return buildStatement([...creditSales, ...received, ...credited]);

@@ -219,6 +219,11 @@ registerSlice('company', {
 });
 
 
+/** NQA-19: a customer bill is a tax invoice: its ZATCA QR and VAT number always print. */
+function fiscalFields<T extends Pick<BillTemplate, 'audience' | 'showZatcaQr' | 'showVatNumber'>>(input: T): T {
+  return input.audience === 'customer' ? { ...input, showZatcaQr: true, showVatNumber: true } : input;
+}
+
 export const billTemplateService = {
   async list(): Promise<BillTemplate[]> {
     if (!USE_MOCKS) {
@@ -237,7 +242,8 @@ export const billTemplateService = {
     return template;
   },
 
-  async create(input: Omit<BillTemplate, 'id' | 'createdAt' | 'updatedAt'>): Promise<BillTemplate> {
+  async create(raw: Omit<BillTemplate, 'id' | 'createdAt' | 'updatedAt'>): Promise<BillTemplate> {
+    const input = fiscalFields(raw);
     if (!USE_MOCKS) {
       const saved = await billTemplateApi.create(toTemplateBody(input));
       const rows = await billTemplateApi.list();
@@ -277,8 +283,9 @@ export const billTemplateService = {
 
   async update(
     id: string,
-    input: Omit<BillTemplate, 'id' | 'createdAt' | 'updatedAt'>,
+    raw: Omit<BillTemplate, 'id' | 'createdAt' | 'updatedAt'>,
   ): Promise<BillTemplate> {
+    const input = fiscalFields(raw);
     await delay(320);
 
     const existing = templates.find((candidate) => candidate.id === id);
