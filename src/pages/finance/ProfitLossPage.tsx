@@ -1,3 +1,4 @@
+import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { saveTextFile } from '@/lib/saveFile';
 import { toCsv } from '@/components/ui/DataTools';
@@ -27,13 +28,7 @@ import { ACCOUNTS, accountBalanceH, monthKey } from '@/types/finance';
 import type { JournalEntry } from '@/types/finance';
 
 function recentMonths(count = 12): string[] {
-  const months: string[] = [];
-  const cursor = new Date();
-  for (let index = 0; index < count; index += 1) {
-    months.push(cursor.toISOString().slice(0, 7));
-    cursor.setMonth(cursor.getMonth() - 1);
-  }
-  return months;
+  return recentMonthsOf(count);
 }
 
 /**

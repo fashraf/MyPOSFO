@@ -1,6 +1,9 @@
 import { isRemovedPath } from './features';
 import { APP_LABELS, APP_MENU, IN_APP } from './appMode';
 import {
+  FileBarChart,
+  History,
+  SlidersHorizontal,
   Boxes,
   Carrot,
   ChefHat,
@@ -135,22 +138,20 @@ const ALL_NAVIGATION: NavSection[] = [
           { id: 'finance-ledger', to: '/finance/ledger', labelKey: 'finance.tabs.ledger' },
         ],
       },
-      {
-        id: 'reports',
-        to: ROUTES.reports,
-        labelKey: 'nav.reports',
-        icon: BarChart3,
-        module: 'reports',
-        children: [
-          { id: 'reports-all', to: '/reports', labelKey: 'rpt.tabs.all' },
-          { id: 'reports-generic', to: '/reports/generic', labelKey: 'rpt.tabs.generic' },
-          { id: 'reports-custom', to: '/reports/custom', labelKey: 'rpt.tabs.custom' },
-          { id: 'reports-scheduled', to: '/reports/scheduled', labelKey: 'rpt.tabs.scheduled' },
-          { id: 'reports-history', to: '/reports/history', labelKey: 'rpt.tabs.history' },
-        ],
-      },
       { id: 'zatca', to: ROUTES.zatca, labelKey: 'nav.zatca', icon: QrCode, module: 'zatca', end: true },
       { id: 'zatcaLog', to: ROUTES.zatcaLog, labelKey: 'nav.zatcaLog', icon: ScrollText, module: 'zatca' },
+    ],
+  },
+  /* Reports has its own menu: every report area one click away (owner request 30 Dec 2026). */
+  {
+    id: 'reports',
+    labelKey: 'nav.groupReports',
+    items: [
+      { id: 'reports', to: ROUTES.reports, labelKey: 'rpt.tabs.all', icon: BarChart3, module: 'reports', end: true },
+      { id: 'reports-generic', to: '/reports/generic', labelKey: 'rpt.tabs.generic', icon: FileBarChart, module: 'reports' },
+      { id: 'reports-custom', to: '/reports/custom', labelKey: 'rpt.tabs.custom', icon: SlidersHorizontal, module: 'reports' },
+      { id: 'reports-scheduled', to: '/reports/scheduled', labelKey: 'rpt.tabs.scheduled', icon: CalendarClock, module: 'reports' },
+      { id: 'reports-history', to: '/reports/history', labelKey: 'rpt.tabs.history', icon: History, module: 'reports' },
     ],
   },
   {

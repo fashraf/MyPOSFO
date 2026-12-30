@@ -1,3 +1,4 @@
+import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, TrendingDown } from 'lucide-react';
 import {
@@ -49,13 +50,7 @@ interface BranchRow {
 }
 
 function recentMonths(count = 6): string[] {
-  const months: string[] = [];
-  const cursor = new Date();
-  for (let index = 0; index < count; index += 1) {
-    months.push(cursor.toISOString().slice(0, 7));
-    cursor.setMonth(cursor.getMonth() - 1);
-  }
-  return months;
+  return recentMonthsOf(count);
 }
 
 /**

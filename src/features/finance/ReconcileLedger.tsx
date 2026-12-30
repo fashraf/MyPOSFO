@@ -5,7 +5,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useTranslation } from '@/i18n';
 import type { TranslationKey } from '@/i18n';
 import { formatDate } from '@/lib/format';
-import { applyLedgerReconcile, planLedgerReconcile, type ReconcileItem } from '@/services/ledgerReconcile';
+import { applyLedgerReconcile, ledgerBackup, planLedgerReconcile, verifyLedger, type ReconcileItem } from '@/services/ledgerReconcile';
 
 /**
  * Ledger → "Check against documents" (WEB-01, history): lists every sale, cancellation and return the ledger does not
@@ -27,8 +27,17 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
   async function post() {
     setBusy(true);
     try {
+      /* R-02: a backup of the ledger is saved to this device first; then the repair (idempotent, each change recorded
+         on its entry); then the acceptance checks — nothing pending, no duplicates, still balanced. */
+      const backup = await ledgerBackup();
+      const url = URL.createObjectURL(new Blob([backup], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `ledger-backup-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       const done = await applyLedgerReconcile(actor);
-      toast.success(t('reconcile.posted', { count: done.length }));
+      const check = await verifyLedger();
+      if (check.pendingLinks === 0 && check.duplicates === 0 && check.balanced) toast.success(t('reconcile.posted', { count: done.length }), t('reconcile.verified', { n: check.distinctSaleSources }));
+      else toast.warning(t('reconcile.posted', { count: done.length }), t('reconcile.notClean', { pending: check.pendingLinks, dup: check.duplicates }));
       setPlan(null);
       onDone();
     } catch (error) {

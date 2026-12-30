@@ -1,3 +1,4 @@
+import { useFoodService } from '@/services/menuConfigService';
 import { useEffect, useRef } from 'react';
 import { ListChecks, MinusCircle, PlusCircle, Ruler, Trash2, type LucideIcon } from 'lucide-react';
 import { Button, Input, PriceInput, Select, Switch } from '@/components/ui';
@@ -6,6 +7,8 @@ import { cn } from '@/lib/cn';
 import { fromMinorUnits, toMinorUnits } from '@/lib/format';
 import {
   GROUP_PRESETS,
+  GENERIC_GROUP_PRESETS,
+  GENERIC_PREFERENCE_PRESETS,
   PREFERENCE_PRESETS,
   SCALES,
   SIZE_PRESETS,
@@ -66,7 +69,7 @@ function guessKind(group: ModifierGroup): ModifierKind {
 export function toDraft(groups: ModifierGroup[] | undefined): GroupDraft[] {
   return (groups ?? []).map((group) => {
     const kind = guessKind(group);
-    const preset = findPreset(GROUP_PRESETS, group.nameEn);
+    const preset = findPreset([...GROUP_PRESETS, ...GENERIC_GROUP_PRESETS], group.nameEn);
     return {
       id: group.id,
       kind,
@@ -80,7 +83,7 @@ export function toDraft(groups: ModifierGroup[] | undefined): GroupDraft[] {
         if (size) return { ...base, source: 'size' as const, key: size.key, scale: o.scale ?? size.scale };
         if (o.ingredientId) return { ...base, source: 'ingredient' as const, ingredientId: o.ingredientId, replacesIngredientId: o.replacesIngredientId };
         if (o.itemId) return { ...base, source: 'item' as const, itemId: o.itemId };
-        const pref = findPreset(PREFERENCE_PRESETS, o.nameEn);
+        const pref = findPreset([...PREFERENCE_PRESETS, ...GENERIC_PREFERENCE_PRESETS], o.nameEn);
         if (pref) return { ...base, source: 'preference' as const, key: pref.key };
         return { ...base, source: 'legacy' as const, legacy: { ar: o.nameAr, en: o.nameEn } };
       }),
@@ -92,7 +95,7 @@ export function fromDraft(groups: GroupDraft[], ingredients: Ingredient[], items
   const ing = new Map(ingredients.map((i) => [i.id, i]));
   const itm = new Map(items.map((i) => [i.id, i]));
   return groups.map((g) => {
-    const preset = GROUP_PRESETS.find((p) => p.key === g.nameKey);
+    const preset = [...GROUP_PRESETS, ...GENERIC_GROUP_PRESETS].find((p) => p.key === g.nameKey);
     return {
       id: g.id,
       kind: g.kind,
@@ -121,7 +124,7 @@ export function fromDraft(groups: GroupDraft[], ingredients: Ingredient[], items
           return it ? [{ id: o.id, nameEn: it.nameEn, nameAr: it.nameAr, priceDeltaH, itemId: it.id }] : [];
         }
         if (o.source === 'preference') {
-          const p = PREFERENCE_PRESETS.find((x) => x.key === o.key);
+          const p = [...PREFERENCE_PRESETS, ...GENERIC_PREFERENCE_PRESETS].find((x) => x.key === o.key);
           return p ? [{ id: o.id, nameEn: p.en, nameAr: p.ar, priceDeltaH }] : [];
         }
         return o.legacy ? [{ id: o.id, nameEn: o.legacy.en, nameAr: o.legacy.ar, priceDeltaH }] : [];
@@ -163,6 +166,7 @@ export function OptionGroupsEditor({
   recipe: RecipeLine[];
 }) {
   const { t } = useTranslation();
+  const food = useFoodService();
   const { language } = useI18n();
   const ar = language === 'ar';
   const nm = (e: { nameAr: string; nameEn: string }) => (ar ? e.nameAr : e.nameEn);
@@ -213,7 +217,7 @@ export function OptionGroupsEditor({
       {value.map((g, index) => {
         const Icon = KIND_ICON[g.kind];
         const groupNames = [
-          ...GROUP_PRESETS.map((p) => ({ value: p.key, label: pn(p) })),
+          ...(food ? GROUP_PRESETS : GENERIC_GROUP_PRESETS).map((p) => ({ value: p.key, label: pn(p) })),
           ...(g.legacyName ? [{ value: 'legacy', label: ar ? g.legacyName.ar : g.legacyName.en }] : []),
         ];
         return (
@@ -344,7 +348,7 @@ export function OptionGroupsEditor({
                           ) : o.source === 'preference' ? (
                             <>
                               <Select value={o.key ?? ''} placeholder={t('itemWizard.options.pickPreference')}
-                                options={PREFERENCE_PRESETS.map((p) => ({ value: p.key, label: pn(p) }))}
+                                options={(food ? PREFERENCE_PRESETS : GENERIC_PREFERENCE_PRESETS).map((p) => ({ value: p.key, label: pn(p) }))}
                                 onChange={(key) => updateOption(g.id, o.id, { key })} />
                               <span className="text-xs text-ink-400">{t('itemWizard.options.preferenceHint')}</span>
                             </>

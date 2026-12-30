@@ -42,6 +42,27 @@ export const GROUP_PRESETS: Preset[] = [
   { key: 'choose', en: 'Choose', ar: 'اختر' },
 ];
 
+/** NQA-10 retest: option groups outside food service (no sugar or milk in a salon). */
+export const GENERIC_GROUP_PRESETS: Preset[] = [
+  { key: 'size', en: 'Size', ar: 'الحجم' },
+  { key: 'choose', en: 'Choose', ar: 'اختر' },
+  { key: 'extras', en: 'Add extra', ar: 'إضافات' },
+  { key: 'length', en: 'Length', ar: 'الطول' },
+  { key: 'level', en: 'Level', ar: 'المستوى' },
+  { key: 'duration', en: 'Duration', ar: 'المدة' },
+  { key: 'colour', en: 'Colour', ar: 'اللون' },
+  { key: 'type', en: 'Type', ar: 'النوع' },
+];
+
+/** Preferences outside food service. */
+export const GENERIC_PREFERENCE_PRESETS: Preset[] = [
+  { key: 'standard', en: 'Standard', ar: 'عادي' },
+  { key: 'express', en: 'Express', ar: 'سريع' },
+  { key: 'premium', en: 'Premium', ar: 'مميز' },
+  { key: 'gift_wrap', en: 'Gift wrap', ar: 'تغليف هدية' },
+  { key: 'as_is', en: 'As is', ar: 'كما هو' },
+];
+
 /** Choices that are a preference, not an ingredient. */
 export const PREFERENCE_PRESETS: Preset[] = [
   { key: 'mild', en: 'Mild', ar: 'خفيف' },

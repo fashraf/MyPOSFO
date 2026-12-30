@@ -235,12 +235,27 @@ export const ledgerService = {
   },
 
   /** Points one entry at a document (reconciliation repair of NQA-02). The amounts are not touched. */
-  relink(entryId: string, sourceReference: string, sourceId: string | null, from: string): void {
-    entries = entries.map((entry) =>
-      entry.id === entryId
-        ? { ...entry, sourceReference, sourceId, description: entry.description.replace(from, sourceReference), updatedAt: timestamp() }
-        : entry,
+  /**
+   * R-02: point one entry at the document it really belongs to. Idempotent — it changes the entry only while it still
+   * names `from` (a second run, or a repair already made elsewhere, does nothing) — and audited: every change is kept on
+   * the entry (from, to, when, who). Amounts never change. Returns whether the entry changed.
+   */
+  relink(entryId: string, sourceReference: string, sourceId: string | null, from: string, actor = 'system'): boolean {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (!entry || entry.sourceReference !== from || (entry.sourceReference === sourceReference && entry.sourceId === sourceId)) return false;
+    const whole = new RegExp(`(^|[^0-9A-Za-z])${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9A-Za-z])`);
+    const at = timestamp();
+    entries = entries.map((candidate) =>
+      candidate.id === entryId
+        ? {
+            ...candidate, sourceReference, sourceId,
+            description: candidate.description.replace(whole, (_m, lead: string) => `${lead}${sourceReference}`),
+            relinks: [...(candidate.relinks ?? []), { from, to: sourceReference, at, actor }],
+            updatedAt: at,
+          }
+        : candidate,
     );
+    return true;
   },
 
   async list(query: LedgerQuery = {}): Promise<JournalEntry[]> {

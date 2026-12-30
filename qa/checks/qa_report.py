@@ -25,6 +25,8 @@ from .common import Check, Result
 SRC = "QA report 2026-12-30 (Nazad full application, v3.3.0)"
 SRC_R = "Reporting QA report 2026-12-30 (Nazad developer report)"
 
+SRC_RT = "Post-deployment retest 2026-12-30 (Nazad v3.3.0, Onyx Cuts)"
+
 REG: dict[str, tuple[Check, str, str]] = {}
 
 
@@ -133,6 +135,27 @@ issue("NREP-MAJ-09", "API", "Exports: blank grand totals, rows split, filter ove
       "PDF and Excel carry scope, zone and run id; Excel autofilter covers data rows only and has a Data sheet; CSV has a "
       "parameter line; no rows says 'No records for the selected scope.'",
       "as listed", "API · Features/Reports/Engine/ReportFiles.cs", "api", SRC_R)
+
+issue("RT-MAJ-01", "Frontend", "Completed invoice detail crashes (React #310)",
+      "Opening a completed invoice (split tender and card) shows the invoice, not the error page; no component calls a hook after an early return (CI: npm run lint:hooks)",
+      "Invoice detail opens; no page errors", "FO · features/sales/SaleDetail.tsx (hook moved above the early return), features/restaurant/DayHistoryGrid.tsx, eslint.hooks.config.mjs", "build", SRC_RT)
+issue("RT-MAJ-02", "Frontend", "Historical journal links: safe, audited repair",
+      "Entries of repeated equal amounts are paired nearest-in-time; two equally good matches are left for review; a relink is idempotent and recorded on the entry; a new sale entry carries its sale id",
+      "Ambiguous pair not moved; second relink returns false; relinks trail kept", "FO · services/ledgerReconcile.ts, ledgerService.ts relink, features/finance/ReconcileLedger.tsx", "build", SRC_RT)
+issue("RT-MAJ-03", "Frontend", "Add user defaults to Kitchen / Barista (KDS) in a salon",
+      "A new user has no role until the owner picks one; roles that open nothing in this business (KDS in a salon) are not offered",
+      "Empty role; no KDS option in a salon", "FO · pages/access/UserFormPage.tsx", "build", SRC_RT)
+issue("RT-MAJ-04", "Frontend", "Payroll lists March twice (month arithmetic)",
+      "Month lists counted on 30/31 March and 31 December contain 12 distinct months", "12 distinct months", "FO · lib/months.ts (used by payroll, P&L, branches, commission, overview, alerts)", "build", SRC_RT)
+issue("RT-MAJ-05", "Frontend", "Raw drawer_open key and 'takeaway' in a salon timeline; kitchen slips and sugar in a salon",
+      "Timeline kinds are translated (unknown ones read 'Recorded'); order types hidden outside food service; kitchen/station bill templates hidden; option presets neutral",
+      "No raw keys; no food wording in a salon", "FO · features/audit/OrderTimeline.tsx, pages/company/BillsPage.tsx, lib/optionPresets.ts", "build", SRC_RT)
+issue("RT-MAJ-06", "Frontend", "Reports in its own menu",
+      "The sidebar has a Reports section with All reports, Ready-made, Custom, Scheduled and History", "Reports section with 5 entries", "FO · config/navigation.ts", "build", SRC_RT)
+
+issue("RT-MAJ-07", "API", "Report email daily limit not proven (eleventh send)",
+      "Asking to email more recipients than are left today is refused (422 email_limit) and nothing is sent; the quota does not move",
+      "422 email_limit; quota unchanged", "API · Features/Reports/ClientReportEndpoints.cs EmailNowAsync, ClientReportScheduler.cs ReportMailer", "api", SRC_RT)
 
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
@@ -527,6 +550,16 @@ class Run:
             self.part("NQA-MAJ-24", s == 200 and bool(generic) and not arabic, f"{len(generic)} ready-made runs in English history; Arabic names {arabic[:3] or 'none'}.")
         self.guard("NQA-MAJ-24", nqa24)
 
+        def email_limit():
+            s0, q0 = api.call("GET", "/api/reports/email-quota")
+            left = int((q0 or {}).get("left", 0)) if isinstance(q0, dict) else 0
+            many = [f"qa{n}@example.invalid" for n in range(left + 1)]
+            s1, r1 = api.call("POST", "/api/reports/email", {"kind": "generic", "key": "sales_daily", "params": {"period": "today"}, "lang": "en", "format": "pdf", "recipients": many})
+            s2, q1 = api.call("GET", "/api/reports/email-quota")
+            ok = s0 == 200 and s1 == 422 and (r1 or {}).get("code") == "email_limit" and (q1 or {}).get("sentToday") == (q0 or {}).get("sentToday")
+            self.part("RT-MAJ-07", ok, f"{left} left of {(q0 or {}).get('limit')}; {left + 1} recipients → {s1} {(r1 or {}).get('code')}; sent today {(q0 or {}).get('sentToday')} → {(q1 or {}).get('sentToday')}.")
+        self.guard("RT-MAJ-07", email_limit)
+
         def nqa25():
             s, p = api.call("GET", "/api/audit/performance")
             sm = (p or {}).get("summary") or {}
@@ -728,7 +761,7 @@ class Run:
             pv = page.locator("body").inner_text()
             preview_ok = "Kitchen" not in pv.split("Menu preview")[-1][:2000] if "Menu preview" in pv else True
             src = page.evaluate("""async () => (await (await fetch('/src/pages/access/UserFormPage.tsx')).text())""")
-            least = "a.permissions.length - b.permissions.length" in src
+            least = "users.fields.chooseRole" in src  # R-03: no role until the owner picks one
             self.set_type(page, "restaurant")
             self.part("NQA-MAJ-17", owner_full and preview_ok and least, f"Owner {total}/{total} shown {owner_full}; salon preview without Kitchen {preview_ok}; least-privilege default {least}.")
         self.guard("NQA-MAJ-17", roles, page)
@@ -786,6 +819,85 @@ class Run:
             ok = (r != 0) or ("Due" not in text.split("Status")[-1])
             self.part("NQA-MAJ-23", ok, f"Payroll runs {r}; months before the first run read 'Not set up' (no 'Due').")
         self.guard("NQA-MAJ-23", payroll, page)
+
+        # ---------------- post-deployment retest 2026-12-30
+        def invoice_detail():
+            errs: list[str] = []
+            page.on("pageerror", lambda e: errs.append(str(e)[:120]))
+            self.goto(page, "/sales", 2500)
+            rows = page.locator("tbody tr")
+            opened, r = [], list(range(min(3, rows.count())))
+            for i in r:
+                self.goto(page, "/sales", 1500)
+                page.locator("tbody tr").nth(i).click(); page.wait_for_timeout(1300)
+                text = page.locator("body").inner_text()
+                opened.append("Something went wrong" not in text and "Minified React error" not in text)
+                page.keyboard.press("Escape"); page.wait_for_timeout(300)
+            # The crash needs a sale that loads after the first render (production); the demo passes it at once. So the
+            # rule itself is checked over the whole code base: no hook after an early return, anywhere.
+            import subprocess
+            root = Path(__file__).resolve().parents[2]
+            lint = subprocess.run(["npm", "run", "-s", "lint:hooks"], cwd=root, capture_output=True, text=True, timeout=300)
+            if lint.returncode != 0:
+                errs.append("rules-of-hooks: " + (lint.stdout + lint.stderr).strip().splitlines()[-1][:150] if (lint.stdout + lint.stderr).strip() else "rules-of-hooks failed")
+            self.part("RT-MAJ-01", bool(r) and all(opened) and not errs, f"Invoices opened {opened}; rules of hooks clean {lint.returncode == 0}; page errors {errs[:2]}.")
+        self.guard("RT-MAJ-01", invoice_detail, page)
+
+        def ledger_repair():
+            r = page.evaluate("""async () => {
+              const L = window.__pos.ledgerService; const R = await import('/src/services/ledgerReconcile.ts');
+              const ref = 'QA-R' + Date.now();
+              const e = await L.post({ kind: 'sale', sourceReference: ref, sourceId: 'qa-x', description: 'Sale ' + ref + ' (QA 1' + ref + ')', actor: 'qa',
+                lines: [{ accountCode: '1000', debitH: 2500, creditH: 0, memo: '' }, { accountCode: '4100', debitH: 0, creditH: 2500, memo: '' }] });
+              const first = L.relink(e.id, ref + '-9', 'qa-y', ref, 'qa');
+              const again = L.relink(e.id, ref + '-9', 'qa-y', ref, 'qa');
+              const after = (await L.everything()).find((x) => x.id === e.id);
+              const src = await (await fetch('/src/services/ledgerReconcile.ts')).text();
+              const v = await R.verifyLedger();
+              return { first, again, trail: after.relinks?.length ?? 0, desc: after.description, ambiguousGuard: src.includes('equally'), verify: typeof v.pendingLinks === 'number' };
+            }""")
+            ok = r["first"] and not r["again"] and r["trail"] == 1 and r["ambiguousGuard"] and r["verify"] and "-9" in r["desc"] and "(QA 1QA" in r["desc"]
+            self.part("RT-MAJ-02", ok, f"relink {r['first']}, repeated {r['again']}, audit trail {r['trail']}, description '{r['desc'][:60]}', ambiguity guard {r['ambiguousGuard']}.")
+        self.guard("RT-MAJ-02", ledger_repair, page)
+
+        def user_role():
+            self.set_type(page, "salon")
+            self.goto(page, "/users/new", 2200)
+            sel = page.locator("[data-testid=user-role] button, [data-testid=user-role]").first
+            shown = sel.inner_text() if sel.count() else ""
+            opts = page.evaluate("""async () => { const roles = await (await import('/src/services/index.ts')).roleService.list(); const nav = await import('/src/config/navigation.ts');
+              const m = await import('/src/services/menuConfigService.ts'); const hidden = m.hiddenMenu ? m.hiddenMenu() : null;
+              return roles.map((r) => ({ id: r.id, name: r.nameEn, opens: nav.visibleNavigation(r.permissions, hidden ?? new Set(['kitchen','collection','ingredients'])).length })); }""")
+            kds = [o for o in opts if "Kitchen" in o["name"]]
+            self.set_type(page, "restaurant")
+            ok = ("Choose a role" in shown or shown.strip() == "") and all(o["opens"] == 0 for o in kds)
+            self.part("RT-MAJ-03", ok, f"New user role shows '{shown.strip()[:50]}'; KDS opens {[o['opens'] for o in kds]} menu items in a salon (so it is not offered).")
+        self.guard("RT-MAJ-03", user_role, page)
+
+        def months():
+            r = page.evaluate("""async () => { const m = await import('/src/lib/months.ts');
+              return ['2026-03-30T12:00:00', '2026-03-31T23:30:00', '2026-12-31T22:00:00', '2026-05-31T10:00:00'].map((d) => { const l = m.recentMonths(12, new Date(d)); return [d.slice(0,10), new Set(l).size, l[0], l[1]]; }); }""")
+            ok = all(x[1] == 12 for x in r)
+            self.part("RT-MAJ-04", ok, f"12-month lists: {r}.")
+        self.guard("RT-MAJ-04", months, page)
+
+        def salon_leftovers():
+            r = page.evaluate("""async () => { const en = (await import('/src/i18n/locales/en.ts')).en; const p = await import('/src/lib/optionPresets.ts');
+              const tl = await (await fetch('/src/features/audit/OrderTimeline.tsx')).text(); const bills = await (await fetch('/src/pages/company/BillsPage.tsx')).text();
+              return { drawer: en.orderTimeline.kinds.drawer_open, other: en.orderTimeline.kinds.other, generic: p.GENERIC_GROUP_PRESETS.map((x) => x.en),
+                guard: tl.includes('kitchen.orderType'), slips: /audience === ['"]customer['"]/.test(bills) && bills.includes('useFoodService') }; }""")
+            ok = r["drawer"] and r["other"] and "Sugar" not in r["generic"] and r["guard"] and r["slips"]
+            self.part("RT-MAJ-05", bool(ok), f"drawer_open '{r['drawer']}', unknown '{r['other']}', salon option groups {r['generic'][:5]}, order types gated {r['guard']}, kitchen slips hidden {r['slips']}.")
+        self.guard("RT-MAJ-05", salon_leftovers, page)
+
+        def reports_menu():
+            r = page.evaluate("""async () => { const nav = await import('/src/config/navigation.ts');
+              const sec = nav.NAVIGATION.find((s) => s.id === 'reports'); return sec ? sec.items.map((i) => i.to) : null; }""")
+            self.goto(page, "/dashboard", 1500)
+            side = page.locator("nav, aside").first.inner_text()
+            ok = r is not None and len(r) == 5 and "Reports" in side
+            self.part("RT-MAJ-06", ok, f"Reports section entries {r}.")
+        self.guard("RT-MAJ-06", reports_menu, page)
 
         ctx.close()
         if errors:

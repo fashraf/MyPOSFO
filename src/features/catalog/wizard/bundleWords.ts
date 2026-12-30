@@ -16,6 +16,7 @@ export const BUNDLE_WORDS: Partial<Record<TranslationKey, TranslationKey>> = {
   'itemWizard.combo.noSaving': 'bundle.noSaving',
   'itemWizard.combo.needPart': 'bundle.needPart',
   'itemWizard.options.comboQuestion': 'bundle.optionsQuestion',
+  'itemWizard.options.question': 'bundle.optionsAsk',
   'combo2.addFirst': 'bundle.addFirst',
   'combo2.newTitle': 'bundle.newTitle',
   'combo2.partName': 'bundle.whichPart',

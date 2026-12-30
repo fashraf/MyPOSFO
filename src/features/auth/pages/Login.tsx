@@ -85,7 +85,7 @@ export default function Login() {
     }
   }
 
-  async function usePersona(account: DemoAccount) {
+  async function choosePersona(account: DemoAccount) {
     setModeState('password');
     setIdentifier(account.email);
     setPassword(account.password);
@@ -323,7 +323,7 @@ export default function Login() {
                       key={account.userId}
                       type="button"
                       disabled={submitting}
-                      onClick={() => void usePersona(account)}
+                      onClick={() => void choosePersona(account)}
                       className={cn(
                         'group flex min-h-[3.25rem] w-full items-center gap-3 rounded-md border border-ink-200 bg-surface px-3 py-2.5 text-start shadow-xs transition',
                         'hover:border-ink-400 hover:shadow-sm disabled:cursor-wait disabled:opacity-60',

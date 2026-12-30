@@ -61,6 +61,7 @@ export const en = {
     restock: 'Restock',
     profile: 'Profile',
     groupOperate: 'Operate',
+    groupReports: 'Reports',
     groupManage: 'Manage',
     groupAdminister: 'Administer',
     roles: 'Roles',
@@ -1164,6 +1165,7 @@ export const en = {
       employeeId: 'Employee ID',
       status: 'Status',
       role: 'Role',
+      chooseRole: 'Choose a role — nothing is granted until you do',
       roleHint: 'The role sets the starting permissions. You can adjust them below.',
       branch: 'Branches',
       branchHint: 'Every branch this user may work in.',
@@ -1935,6 +1937,8 @@ export const en = {
     readOnly: 'Only someone who can change settings can edit the menu.',
   },
   reconcile: {
+    verified: 'Checked after posting: {n} invoices each have their own entry, no duplicates, debit = credit. A backup of the ledger was saved first.',
+    notClean: 'Still to review: {pending} links, {dup} duplicate entries. A backup of the ledger was saved first.',
     missingNote: '{count} older documents have no entry of their own (for example inside a monthly summary). They are listed for review and never posted again, so nothing is counted twice.',
     review: 'Nothing to post, but {count} documents need review: they are not matched one-to-one in the ledger.',
     check: 'Check against documents',
@@ -4228,6 +4232,8 @@ export const en = {
       kitchen_cancelled: 'Kitchen cancelled',
       cancelled: 'Order cancelled',
       edited: 'Edited',
+      drawer_open: 'Cash drawer opened',
+      other: 'Recorded',
     },
   },
   sessionScope: {
@@ -5105,6 +5111,7 @@ export const en = {
     partNameHint: 'What this part of the bundle is called on the receipt.',
     mainChosen: '{qty} × {item} comes with the bundle',
     optionsQuestion: 'Options for the bundle itself (optional). Item options already work inside the bundle.',
+    optionsAsk: 'Can the customer change anything? (size, length, add-ons…) Skip if not.',
     filter: 'Bundles',
   },
   combo3: {

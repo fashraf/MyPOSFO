@@ -2,7 +2,7 @@ import { api } from '@/services/apiClient';
 
 export type TimelineKind =
   | 'placed' | 'print_receipt' | 'print_kitchen' | 'print_a4' | 'print_other'
-  | 'kitchen_sent' | 'kitchen_started' | 'kitchen_ready' | 'collected' | 'kitchen_cancelled' | 'cancelled' | 'edited';
+  | 'kitchen_sent' | 'kitchen_started' | 'kitchen_ready' | 'collected' | 'kitchen_cancelled' | 'cancelled' | 'edited' | 'drawer_open';
 
 export interface TimelineStep {
   kind: TimelineKind;

@@ -76,9 +76,9 @@ export function DayHistoryGrid({ rows, branchName }: { rows: RestaurantSession[]
       return next;
     });
 
-  if (days.length === 0) return <p className="py-10 text-center text-sm text-ink-500">{r('history.empty')}</p>;
-
+  /* Hooks before any early return (rules of hooks; an empty → non-empty history would crash). */
   const { rows: pagedDays, pager: dayPager } = usePaged(days);
+  if (days.length === 0) return <p className="py-10 text-center text-sm text-ink-500">{r('history.empty')}</p>;
   const th = 'whitespace-nowrap px-3 py-2 text-start text-2xs font-semibold uppercase tracking-wider text-ink-500';
   const td = 'whitespace-nowrap px-3 py-2.5';
 

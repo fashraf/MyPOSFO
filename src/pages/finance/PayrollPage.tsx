@@ -1,3 +1,4 @@
+import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Users } from 'lucide-react';
@@ -33,13 +34,7 @@ import type { CommissionEntry, PayrollLine, PayrollRun } from '@/types/finance';
 import { CommissionBreakdown } from '@/features/finance/CommissionBreakdown';
 
 function recentMonths(count = 6): string[] {
-  const months: string[] = [];
-  const cursor = new Date();
-  for (let index = 0; index < count; index += 1) {
-    months.push(cursor.toISOString().slice(0, 7));
-    cursor.setMonth(cursor.getMonth() - 1);
-  }
-  return months;
+  return recentMonthsOf(count);
 }
 
 export default function PayrollPage() {

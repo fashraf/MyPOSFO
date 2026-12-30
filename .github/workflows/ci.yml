@@ -12,6 +12,7 @@ jobs:
         with: { node-version: 20, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npm run lint:hooks
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with: { name: web-dist, path: dist }
