@@ -75,6 +75,7 @@ export function ProductGrid({
                 <button
                   key={item.id}
                   type="button"
+                  data-testid={`pos-item-${item.id}`}
                   onClick={() => onSelect(item)}
                   className={cn(
                     'group relative flex h-full flex-col justify-between gap-1.5 overflow-hidden rounded-md border bg-surface p-2.5 text-start transition-all',

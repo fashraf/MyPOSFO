@@ -19,6 +19,13 @@ jobs:
   sanity:
     runs-on: ubuntu-latest
     concurrency: { group: qa-staging, cancel-in-progress: true }
+    # A throw-away database for the QA-report fixture (NQA/NREP checks): nothing shared is written to.
+    services:
+      pg:
+        image: postgres:16
+        env: { POSTGRES_USER: mypos_app, POSTGRES_PASSWORD: ci, POSTGRES_DB: POSMAIN_QA }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mypos_app" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,6 +42,23 @@ jobs:
           VITE_DATA_SOURCE=mock nohup npx vite --port 5173 --strictPort > demo.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/ > /dev/null && break; sleep 2; done
           echo "QA_BUILD_URL=http://localhost:5173" >> "$GITHUB_ENV"
+      # The QA report of 2026-12-30 (NQA-01..25, NREP-01..09): its server rules and every report are checked against a
+      # fixture of 17 invoices posted to a throw-away API built from MyPosAPI develop (what staging runs). A failure
+      # here fails the run, so the release plan cannot ship it.
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Start a throw-away API for the QA-report checks
+        run: |
+          git clone -q --depth 1 --branch develop https://github.com/fashraf/MyPosAPI.git "$RUNNER_TEMP/api"
+          dotnet publish "$RUNNER_TEMP/api/src/PosApi/PosApi.csproj" -c Release -o "$RUNNER_TEMP/api-out" -v q --nologo
+          cd "$RUNNER_TEMP/api-out"
+          export Database__Provider=postgres ConnectionStrings__PosMain="Host=localhost;Database=POSMAIN_QA;Username=mypos_app;Password=ci"
+          dotnet PosApi.dll --migrate && dotnet PosApi.dll --seed seed/tenant-alnoor.json
+          ASPNETCORE_URLS=http://127.0.0.1:5301 ASPNETCORE_ENVIRONMENT=Development Auth__UseFixedDevOtp=true Auth__FixedDevOtp=1234 \
+            RateLimiting__AuthPermitLimit=500 Jwt__SigningKey="$(openssl rand -hex 32)" nohup dotnet PosApi.dll > "$RUNNER_TEMP/qa-api.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5301/health > /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:5301/health/db || { tail -40 "$RUNNER_TEMP/qa-api.log"; exit 1; }
+          echo "QA_API_URL=http://127.0.0.1:5301" >> "$GITHUB_ENV"
       - name: Server access (for database checks)
         run: |
           mkdir -p ~/.ssh && printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id && chmod 600 ~/.ssh/id

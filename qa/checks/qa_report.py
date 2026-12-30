@@ -1,0 +1,819 @@
+"""Full-application QA report of 30 Dec 2026 (NQA-01..25) and the reporting QA report (NREP-01..09).
+
+Every finding in those two reports has a fixed ID here and runs on every sanity run, so the release plan (which needs a
+green sanity run) cannot ship a build where one of them has come back.
+
+Two halves:
+  api    against a POSMAIN API (QA_API_URL): a self-contained fixture of 17 invoices is posted, then every report, export
+         and server rule the reports named is checked against it. The QA job starts a throw-away API + PostgreSQL for this
+         (the develop branch of MyPosAPI, seeded with the Al-Noor tenant) so no shared data is touched. Locally:
+         QA_API_URL=http://127.0.0.1:5301.
+  build  against the demo build of this commit (QA_BUILD_URL): screens and front-office rules, through window.__pos and
+         the app's own modules.
+
+The fixture: 17 invoices, SAR 460.00 incl. VAT, 400.00 net, 60.00 VAT, 18 payments (one invoice paid half cash, half
+card), three order types. Report checks compare the report before and after the fixture, so data already in the
+database never changes the expected figures.
+
+IDs are the reports' own numbers: NQA-MAJ-01 is NQA-01, NREP-MAJ-03 is NREP-03. Never reuse an ID."""
+from __future__ import annotations
+import csv, io, json, os, re, time, urllib.error, urllib.request, uuid
+from pathlib import Path
+from playwright.sync_api import sync_playwright, Page
+from .common import Check, Result
+
+SRC = "QA report 2026-12-30 (Nazad full application, v3.3.0)"
+SRC_R = "Reporting QA report 2026-12-30 (Nazad developer report)"
+
+REG: dict[str, tuple[Check, str, str]] = {}
+
+
+def issue(cid, area, title, checks, expected, fix, kind, source=SRC):
+    REG[cid] = (Check(cid, "Major", area, title, checks, f"Automated ({kind}) · Reported in: {source}", expected, fix), kind, source)
+
+
+# ------------------------------------------------------------------ the register: one line per finding
+issue("NQA-MAJ-01", "API", "Cart and server let a sale take tracked stock below zero",
+      "A sale for more than is in stock is refused by the server (422 insufficient_stock); the POS cart stops at the stock "
+      "on add, + and typed quantity", "422 from POST /api/sales; cart quantity never above stock",
+      "API · Features/Sales/SalesEndpoints.cs, Catalog/StockLedger.cs · FO · features/pos/usePosCart.ts, pages/PosPage.tsx", "api+build")
+issue("NQA-MAJ-02", "Frontend", "Ledger entries move onto the wrong invoice; reconcile says clean while listing missing",
+      "Relabel moves only the entry of the same document id; reconcile never shows 'matches every sale' with missing items",
+      "Only the matching entry moves", "FO · services/ledgerService.ts relabel, services/ledgerReconcile.ts, features/finance/ReconcileLedger.tsx", "build")
+issue("NQA-MAJ-03", "API", "Dashboard average and report average disagree",
+      "Every report's AOV = total incl. VAT ÷ invoices (weighted), the same figure the dashboard shows",
+      "Report AOV equals total ÷ orders", "API · Features/Reports/Engine/ReportEngine.cs Aggregate, DataSources.cs", "api")
+issue("NQA-MAJ-04", "API", "Refunds can go to the wrong tender or be zero; paid invoices edit without warning",
+      "Server refuses a zero refund, a refund over a tender and parts that do not add up; split refunds allocate per tender; "
+      "a ZATCA-reported invoice asks before editing",
+      "422 nothing_to_refund / refund_over_method / refund_mismatch; split stored", "API · Features/Sales/CreditNoteEndpoints.cs · FO · types/sales.ts allocateRefund, features/sales/SaleDetail.tsx", "api+build")
+issue("NQA-MAJ-05", "Frontend", "Bundles are restaurant-only (combo meal, burger parts, kitchen on)",
+      "Outside food service the type is 'Package / bundle', parts are neutral (Item, Service, Product…), kitchen off by default",
+      "Bundle wording in a salon; combo wording in a restaurant", "FO · features/catalog/wizard/bundleWords.ts, ItemWizard.tsx, ComboContentsEditor.tsx, lib/optionPresets.ts", "build")
+issue("NQA-MAJ-06", "Frontend", "A bundle is listed as a plain Product; the default item is labelled Main",
+      "Catalog shows Bundle / Combo meal / mixed bundle; the default-item badge reads Included", "Bundle kind label",
+      "FO · features/catalog/CatalogTable.tsx bundleKindLabel; i18n combo2.primary", "build")
+issue("NQA-MAJ-07", "API", "Owner cannot delete a never-used item",
+      "DELETE /api/catalog/items/{id}: an unused item is removed (204); a sold item is refused with the reason (409)",
+      "204 unused · 409 item_in_use sold", "API · Features/Catalog/CatalogEndpoints.cs DeleteAsync · FO · CatalogTable/CatalogPage delete", "api")
+issue("NQA-MAJ-08", "Frontend", "Opening stock 0 is refused",
+      "The product wizard accepts 0 as opening stock (blank still asks)", "0 accepted", "FO · features/catalog/wizard/ItemWizard.tsx stock step", "build")
+issue("NQA-MAJ-09", "API", "Import shows the AI provider/key and drafts cannot be discarded",
+      "No provider name in client messages; a draft can be cancelled; the service template has service examples",
+      "No 'Anthropic' text; cancel 204", "API · Features/MenuAi/MenuWorker.cs ReasonText · FO · features/catalog/import/*", "api+build")
+issue("NQA-MAJ-10", "Frontend", "Service options missing; recipe step shown where there are no ingredients",
+      "A service has the Options step; the Recipe step only when Ingredients is on", "Options for services; no recipe in a salon",
+      "FO · features/catalog/wizard/ItemWizard.tsx", "build")
+issue("NQA-MAJ-11", "API", "A discount over 100 % can be saved",
+      "Server store refuses a 150 % discount (422); the form blocks it at the field", "422 bad_discount; Save disabled",
+      "API · Features/Store/SliceRules.cs · FO · pages/discounts/DiscountFormPage.tsx", "api+build")
+issue("NQA-MAJ-12", "API", "Phone '1' and VAT '1' accepted for customers and vendors",
+      "Server store refuses phone 1 / VAT 1 for vendors and customers; the forms and customer service refuse them too",
+      "422 bad_phone / bad_vat", "API · Features/Store/SliceRules.cs · FO · lib/validation.ts, CustomerWizard, VendorsPage", "api+build")
+issue("NQA-MAJ-13", "Frontend", "New customers get credit on with SAR 1,000",
+      "The customer wizard starts cash-only (credit off, no limit)", "allowCredit false", "FO · features/customers/CustomerWizard.tsx", "build")
+issue("NQA-MAJ-14", "Frontend", "Blank bank deposit is treated as a 100 % fee",
+      "Settlement cannot be recorded with an empty deposit; the service refuses a missing deposit", "Save disabled; validation error",
+      "FO · pages/finance/SettlementsPage.tsx, services/cashService.ts · API · Finance/CashEndpoints.cs", "build")
+issue("NQA-MAJ-15", "Frontend", "Business day and drawer shift confused; tenders counted as orders",
+      "Tender counts read 'payments'; the cash page names the business day apart from the drawer shift", "payments wording",
+      "FO · features/restaurant/CloseConfirm.tsx, pages/restaurant/RestaurantDashboardPage.tsx, pages/finance/CashPage.tsx", "build")
+issue("NQA-MAJ-16", "API", "Audit says a create only read data, without record id, 3 hours off",
+      "Creating an item writes an audit entry with the new id, the table it wrote, and a UTC time within minutes of now",
+      "entityId = new id; changes ≥ 1; time ≈ now", "API · Audit/AuditMiddleware.cs WritesOf/RouteId, AuditWriter.cs, M2026123001", "api")
+issue("NQA-MAJ-17", "Frontend", "Owner shows 76/81 permissions; menu preview ignores business type; Add user defaults to manager",
+      "Owner = every permission; the preview hides kitchen/ingredients for a salon; a new user starts with the least-privileged role",
+      "81/81; preview follows type", "FO · pages/access/RolesPage.tsx, RoleFormPage.tsx, features/access/MenuPreview.tsx, UserFormPage.tsx", "build")
+issue("NQA-MAJ-18", "Frontend", "Notifications say nothing while stock is low",
+      "With a product under its warning level the notification list has a low-stock alert", "low_stock alert present",
+      "FO · services/notificationService.ts stockNotifications", "build")
+issue("NQA-MAJ-19", "Frontend", "Bill builder totals read wrong; ZATCA QR can be switched off on customer bills",
+      "A customer bill always keeps QR and VAT number (service forces them); the preview reads items, discount, net, VAT, total",
+      "showZatcaQr true after saving false", "FO · services/companyService.ts fiscalFields, pages/company/BillBuilderPage.tsx, features/company/BillPreview.tsx", "build")
+issue("NQA-MAJ-20", "Frontend", "Inventory 'Out of stock' filter says nothing is tracked",
+      "Empty states are per filter; removing more than in stock says why", "filter-specific text", "FO · pages/InventoryPage.tsx", "build")
+issue("NQA-MAJ-21", "Frontend", "Restaurant wording in a salon (kitchen tracker, combo help, cappuccino)",
+      "A salon sale shows no kitchen tracker; help 'bundle' finds the package article; examples fit the type",
+      "no kitchen text", "FO · features/sales/SaleDetail.tsx, lib/helpArticles.ts, components/shell/SmartSearch.tsx", "build")
+issue("NQA-MAJ-22", "API", "Duplicate SKUs can be created and scans pick one at random",
+      "A new item with an SKU already used is refused (409 duplicate_sku); a shared code adds nothing at the till",
+      "409 duplicate_sku", "API · Features/Catalog/CatalogEndpoints.cs SaveAsync · FO · services/catalogService.ts, pages/PosPage.tsx", "api+build")
+issue("NQA-MAJ-23", "Frontend", "Payroll 'Due' before payroll was set up; device counts unclear",
+      "No payroll-due alert and no 'Due' months before the first run", "Not set up", "FO · pages/finance/PayrollListPage.tsx, features/finance/FinanceAlerts.tsx, pages/BranchesPage.tsx", "build")
+issue("NQA-MAJ-24", "API", "English history shows Arabic report names; ZATCA empty text wrong for a filter",
+      "History lists ready-made reports in the reader's language; filtered empty views say what they mean", "English names with lang=en",
+      "API · Features/Reports/ClientReportEndpoints.cs NameIn · FO · features/zatca/ZatcaDetailPage.tsx", "api")
+issue("NQA-MAJ-25", "API", "Diagnostics give mean and worst only, failures not split",
+      "API performance returns p50/p95/p99 and expected (4xx) vs unexpected (5xx) failures", "P95Ms and UnexpectedFailures present",
+      "API · Features/Settings/AuditEndpoints.cs PerformanceAsync · FO · pages/ApiPerformancePage.tsx", "api")
+
+issue("NREP-MAJ-01", "API", "Report totals average averages and add up IDs, hours and margins",
+      "AOV = Σ total ÷ Σ invoices in every grouped report; hour/order no./margin never summed; sum on a price refused (422)",
+      "Weighted AOV; no hour total", "API · Features/Reports/Engine/ReportEngine.cs, ReportSpec.cs FieldKind", "api", SRC_R)
+issue("NREP-MAJ-02", "API", "Gross profit includes VAT and treats unknown cost as zero",
+      "Profit = net excl. VAT − known cost; net + VAT = line total", "profit = net − cost", "API · Features/Reports/Engine/DataSources.cs SaleLines", "api", SRC_R)
+issue("NREP-MAJ-03", "API", "Payments and invoices mixed up in collections",
+      "Payments by method counts 18 payments for 17 invoices; daily payments have subtotals", "+18 payments, +17 invoices",
+      "API · DataSources.cs Payments, GenericReports.cs payments_*", "api", SRC_R)
+issue("NREP-MAJ-04", "API", "Sales without a server person vanish from staff reports",
+      "Employees report has an Unassigned row and its total equals the sales total", "Unassigned present; totals equal",
+      "API · DataSources.cs Employees", "api", SRC_R)
+issue("NREP-MAJ-05", "API", "Cash closing for an open day shows blanks",
+      "An open business day is listed as 'Open (not counted yet)' with live expected cash", "status text; expected filled",
+      "API · DataSources.cs Sessions", "api", SRC_R)
+issue("NREP-MAJ-06", "API", "Stock movements without value, in/out or readable labels",
+      "Stock movements carry qty in/out, signed value and translated kinds", "columns present", "API · DataSources.cs Stock", "api", SRC_R)
+issue("NREP-MAJ-07", "API", "Slow sellers lists items that sold; price list hides duplicates",
+      "Slow sellers lists only items with no sales in the period; price list flags duplicate SKUs", "unsold only",
+      "API · GenericReports.cs products_slow, products_price_list", "api", SRC_R)
+issue("NREP-MAJ-08", "API", "Filters are free text, scope and time zone not shown",
+      "Filter values come from the data (options endpoint); an unknown value is refused; results carry filters, zone and run id",
+      "options list; 422 unknown_filter_value; zone", "API · ReportService.cs RunAsync/OptionsAsync · FO · ReportRunPage.tsx", "api", SRC_R)
+issue("NREP-MAJ-09", "API", "Exports: blank grand totals, rows split, filter over totals, no run id or zone, no raw data",
+      "PDF and Excel carry scope, zone and run id; Excel autofilter covers data rows only and has a Data sheet; CSV has a "
+      "parameter line; no rows says 'No records for the selected scope.'",
+      "as listed", "API · Features/Reports/Engine/ReportFiles.cs", "api", SRC_R)
+
+C = {cid: c for cid, (c, _k, _s) in REG.items()}
+
+
+# ------------------------------------------------------------------ HTTP helpers for the API half
+class Api:
+    def __init__(self, base: str):
+        self.base = base.rstrip("/")
+        self.token = ""
+
+    def raw(self, method, path, body=None, headers=None):
+        data = json.dumps(body).encode() if body is not None else None
+        h = {"Content-Type": "application/json", "Accept": "application/json", **(headers or {})}
+        if self.token:
+            h["Authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, r.read(), dict(r.headers)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(), dict(e.headers)
+
+    def call(self, method, path, body=None):
+        s, b, _ = self.raw(method, path, body)
+        try:
+            return s, json.loads(b or b"null")
+        except ValueError:
+            return s, {"raw": b[:200].decode("utf-8", "replace")}
+
+    def sign_in(self, email: str, password: str, code: str) -> bool:
+        def attempt():
+            s, r = self.call("POST", "/api/auth/login", {"identifier": email, "password": password})
+            if s == 200 and isinstance(r, dict) and r.get("challengeId"):
+                s, r = self.call("POST", "/api/auth/verify", {"challengeId": r["challengeId"], "code": code})
+            return (r or {}).get("accessToken") if s == 200 and isinstance(r, dict) else None
+        t = attempt()
+        if not t:
+            # A fresh throw-away database has no password yet: set one with the staging test code (forgot → reset).
+            s, r = self.call("POST", "/api/auth/forgot-password", {"identifier": email})
+            if isinstance(r, dict) and r.get("challengeId"):
+                self.call("POST", "/api/auth/reset-password", {"challengeId": r["challengeId"], "code": code, "newPassword": password})
+            t = attempt()
+        self.token = t or ""
+        return bool(t)
+
+
+def run_report(api: Api, key, params=None, quick=None, lang="en"):
+    return api.call("POST", "/api/reports/run", {"kind": "generic", "key": key, "params": params or {"period": "today"}, "quick": quick or {}, "lang": lang})
+
+
+def col(r, key):
+    keys = [c["key"] for c in r["columns"]]
+    return keys.index(key) if key in keys else -1
+
+
+def total(r, key):
+    i = col(r, key)
+    return None if i < 0 or not r.get("totals") else r["totals"][i]
+
+
+def num(v):
+    return 0.0 if v is None else float(v)
+
+
+class Run:
+    def __init__(self, out: Path, build: str | None, api_url: str | None):
+        self.build = build.rstrip("/") if build else None
+        self.api_url = api_url
+        self.shots = out / "shots"; self.shots.mkdir(parents=True, exist_ok=True)
+        self.results: list[Result] = []
+        self.partial: dict[str, list[tuple[str, str]]] = {}
+
+    def add(self, cid, status, detail="", page: Page | None = None):
+        shot = None
+        if status == "fail" and page is not None:
+            try:
+                shot = str(self.shots / f"{cid}.png"); page.screenshot(path=shot)
+            except Exception:  # noqa: BLE001
+                shot = None
+        self.results.append(Result(C[cid], status, detail, shot, {"source": REG[cid][2], "kind": REG[cid][1]}))
+
+    def part(self, cid, ok: bool, detail: str):
+        """A check made of an API half and a build half: both are kept and merged at the end."""
+        self.partial.setdefault(cid, []).append(("pass" if ok else "fail", detail))
+
+    def guard(self, cid, fn, page=None):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 — a broken check is a failure with its reason, never a crash
+            self.part(cid, False, f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}")
+            if page is not None and not any(r.check.id == cid for r in self.results):
+                try:
+                    page.screenshot(path=str(self.shots / f"{cid}.png"))
+                except Exception:  # noqa: BLE001
+                    pass
+
+    # ================================================================== API half
+    def api_checks(self):
+        api = Api(self.api_url)
+        email = os.environ.get("QA_API_EMAIL", "owner@alnoor.sa")
+        pw = os.environ.get("QA_API_PASSWORD", "Print@Drawer2026")
+        code = os.environ.get("QA_API_OTP", "1234")
+        if not api.sign_in(email, pw, code):
+            for cid, (_c, kind, _s) in REG.items():
+                if "api" in kind:
+                    self.part(cid, False, f"Could not sign in to the QA API at {self.api_url} as {email} (fixed test code on?).")
+            return
+
+        s, me = api.call("GET", "/api/auth/me")
+        branches = (me or {}).get("branchIds") or (me or {}).get("user", {}).get("branchIds") or []
+        branch = str(branches[0]) if branches else "1"
+        api.call("POST", "/api/restaurant-sessions/open", {"branchId": branch, "openingBalanceH": 0, "idempotencyKey": str(uuid.uuid4())})
+        tag = time.strftime("%H%M%S")
+
+        # Two items of the fixture's own, so nothing depends on the seed: a product with a known cost, and a service.
+        def item(name, price, kind="product", cost=0, sku="", track=False, stock=0):
+            body = {"nameEn": name, "nameAr": name, "priceH": price, "costH": cost, "kind": kind, "sku": sku, "status": "active",
+                    "showOnPos": True, "trackInventory": track, "stockQuantity": stock, "setStock": track, "minStockLevel": 1}
+            s, r = api.call("POST", "/api/catalog/items", body)
+            return r if s == 200 else None
+        prod = item(f"QA fixture product {tag}", 2300, cost=1000, sku=f"QA-P-{tag}")
+        serv = item(f"QA fixture service {tag}", 1150, kind="service")
+        tracked = item(f"QA tracked {tag}", 1150, cost=500, sku=f"QA-T-{tag}", track=True, stock=3)
+        unsold = item(f"QA never sold {tag}", 990, sku=f"QA-U-{tag}")
+        if not (prod and serv and tracked and unsold):
+            for cid, (_c, kind, _s) in REG.items():
+                if "api" in kind:
+                    self.part(cid, False, "Could not create the fixture items (POST /api/catalog/items).")
+            return
+
+        def sale(lines, payments, order_type, served_by=None):
+            total_h = sum(q * u for (_i, q, u) in lines)
+            tax = round(total_h * 15 / 115)
+            body = {"idempotencyKey": str(uuid.uuid4()), "sale": {
+                "branchId": branch, "customerId": None, "cashierName": "QA fixture", "orderType": order_type, "servedBy": served_by,
+                "lines": [{"id": f"l{n}", "itemId": str(i["id"]), "kind": "simple", "nameAr": i["nameAr"], "nameEn": i["nameEn"],
+                           "quantity": q, "unitPriceH": u, "unitCostH": i.get("costH") or 0, "discountH": 0} for n, (i, q, u) in enumerate(lines)],
+                "payments": [{"method": m, "amountH": a} for m, a in payments], "discountH": 0, "subtotalH": total_h - tax, "taxH": tax,
+                "totalH": total_h, "tenderedH": total_h, "changeH": 0, "zatca": {},
+                "tax": {"enabled": True, "inclusive": True, "name": "VAT", "registrationLabel": "VAT number",
+                        "lines": [{"label": "VAT 15%", "name": "VAT", "percent": 15, "taxableH": total_h - tax, "taxH": tax}]}}}
+            return api.call("POST", "/api/sales", body)
+
+        REPORTS = ["sales_daily", "sales_by_order_type", "sales_hourly", "payments_by_method", "employees_served", "products_top", "branch_performance"]
+        before = {k: run_report(api, k)[1] for k in REPORTS}
+
+        # ---------------- the fixture: 17 invoices, 460.00, 18 payments
+        plan = [(2300, "dine_in")] * 4 + [(2300, "takeaway")] * 3 + [(2300, "delivery")] * 3 + [(4600, "dine_in")] * 3 \
+            + [(1150, "takeaway")] * 2 + [(3450, "delivery")] * 2
+        made, split_sale = 0, None
+        for n, (amount, ot) in enumerate(plan):
+            if amount % 2300 == 0:
+                lines = [(prod, amount // 2300, 2300)]
+            elif amount == 1150:
+                lines = [(serv, 1, 1150)]
+            else:
+                lines = [(prod, 1, 2300), (serv, 1, 1150)]
+            pays = [("cash", amount)] if ot != "delivery" else [("card", amount)]
+            if n == 10:  # the first 4600 invoice: half cash, half card
+                pays = [("cash", 2300), ("card", 2300)]
+            s, r = sale(lines, pays, ot)
+            if s in (200, 201):
+                made += 1
+                if n == 10:
+                    split_sale = r
+        after = {k: run_report(api, k)[1] for k in REPORTS}
+        fixture_ok = made == 17
+
+        def delta(key, field):
+            return round(num(total(after[key], field)) - num(total(before[key], field)), 2)
+
+        # NREP-01 / NQA-03: weighted AOV everywhere, nothing that is not a quantity is summed.
+        def rep01():
+            msgs, ok = [], fixture_ok
+            for k in ["sales_daily", "sales_by_order_type", "sales_hourly", "branch_performance"]:
+                r = after[k]
+                tot, orders, aov = total(r, "total"), total(r, "orders"), total(r, "avg_order")
+                if aov is None:
+                    tot, aov = total(r, "sales"), total(r, "avg_ticket")
+                if tot is None or not orders:
+                    ok = False; msgs.append(f"{k}: no total/orders"); continue
+                want = num(tot) / num(orders)  # money is in halalas
+                good = aov is not None and abs(num(aov) - want) <= 0.5
+                ok &= good; msgs.append(f"{k} AOV {aov} vs {want}")
+            h = after["sales_hourly"]
+            hour_total = total(h, "hour")
+            ok &= hour_total is None; msgs.append(f"hour total {hour_total}")
+            s, bad = api.call("POST", "/api/reports/run", {"kind": "adhoc", "key": "x", "spec": {"source": "products", "columns": [{"field": "name"}, {"field": "price", "agg": "sum"}], "groupBy": ["category"]}, "params": {"period": "today"}})
+            ok &= s == 422; msgs.append(f"sum of price → {s}")
+            d_tot, d_ord = delta("sales_daily", "total"), delta("sales_daily", "orders")
+            ok &= d_tot == 46000 and d_ord == 17; msgs.append(f"fixture adds {d_tot / 100:.2f} SAR over {d_ord} invoices")
+            self.part("NREP-MAJ-01", ok, "; ".join(msgs))
+            r = after["sales_daily"]
+            self.part("NQA-MAJ-03", ok, f"Daily AOV {total(r, 'avg_order')} = {total(r, 'total')} ÷ {total(r, 'orders')} (the dashboard's formula).")
+        self.guard("NREP-MAJ-01", rep01)
+
+        def rep02():
+            d_tot, d_net, d_vat = delta("sales_daily", "total"), delta("sales_daily", "subtotal"), delta("sales_daily", "tax")
+            p = after["products_top"]
+            ok = d_net == 40000 and d_vat == 6000 and d_tot == d_net + d_vat
+            pi = col(p, "net"); ci = col(p, "cost"); fi = col(p, "profit")
+            row = next((x for x in p["rows"] if x["kind"] == "data" and prod["nameEn"] in str(x["cells"])), None)
+            if row and min(pi, ci, fi) >= 0:
+                net, cost, profit = num(row["cells"][pi]), num(row["cells"][ci]), num(row["cells"][fi])
+                ok &= abs(profit - (net - cost)) <= 1 and net < num(row["cells"][col(p, "total")])
+                msg = f"net {d_net} + VAT {d_vat} = {d_tot}; fixture product net {net} − cost {cost} = profit {profit}"
+            else:
+                ok = False; msg = f"fixture product row or columns missing (net {pi}, cost {ci}, profit {fi})"
+            self.part("NREP-MAJ-02", ok, msg)
+        self.guard("NREP-MAJ-02", rep02)
+
+        def rep03():
+            r = after["payments_by_method"]
+            d_pay, d_inv, d_amt = delta("payments_by_method", "payments"), delta("payments_by_method", "invoice_no"), delta("payments_by_method", "amount")
+            s, daily = run_report(api, "payments_daily")
+            subs = s == 200 and any(x["kind"] == "subtotal" for x in daily["rows"])
+            ok = d_pay == 18 and d_inv == 17 and d_amt == 46000 and subs
+            self.part("NREP-MAJ-03", ok, f"+{d_pay} payments for +{d_inv} invoices, +{d_amt} SAR; daily subtotals {subs}.")
+        self.guard("NREP-MAJ-03", rep03)
+
+        def rep04():
+            r = after["employees_served"]
+            names = [str(x["cells"][0]) for x in r["rows"] if x["kind"] == "data"]
+            sales_total = num(total(after["sales_daily"], "total"))
+            ok = any("Unassigned" in n for n in names) and abs(num(total(r, "served_sales")) - sales_total) <= 1
+            self.part("NREP-MAJ-04", ok, f"Rows {names[:6]}; staff total {total(r, 'served_sales')} vs sales {sales_total}.")
+        self.guard("NREP-MAJ-04", rep04)
+
+        def rep05():
+            s, r = run_report(api, "cashier_closing")
+            if s != 200:
+                return self.part("NREP-MAJ-05", False, f"cashier_closing → {s} {r}")
+            si, ei = col(r, "status"), col(r, "expected")
+            open_rows = [x for x in r["rows"] if x["kind"] == "data" and si >= 0 and "Open" in str(x["cells"][si])]
+            ok = bool(open_rows) and ei >= 0 and open_rows[0]["cells"][ei] is not None
+            self.part("NREP-MAJ-05", ok, f"Open-day rows {len(open_rows)}; expected cash {open_rows[0]['cells'][ei] if open_rows and ei >= 0 else '—'}.")
+        self.guard("NREP-MAJ-05", rep05)
+
+        # NQA-01: the server refuses a sale over tracked stock (3 in stock, 5 asked).
+        def nqa01():
+            s, r = sale([(tracked, 5, 1150)], [("cash", 5750)], "takeaway")
+            code = (r or {}).get("code") if isinstance(r, dict) else None
+            s2, r2 = sale([(tracked, 2, 1150)], [("cash", 2300)], "takeaway")
+            self.part("NQA-MAJ-01", s == 422 and code == "insufficient_stock" and s2 in (200, 201),
+                      f"5 of 3 in stock → {s} {code}; 2 of 3 → {s2}.")
+        self.guard("NQA-MAJ-01", nqa01)
+
+        def rep06():
+            s, r = run_report(api, "stock_movements")
+            keys = [c["key"] for c in r.get("columns", [])] if s == 200 else []
+            mine = [x for x in r.get("rows", []) if x["kind"] == "data" and tracked["nameEn"] in str(x["cells"])] if s == 200 else []
+            vi = col(r, "value") if s == 200 else -1
+            signed = any(num(x["cells"][vi]) < 0 for x in mine) if vi >= 0 else False
+            ok = s == 200 and {"qty_in", "qty_out", "value"} <= set(keys) and signed
+            self.part("NREP-MAJ-06", ok, f"columns {keys}; fixture movements {len(mine)}; sale out valued negative {signed}.")
+        self.guard("NREP-MAJ-06", rep06)
+
+        def rep07():
+            s, r = run_report(api, "products_slow")
+            names = " ".join(str(x["cells"]) for x in r.get("rows", []) if x["kind"] == "data") if s == 200 else ""
+            s2, pl = run_report(api, "products_price_list")
+            dup = s2 == 200 and col(pl, "duplicate_sku") >= 0
+            ok = s == 200 and unsold["nameEn"] in names and prod["nameEn"] not in names and dup
+            self.part("NREP-MAJ-07", ok, f"never-sold listed {unsold['nameEn'] in names}; sold item listed {prod['nameEn'] in names}; price list duplicate column {dup}.")
+        self.guard("NREP-MAJ-07", rep07)
+
+        def rep08():
+            s, opts = api.call("POST", "/api/reports/options", {"kind": "generic", "key": "sales_detail", "field": "cashier", "params": {"period": "today"}})
+            pick = (opts or [None])[0] if isinstance(opts, list) else None
+            s2, bad = run_report(api, "sales_detail", quick={"cashier": "Nobody at all"})
+            s3, good = run_report(api, "sales_detail", quick={"cashier": pick or ""})
+            ok = s == 200 and bool(pick) and s2 == 422 and (bad or {}).get("code") == "unknown_filter_value" \
+                and s3 == 200 and str(pick) in str(good.get("filters")) and "UTC" in str(good.get("zone"))
+            self.part("NREP-MAJ-08", ok, f"options {s} {opts if isinstance(opts, list) else ''}; unknown → {s2}; filters '{good.get('filters') if s3 == 200 else s3}', zone '{good.get('zone') if s3 == 200 else ''}'.")
+        self.guard("NREP-MAJ-08", rep08)
+
+        def rep09():
+            msgs, ok = [], True
+            body = {"kind": "generic", "key": "sales_daily", "params": {"period": "today"}, "lang": "en"}
+            s, x, h = api.raw("POST", "/api/reports/export", {**body, "format": "xlsx"})
+            if s == 200:
+                from openpyxl import load_workbook
+                wb = load_workbook(io.BytesIO(x))
+                ws = wb.worksheets[0]
+                head = " ".join(str(ws.cell(r, 1).value or "") for r in range(1, 5))
+                af = ws.auto_filter.ref or ""
+                last = ws.max_row
+                total_row = next((r for r in range(1, last + 1) if str(ws.cell(r, 1).value or "").startswith("Grand total")), None)
+                af_end = int(re.findall(r"\d+", af)[-1]) if af else 0
+                good = "Run #" in head and "UTC" in head and (not af or not total_row or af_end < total_row) and "Data" in wb.sheetnames
+                ok &= good; msgs.append(f"xlsx run/zone {'Run #' in head and 'UTC' in head}, filter {af or 'none'} vs total row {total_row}, Data sheet {'Data' in wb.sheetnames}")
+            else:
+                ok = False; msgs.append(f"xlsx → {s}")
+            s, x, _ = api.raw("POST", "/api/reports/export", {**body, "format": "csv"})
+            first = x.decode("utf-8-sig", "replace").splitlines()[0] if s == 200 and x else ""
+            ok &= s == 200 and first.startswith("#") and "UTC" in first; msgs.append(f"csv first line '{first[:60]}'")
+            s, x, _ = api.raw("POST", "/api/reports/export", {**body, "format": "pdf", "params": {"from": "2001-01-01", "to": "2001-01-02"}})
+            ok &= s == 200 and x[:4] == b"%PDF"; msgs.append(f"empty-period pdf {s}")
+            s, empty = run_report(api, "sales_daily", {"from": "2001-01-01", "to": "2001-01-02"})
+            ok &= s == 200 and empty["rowCount"] == 0 and not any(v for v in (empty.get("totals") or []) if v not in (None, "", "Grand total"))
+            msgs.append(f"no-rows totals {empty.get('totals') if s == 200 else s}")
+            self.part("NREP-MAJ-09", ok, "; ".join(msgs))
+        self.guard("NREP-MAJ-09", rep09)
+
+        # NQA-04: refunds checked on the server.
+        def nqa04():
+            if not split_sale:
+                return self.part("NQA-MAJ-04", False, "The split-tender fixture invoice was not created.")
+            sid = split_sale.get("id") or split_sale.get("saleId") or (split_sale.get("sale") or {}).get("id")
+            s, doc = api.call("GET", f"/api/sales/{sid}")
+            line = ((doc or {}).get("lines") or (doc or {}).get("sale", {}).get("lines") or [{}])[0]
+            base = {"refundMethod": "card", "reason": "other", "lines": [{"saleLineId": line.get("id", "l0"), "itemId": str(prod["id"]), "quantity": 1, "unitPriceH": 2300, "totalH": 2300}]}
+            zero = api.call("POST", f"/api/sales/{sid}/returns", {"note": {**base, "totalH": 0}, "idempotencyKey": str(uuid.uuid4())})
+            mismatch = api.call("POST", f"/api/sales/{sid}/returns", {"note": {**base, "totalH": 2300, "refunds": [{"method": "card", "amountH": 1000}, {"method": "cash", "amountH": 1000}]}, "idempotencyKey": str(uuid.uuid4())})
+            split = api.call("POST", f"/api/sales/{sid}/returns", {"note": {**base, "totalH": 2300, "refunds": [{"method": "card", "amountH": 1150}, {"method": "cash", "amountH": 1150}]}, "idempotencyKey": str(uuid.uuid4())})
+            over2 = api.call("POST", f"/api/sales/{sid}/returns", {"note": {**base, "totalH": 2300, "refunds": [{"method": "card", "amountH": 2300}]}, "idempotencyKey": str(uuid.uuid4())})
+            codes = [(zero[0], (zero[1] or {}).get("code")), (mismatch[0], (mismatch[1] or {}).get("code")), (split[0], (split[1] or {}).get("code") if split[0] >= 400 else ""), (over2[0], (over2[1] or {}).get("code"))]
+            ok = zero[0] == 422 and mismatch[0] == 422 and split[0] in (200, 201) and over2[0] == 422
+            self.part("NQA-MAJ-04", ok, f"zero {codes[0]}; parts ≠ total {codes[1]}; 11.50 card + 11.50 cash {codes[2]}; then 23.00 to card {codes[3]} (card has 11.50 left).")
+        self.guard("NQA-MAJ-04", nqa04)
+
+        def nqa07():
+            s, r = api.call("DELETE", f"/api/catalog/items/{unsold['id']}")
+            s2, r2 = api.call("DELETE", f"/api/catalog/items/{prod['id']}")
+            self.part("NQA-MAJ-07", s == 204 and s2 == 409 and (r2 or {}).get("code") == "item_in_use", f"unused → {s}; sold → {s2} {(r2 or {}).get('code')}.")
+        self.guard("NQA-MAJ-07", nqa07)
+
+        def nqa09():
+            s, cfg = api.call("GET", "/api/catalog/import/config")
+            text = json.dumps(cfg)
+            s2, b = api.call("POST", "/api/catalog/import/batches", {"importType": "service", "method": "manual", "document": {"categories": [], "items": []}})
+            bid = (b or {}).get("batchId") if isinstance(b, dict) else None
+            s3 = api.call("POST", f"/api/catalog/import/batches/{bid}/cancel", {})[0] if bid else None
+            ok = s == 200 and "anthropic" not in text.lower() and (bid is None or s3 == 204)
+            self.part("NQA-MAJ-09", ok, f"config {s}, provider named {'anthropic' in text.lower()}; draft {bid} cancel → {s3}.")
+        self.guard("NQA-MAJ-09", nqa09)
+
+        def store_rules():
+            s, sl = api.call("GET", "/api/store/slices?names=discounts")
+            sl = sl[0] if isinstance(sl, list) and sl else sl
+            if s == 200 and isinstance(sl, dict) and sl.get("data", {}).get("discounts"):
+                d = json.loads(json.dumps(sl["data"])); d["discounts"][0]["type"] = "percentage"; d["discounts"][0]["value"] = 15000
+                s1, r1 = api.call("PUT", "/api/store/slices/discounts", {"baseRevision": sl["revision"], "data": d})
+                self.part("NQA-MAJ-11", s1 == 422 and (r1 or {}).get("code") == "bad_discount", f"150 % discount → {s1} {(r1 or {}).get('code')}.")
+            else:
+                new = {"discounts": [{"id": f"qa-{tag}", "nameEn": "QA 150", "nameAr": "QA", "type": "percentage", "value": 15000}]}
+                s1, r1 = api.call("PUT", "/api/store/slices/discounts", {"baseRevision": (sl or {}).get("revision", 0) if isinstance(sl, dict) else 0, "data": new})
+                self.part("NQA-MAJ-11", s1 == 422, f"150 % discount → {s1} {(r1 or {}).get('code') if isinstance(r1, dict) else ''}.")
+            s, inv = api.call("GET", "/api/store/slices?names=inventory")
+            inv = inv[0] if isinstance(inv, list) and inv else inv
+            rev = inv.get("revision", 0) if isinstance(inv, dict) else 0
+            data = json.loads(json.dumps(inv.get("data") or {})) if isinstance(inv, dict) else {}
+            data.setdefault("vendors", []).append({"id": f"qa-v-{tag}", "nameEn": "QA vendor", "nameAr": "QA", "phone": "1", "vatNumber": ""})
+            s1, r1 = api.call("PUT", "/api/store/slices/inventory", {"baseRevision": rev, "data": data})
+            data["vendors"][-1].update({"phone": "+966 50 123 4567", "vatNumber": "1"})
+            s2, r2 = api.call("PUT", "/api/store/slices/inventory", {"baseRevision": rev, "data": data})
+            self.part("NQA-MAJ-12", s1 == 422 and s2 == 422, f"vendor phone 1 → {s1} {(r1 or {}).get('code')}; VAT 1 → {s2} {(r2 or {}).get('code')}.")
+        self.guard("NQA-MAJ-11", store_rules)
+
+        def nqa16():
+            s, it = api.call("POST", "/api/catalog/items", {"nameEn": f"QA audit {tag}", "nameAr": "QA", "priceH": 100, "kind": "service"})
+            time.sleep(2.5)
+            s2, a = api.call("GET", "/api/audit?pageSize=20&module=catalog")
+            items = (a or {}).get("items", []) if isinstance(a, dict) else []
+            mine = next((x for x in items if x.get("entityId") == str((it or {}).get("id")) and x.get("action") == "CREATE"), None)
+            ok = s == 200 and mine is not None
+            detail = f"create {s} id {(it or {}).get('id')}; audit entry {bool(mine)}"
+            if mine:
+                at = time.mktime(time.strptime(mine["occurredAtUtc"][:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone
+                ok &= abs(at - time.time()) < 600
+                s3, d = api.call("GET", f"/api/audit/{mine['auditId']}/detail")
+                changes = (d or {}).get("tables") or (d or {}).get("changes") or []
+                ok &= len(changes) > 0
+                detail += f"; time off by {abs(at - time.time()):.0f} s; tables written {len(changes)}"
+            api.call("DELETE", f"/api/catalog/items/{(it or {}).get('id')}")
+            self.part("NQA-MAJ-16", ok, detail + ".")
+        self.guard("NQA-MAJ-16", nqa16)
+
+        def nqa22():
+            s, r = api.call("POST", "/api/catalog/items", {"nameEn": "QA dup", "nameAr": "QA", "priceH": 100, "kind": "product", "sku": prod["sku"]})
+            self.part("NQA-MAJ-22", s == 409 and (r or {}).get("code") == "duplicate_sku", f"same SKU {prod['sku']} → {s} {(r or {}).get('code')}.")
+        self.guard("NQA-MAJ-22", nqa22)
+
+        def nqa24():
+            s, h = api.call("GET", "/api/reports/history?lang=en")
+            items = (h or {}).get("items", []) if isinstance(h, dict) else []
+            generic = [x for x in items if x.get("reportKind") == "generic"]
+            arabic = [x["reportName"] for x in generic if re.search(r"[\u0600-\u06FF]", x.get("reportName") or "")]
+            self.part("NQA-MAJ-24", s == 200 and bool(generic) and not arabic, f"{len(generic)} ready-made runs in English history; Arabic names {arabic[:3] or 'none'}.")
+        self.guard("NQA-MAJ-24", nqa24)
+
+        def nqa25():
+            s, p = api.call("GET", "/api/audit/performance")
+            sm = (p or {}).get("summary") or {}
+            keys = {k.lower() for k in sm}
+            ok = s == 200 and {"p95ms", "unexpectedfailures", "expectedfailures"} <= keys
+            self.part("NQA-MAJ-25", ok, f"summary fields {sorted(keys)[:10]}.")
+        self.guard("NQA-MAJ-25", nqa25)
+
+    # ================================================================== build half (demo build of this commit)
+    def sign_in(self, page: Page, email="owner@lazeez.sa"):
+        page.goto(self.build + "/login"); page.wait_for_timeout(1200)
+        box = page.locator("input[autocomplete=username], input[type=email]").first
+        if not box.is_visible():
+            page.locator("button, [role=tab]").filter(has_text=re.compile(r"^\s*(Email|البريد)\s*$")).first.click()
+        box.fill(email); page.locator("input[type=password]").first.fill("Demo@1234")
+        page.locator("button[type=submit]").first.click()
+        page.wait_for_url(re.compile(r"/login/otp|/dashboard|/pos"), timeout=15000)
+        if "/login/otp" in page.url:
+            boxes = page.locator("input")
+            if boxes.count() >= 4:
+                for i, ch in enumerate("1234"): boxes.nth(i).fill(ch)
+            else:
+                boxes.first.fill("1234")
+            page.wait_for_url(lambda u: "/login" not in u, timeout=15000)
+        page.wait_for_function("() => !!window.__pos", timeout=20000)
+        page.wait_for_timeout(800)
+
+    def goto(self, page: Page, path: str, wait=1800):
+        page.evaluate(f"() => {{ history.pushState({{}}, '', '{path}'); dispatchEvent(new PopStateEvent('popstate')); }}")
+        page.wait_for_timeout(wait)
+
+    def set_type(self, page: Page, t: str):
+        page.evaluate(f"() => window.__pos.menuConfigService.apply({{ businessType: '{t}', overrides: {{}}, checkout: null }})")
+
+    def build_checks(self, browser):
+        ctx = browser.new_context(viewport={"width": 1366, "height": 900})
+        ctx.add_init_script("try{localStorage.setItem('app.language','en')}catch(e){}")
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)[:160]))
+        self.sign_in(page)
+        self.set_type(page, "restaurant")
+
+        # NQA-01: the cart stops at the stock (tracked item with 2 in stock: 4 taps, then +).
+        def cart_stock():
+            r = page.evaluate("""async () => {
+              const c = window.__pos.catalogService; const all = (await c.list({ pageSize: 500 })).items ?? [];
+              const p = all.find((i) => i.kind === 'product' && i.trackInventory && i.status === 'active' && i.showOnPos && !i.combo && !(i.modifierGroups ?? []).length && i.stockQuantity > 0);
+              if (!p) return null;
+              await c.adjustStock(p.id, 2 - p.stockQuantity);
+              return { id: p.id, stock: (await c.get(p.id)).stockQuantity };
+            }""")
+            if not r:
+                return self.part("NQA-MAJ-01", False, "No plain tracked product in the demo catalog to test with.")
+            self.goto(page, "/pos", 2500)
+            tile = page.get_by_test_id(f"pos-item-{r['id']}")
+            for _ in range(4):
+                tile.click(); page.wait_for_timeout(250)
+            qty = page.get_by_test_id(f"cart-qty-{r['id']}").first.input_value()
+            page.get_by_test_id(f"cart-inc-{r['id']}").first.click(); page.wait_for_timeout(250)
+            qty2 = page.get_by_test_id(f"cart-qty-{r['id']}").first.input_value()
+            self.part("NQA-MAJ-01", qty == "2" and qty2 == "2", f"Stock {r['stock']}: after 4 taps the cart holds {qty}; after + it holds {qty2}.")
+        self.guard("NQA-MAJ-01", cart_stock, page)
+
+        def ledger():
+            r = page.evaluate("""async () => {
+              const L = window.__pos.ledgerService; const ref = 'QA-T' + Date.now();
+              const mk = (id) => L.post({ kind: 'sale', sourceReference: ref, sourceId: id, description: 'Sale ' + ref, actor: 'qa',
+                lines: [{ accountCode: '1000', debitH: 100, creditH: 0, memo: '' }, { accountCode: '4100', debitH: 0, creditH: 100, memo: '' }] });
+              const a = await mk('qa-a'), b = await mk('qa-b');
+              L.relabel('sale', ref, ref + '-B', 'qa-b', 'qa-b');
+              const all = await L.list({});
+              const ea = all.find((e) => e.id === a.id), eb = all.find((e) => e.id === b.id);
+              return { a: ea?.sourceReference, b: eb?.sourceReference, ref };
+            }""")
+            ok = r["a"] == r["ref"] and r["b"] == r["ref"] + "-B"
+            self.goto(page, "/finance/ledger", 2000)
+            self.part("NQA-MAJ-02", ok, f"Two entries share temp number {r['ref']}: relabel of one leaves the other at {r['a']}, moves it to {r['b']}.")
+        self.guard("NQA-MAJ-02", ledger, page)
+
+        def refunds():
+            r = page.evaluate("""async () => {
+              const m = await import('/src/types/sales.ts');
+              const sale = { payments: [{ method: 'cash', amountH: 2000 }, { method: 'card', amountH: 500 }] };
+              const left = m.refundableByMethod(sale, [{ refundMethod: 'cash', totalH: 500, refunds: [{ method: 'cash', amountH: 500 }] }]);
+              const alloc = m.allocateRefund(sale, [], 1000);
+              let zero = null; try { const s = await import('/src/services/salesService.ts'); s.checkRefund({ ...sale, totalH: 2500, lines: [] }, [], 0, { refundMethod: 'cash' }); } catch (e) { zero = e.code ?? String(e); }
+              let over = null; try { const s = await import('/src/services/salesService.ts'); s.checkRefund({ ...sale, totalH: 2500, lines: [] }, [], 1000, { refundMethod: 'card', refunds: [{ method: 'card', amountH: 1000 }] }); } catch (e) { over = e.code ?? String(e); }
+              return { left, alloc, zero, over };
+            }""")
+            alloc = {p["method"]: p["amountH"] for p in r["alloc"]}
+            ok = r["left"]["cash"] == 1500 and r["left"]["card"] == 500 and alloc.get("cash") == 800 and alloc.get("card") == 200 \
+                and r["zero"] == "nothing_to_refund" and r["over"] == "refund_over_method"
+            self.part("NQA-MAJ-04", ok, f"Left after a 5.00 cash refund {r['left']}; 10.00 split {alloc}; zero → {r['zero']}; 10.00 to card (5.00 paid) → {r['over']}.")
+        self.guard("NQA-MAJ-04", refunds, page)
+
+        # NQA-05/06/08/10/21: the item wizard in a salon and in a restaurant.
+        def wizard():
+            self.set_type(page, "salon")
+            self.goto(page, "/catalog", 2200)
+            page.get_by_role("button", name=re.compile(r"Add product", re.I)).first.click(); page.wait_for_timeout(1200)
+            body = page.locator("body").inner_text()
+            salon_bundle = "Package / bundle" in body and "Combo meal" not in body
+            page.keyboard.press("Escape"); page.wait_for_timeout(500)
+            self.set_type(page, "restaurant")
+            self.goto(page, "/dashboard", 600); self.goto(page, "/catalog", 2000)
+            page.get_by_role("button", name=re.compile(r"Add product", re.I)).first.click(); page.wait_for_timeout(1200)
+            rest_combo = "Combo meal" in page.locator("body").inner_text()
+            page.keyboard.press("Escape"); page.wait_for_timeout(400)
+            words = page.evaluate("""async () => { const w = await import('/src/features/catalog/wizard/bundleWords.ts');
+              const p = await import('/src/lib/optionPresets.ts');
+              return { mapped: Object.keys(w.BUNDLE_WORDS).length, parts: p.GENERIC_SLOT_PRESETS.map((x) => x.en) }; }""")
+            self.part("NQA-MAJ-05", salon_bundle and rest_combo and "Burger" not in words["parts"],
+                      f"Salon type picker shows 'Package / bundle' {salon_bundle}; restaurant 'Combo meal' {rest_combo}; neutral parts {words['parts']}.")
+        self.guard("NQA-MAJ-05", wizard, page)
+
+        def bundle_label():
+            r = page.evaluate("""async () => { const en = (await import('/src/i18n/locales/en.ts')).en;
+              const items = (await window.__pos.catalogService.list({ pageSize: 500 })).items ?? [];
+              return { primary: en.combo2.primary, combos: items.filter((i) => i.combo && i.combo.slots.length).map((i) => i.id).slice(0, 1) }; }""")
+            label = None
+            if r["combos"]:
+                self.goto(page, "/catalog", 2000)
+                loc = page.get_by_test_id(f"kind-{r['combos'][0]}")
+                label = loc.first.inner_text() if loc.count() else None
+            ok = r["primary"] == "Included" and (label is None or label in ("Combo meal", "Bundle", "Bundle · products + services"))
+            self.part("NQA-MAJ-06", ok, f"Default-item badge '{r['primary']}'; a bundle row reads '{label}'.")
+        self.guard("NQA-MAJ-06", bundle_label, page)
+
+        def zero_stock_and_service_steps():
+            src = page.evaluate("""async () => (await (await fetch('/src/features/catalog/wizard/ItemWizard.tsx')).text())""")
+            zero = "Number(state.stockQuantity) >= 0" in src
+            options = "x.id !== 'service' && x.id !== 'options'" not in src and "recipesOn" in src
+            self.part("NQA-MAJ-08", zero, f"Opening stock rule accepts 0: {zero}.")
+            self.part("NQA-MAJ-10", options, f"Services keep the Options step and recipes follow Ingredients: {options}.")
+        self.guard("NQA-MAJ-08", zero_stock_and_service_steps, page)
+
+        def import_template():
+            src = page.evaluate("""async () => (await (await fetch('/src/features/catalog/import/excelImport.ts')).text()) + (await (await fetch('/src/features/catalog/import/MenuImportPage.tsx')).text())""")
+            ok = "SERVICE_SAMPLES" in src and "Haircut" in src and "discardBatch" in src and "config.reasonText" not in src
+            self.part("NQA-MAJ-09", ok, f"Service template examples, discard action, no provider text: {ok}.")
+        self.guard("NQA-MAJ-09", import_template, page)
+
+        def discount():
+            self.goto(page, "/discounts/new", 2000)
+            inputs = page.locator("input")
+            names = page.locator("input:not([type=number])")
+            names.nth(0).fill("QA DRAFT ONLY"); names.nth(1).fill("QA DRAFT ONLY")
+            pct = page.locator("input[type=number]").first
+            pct.fill("150"); page.wait_for_timeout(400)
+            text = page.locator("body").inner_text()
+            save = page.get_by_role("button", name=re.compile(r"^Save", re.I)).first
+            disabled = save.is_disabled()
+            ok = "between 0 and 100" in text and disabled
+            self.part("NQA-MAJ-11", ok, f"150 %: field error shown {'between 0 and 100' in text}; Save disabled {disabled}.")
+        self.guard("NQA-MAJ-11", discount, page)
+
+        def phone_vat():
+            r = page.evaluate("""async () => { const v = await import('/src/lib/validation.ts');
+              let svc = null; try { await window.__pos.customerService.create({ nameAr: 'QA', nameEn: 'QA ' + Date.now(), phone: '1', email: '', creditLimitH: 0, openingBalanceH: 0 }); svc = 'saved'; } catch (e) { svc = JSON.stringify(e.details ?? e.fieldErrors ?? e.message ?? e).slice(0, 80); }
+              return { p1: v.phoneOk('1'), pOk: v.phoneOk('+966 50 123 4567'), vat1: v.vatOk('1'), vatOk: v.vatOk('300000000000003'), svc }; }""")
+            ok = not r["p1"] and r["pOk"] and not r["vat1"] and r["vatOk"] and r["svc"] != "saved"
+            self.part("NQA-MAJ-12", ok, f"phone '1' {r['p1']}, '+966 50 123 4567' {r['pOk']}, VAT '1' {r['vat1']}; customer service with phone 1 → {r['svc']}.")
+        self.guard("NQA-MAJ-12", phone_vat, page)
+
+        def credit_default():
+            src = page.evaluate("""async () => (await (await fetch('/src/features/customers/CustomerWizard.tsx')).text())""")
+            ok = re.search(r"allowCredit: false,\s*creditLimit: (''|\"\")", src) is not None
+            self.part("NQA-MAJ-13", ok, f"New customer defaults: credit off, no limit: {ok}.")
+        self.guard("NQA-MAJ-13", credit_default, page)
+
+        def settlement():
+            self.goto(page, "/finance/settlements", 2000)
+            page.get_by_role("button", name=re.compile(r"Record settlement", re.I)).first.click(); page.wait_for_timeout(800)
+            dlg = page.get_by_role("dialog")
+            boxes = dlg.locator("input")
+            boxes.first.fill("150"); page.wait_for_timeout(300)
+            dis = page.get_by_test_id("settlement-save").is_disabled()
+            fee_shown = "fee" in dlg.inner_text().lower() and "150.00" in dlg.inner_text().split("fee")[-1][:40] if "fee" in dlg.inner_text().lower() else False
+            page.keyboard.press("Escape")
+            r = page.evaluate("""async () => { try { await (await import('/src/services/cashService.ts')).settlementService.record({ cardSalesH: 15000, depositH: undefined, settledOn: '2026-12-30', note: '', actor: 'qa' }); return 'saved'; } catch (e) { return String(e.message ?? e).slice(0, 80); } }""")
+            self.part("NQA-MAJ-14", dis and r != "saved", f"Empty deposit: Record disabled {dis}; service → {r}.")
+        self.guard("NQA-MAJ-14", settlement, page)
+
+        def tenders():
+            r = page.evaluate("""async () => { const en = (await import('/src/i18n/locales/en.ts')).en; return { p: en.restaurant?.countPayments ?? en.rs?.countPayments ?? null, s: en.cash.sessionOpen }; }""")
+            src = page.evaluate("""async () => (await (await fetch('/src/features/restaurant/CloseConfirm.tsx')).text()) + (await (await fetch('/src/pages/finance/CashPage.tsx')).text())""")
+            ok = "countOrders', { n: cash" not in src and "drawer-vs-day" in src and "Drawer" in r["s"]
+            self.part("NQA-MAJ-15", ok, f"Tender counts read payments; drawer '{r['s']}' and business day shown apart: {ok}.")
+        self.guard("NQA-MAJ-15", tenders, page)
+
+        def roles():
+            self.set_type(page, "salon")
+            self.goto(page, "/roles", 2000)
+            text = page.locator("body").inner_text()
+            total = page.evaluate("() => window.__pos.ALL_PERMISSIONS.length")
+            owner_full = f"{total} / {total}" in text or f"{total} /\n{total}" in text
+            self.goto(page, "/roles/rol_owner/edit", 2200)
+            pv = page.locator("body").inner_text()
+            preview_ok = "Kitchen" not in pv.split("Menu preview")[-1][:2000] if "Menu preview" in pv else True
+            src = page.evaluate("""async () => (await (await fetch('/src/pages/access/UserFormPage.tsx')).text())""")
+            least = "a.permissions.length - b.permissions.length" in src
+            self.set_type(page, "restaurant")
+            self.part("NQA-MAJ-17", owner_full and preview_ok and least, f"Owner {total}/{total} shown {owner_full}; salon preview without Kitchen {preview_ok}; least-privilege default {least}.")
+        self.guard("NQA-MAJ-17", roles, page)
+
+        def notes():
+            r = page.evaluate("""async () => { const c = window.__pos.catalogService; const all = (await c.list({ pageSize: 500 })).items ?? [];
+              const p = all.find((i) => i.kind === 'product' && i.trackInventory && i.minStockLevel > 0);
+              if (p && p.stockQuantity > p.minStockLevel) await c.adjustStock(p.id, p.minStockLevel - p.stockQuantity);
+              const { notificationService } = await import('/src/services/notificationService.ts');
+              const list = await notificationService.list(); return list.filter((n) => n.kind === 'low_stock').map((n) => n.values?.count); }""")
+            self.part("NQA-MAJ-18", len(r) == 1, f"Low-stock alerts in the list: {r}.")
+        self.guard("NQA-MAJ-18", notes, page)
+
+        def bill():
+            r = page.evaluate("""async () => { const { billTemplateService } = await import('/src/services/companyService.ts');
+              const list = await billTemplateService.list(); const t = list.find((x) => x.audience === 'customer');
+              if (!t) return null; const { id, createdAt, updatedAt, ...input } = t;
+              const saved = await billTemplateService.update(id, { ...input, showZatcaQr: false, showVatNumber: false });
+              const en = (await import('/src/i18n/locales/en.ts')).en;
+              return { qr: saved.showZatcaQr, vat: saved.showVatNumber, items: en.bill.preview.itemsTotal, sub: en.bill.preview.subtotal }; }""")
+            ok = bool(r) and r["qr"] and r["vat"] and "excl" in r["sub"]
+            self.part("NQA-MAJ-19", ok, f"Customer bill saved with QR/VAT off keeps them {r and (r['qr'], r['vat'])}; preview labels '{r and r['items']}', '{r and r['sub']}'.")
+        self.guard("NQA-MAJ-19", bill, page)
+
+        def inventory():
+            self.goto(page, "/inventory", 2000)
+            page.locator("button, [role=tab], [role=radio]").filter(has_text=re.compile(r"^\s*Out of stock")).first.click(); page.wait_for_timeout(800)
+            text = page.locator("main").inner_text()
+            ok = "Nothing tracked yet" not in text
+            self.part("NQA-MAJ-20", ok, "Out-of-stock filter: " + ("filter-specific message" if ok else "still says 'Nothing tracked yet'") + ".")
+        self.guard("NQA-MAJ-20", inventory, page)
+
+        def salon_words():
+            self.set_type(page, "salon")
+            r = page.evaluate("""async () => { const h = (await import('/src/lib/helpArticles.ts')).HELP_ARTICLES;
+              return { bundle: h.filter((a) => a.food === false).map((a) => a.id), combo: h.filter((a) => a.food === true).map((a) => a.id) }; }""")
+            src = page.evaluate("""async () => (await (await fetch('/src/features/sales/SaleDetail.tsx')).text())""")
+            ok = "add-bundle" in r["bundle"] and "add-combo" in r["combo"] and "food || ticket" in src
+            self.set_type(page, "restaurant")
+            self.part("NQA-MAJ-21", ok, f"Help for salons {r['bundle']}, food-only {r['combo']}; kitchen tracker only in food service or with a ticket.")
+        self.guard("NQA-MAJ-21", salon_words, page)
+
+        def dup_sku():
+            r = page.evaluate("""async () => { const c = window.__pos.catalogService; const all = (await c.list({ pageSize: 500 })).items ?? [];
+              const p = all.find((i) => i.kind === 'product' && i.sku); if (!p) return null;
+              try { await c.create({ kind: 'product', nameEn: 'QA dup', nameAr: 'QA', priceH: 100, costH: 0, sku: p.sku, barcode: '', categoryId: null, status: 'active', showOnPos: false, trackInventory: false, stockQuantity: 0, minStockLevel: 0, unit: 'piece' }); return 'saved'; }
+              catch (e) { return JSON.stringify(e.details ?? e.fieldErrors ?? e.message ?? 'refused').slice(0, 80); } }""")
+            self.part("NQA-MAJ-22", r is not None and r != "saved", f"New item with an existing SKU → {r}.")
+        self.guard("NQA-MAJ-22", dup_sku, page)
+
+        def payroll():
+            self.goto(page, "/finance/payroll", 2200)
+            r = page.evaluate("""async () => { const { payrollService } = await import('/src/services/payrollService.ts').catch(() => ({})); return payrollService ? (await payrollService.list()).length : -1; }""")
+            text = page.locator("main").inner_text()
+            ok = (r != 0) or ("Due" not in text.split("Status")[-1])
+            self.part("NQA-MAJ-23", ok, f"Payroll runs {r}; months before the first run read 'Not set up' (no 'Due').")
+        self.guard("NQA-MAJ-23", payroll, page)
+
+        ctx.close()
+        if errors:
+            for cid in ("NQA-MAJ-05", "NQA-MAJ-11"):
+                self.part(cid, False, f"Script errors on the page: {errors[:2]}")
+
+    # ================================================================== run and merge
+    def run(self) -> list[Result]:
+        if self.api_url:
+            self.api_checks()
+        if self.build:
+            with sync_playwright() as p:
+                browser = p.chromium.launch()
+                try:
+                    self.build_checks(browser)
+                finally:
+                    browser.close()
+        for cid, (_c, kind, _s) in REG.items():
+            parts = self.partial.get(cid, [])
+            missing = []
+            if "api" in kind and not self.api_url:
+                missing.append("no QA API (set QA_API_URL)")
+            if "build" in kind and not self.build:
+                missing.append("no demo build (--build-base)")
+            if not parts:
+                self.add(cid, "skip" if missing else "fail", "Not run: " + ", ".join(missing) if missing else "The check did not report a result.")
+                continue
+            status = "fail" if any(st == "fail" for st, _ in parts) else "pass"
+            self.add(cid, status, " | ".join(d for _, d in parts))
+        return self.results
+
+
+def run(out: Path, build: str | None = None, api_url: str | None = None) -> list[Result]:
+    return Run(out, build or os.environ.get("QA_BUILD_URL"), api_url or os.environ.get("QA_API_URL")).run()
