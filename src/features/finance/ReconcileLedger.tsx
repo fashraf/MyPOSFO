@@ -54,10 +54,33 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
           </>
         ) : <Button onClick={() => setPlan(null)}>{t('common.close')}</Button>}
       >
-        {plan && actionable.length === 0 ? (
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm text-success-700" data-testid="ledger-reconcile-clean"><CheckCircle2 className="h-5 w-5" /> {t('reconcile.clean')}</p>
-            {missing.length > 0 && <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>}
+        {plan && actionable.length === 0 && missing.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-success-700" data-testid="ledger-reconcile-clean"><CheckCircle2 className="h-5 w-5" /> {t('reconcile.clean')}</p>
+        ) : plan && actionable.length === 0 ? (
+          /* NQA-02: "matches every sale" was shown next to "9 documents have no entry": never both. */
+          <div className="space-y-2" data-testid="ledger-reconcile-review">
+            <p className="text-sm font-medium text-warning-700">{t('reconcile.review', { count: missing.length })}</p>
+            <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>{t('reconcile.document')}</TableHeaderCell>
+                  <TableHeaderCell>{t('reconcile.date')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t('reconcile.amount')}</TableHeaderCell>
+                  <TableHeaderCell>{t('reconcile.why')}</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {missing.map((item, i) => (
+                  <TableRow key={`m-${item.document}-${i}`}>
+                    <TableCell className="numeric">{item.document}</TableCell>
+                    <TableCell>{formatDate(item.date, { language })}</TableCell>
+                    <TableCell numeric><CurrencyDisplay amount={item.amountH} /></TableCell>
+                    <TableCell className="text-xs text-ink-500">{item.detail}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         ) : plan ? (
           <div className="space-y-3">

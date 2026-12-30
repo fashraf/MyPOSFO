@@ -24,9 +24,9 @@ import {
   Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
-import { computeReturnTotals, lineGrossH } from '@/types/sales';
+import { allocateRefund, computeReturnTotals, lineGrossH, refundableByMethod, type RefundPart } from '@/types/sales';
 import type {
   CreditNote,
   CreditNoteLine,
@@ -59,6 +59,7 @@ export interface SaleDetailProps {
     reason: ReturnReason;
     note: string;
     refundMethod: PaymentMethod;
+    refunds?: RefundPart[];
   }) => Promise<boolean>;
   onVoid: (reason: string, code: CancelReasonCode) => Promise<boolean>;
 }
@@ -97,6 +98,10 @@ export function SaleDetail({
   const [reason, setReason] = useState<ReturnReason>('damaged');
   const [note, setNote] = useState('');
   const [refundMethod, setRefundMethod] = useState<PaymentMethod>('cash');
+  /* NQA-04: the refund goes back the way it was paid, method by method; the cashier can move it between those methods. */
+  const [refundSplit, setRefundSplit] = useState<RefundPart[]>([]);
+  const [splitEdited, setSplitEdited] = useState(false);
+  const [confirmEdit, setConfirmEdit] = useState(false);
   const [voidReason, setVoidReason] = useState('');
   const [voidCode, setVoidCode] = useState<CancelReasonCode | ''>('');
   const [printing, setPrinting] = useState(false);
@@ -132,6 +137,8 @@ export function SaleDetail({
     setReason('damaged');
     setNote('');
     setRefundMethod(sale?.payments[0]?.method ?? 'cash');
+    setRefundSplit([]);
+    setSplitEdited(false);
     setFormError(null);
   }, [returning, sale]);
 
@@ -162,6 +169,15 @@ export function SaleDetail({
   }, [sale, quantities]);
 
   const returnTotals = computeReturnTotals(proposedLines, sale ?? undefined);
+  const refundable = useMemo(() => (sale ? refundableByMethod(sale, notes) : { cash: 0, card: 0, credit: 0 }), [sale, notes]);
+  const paidMethods = (['cash', 'card', 'credit'] as PaymentMethod[]).filter((m) => sale?.payments.some((p) => p.method === m));
+  /* Until the cashier changes it, the split follows the total (5 card + 20 cash for a full return of that invoice). */
+  useEffect(() => {
+    if (!sale || splitEdited) return;
+    setRefundSplit(allocateRefund(sale, notes, returnTotals.totalH));
+  }, [sale, notes, returnTotals.totalH, splitEdited]);
+  const splitSum = refundSplit.reduce((sum, p) => sum + p.amountH, 0);
+  const splitOver = refundSplit.find((p) => p.amountH > refundable[p.method]);
 
   if (!sale) return null;
 
@@ -181,6 +197,19 @@ export function SaleDetail({
       setFormError(t('sales.returnDialog.noteRequired'));
       return;
     }
+    if (returnTotals.totalH <= 0) {
+      setFormError(t('sales.returnDialog.nothingSelected'));
+      return;
+    }
+    if (paidMethods.length > 0 && splitSum !== returnTotals.totalH) {
+      setFormError(t('sales.returnDialog.splitMismatch', { sum: formatCurrency(splitSum, { language }), total: formatCurrency(returnTotals.totalH, { language }) }));
+      return;
+    }
+    if (splitOver) {
+      setFormError(t('sales.returnDialog.splitOver', { method: t(`pos.payment.${splitOver.method}`), max: formatCurrency(refundable[splitOver.method], { language }) }));
+      return;
+    }
+    const parts = refundSplit.filter((p) => p.amountH > 0);
 
     setSubmitting(true);
     const succeeded = await onReturn({
@@ -190,7 +219,8 @@ export function SaleDetail({
       })),
       reason,
       note,
-      refundMethod,
+      refundMethod: parts.length ? [...parts].sort((a, b) => b.amountH - a.amountH)[0]!.method : refundMethod,
+      refunds: parts.length ? parts : undefined,
     });
     setSubmitting(false);
 
@@ -229,7 +259,7 @@ export function SaleDetail({
               {t('sales.actions.print')}
             </Button>
             {canEdit && !isVoided && notes.length === 0 && !kitchenStarted && (
-              <Button variant="outline" leadingIcon={<PencilLine />} onClick={onEdit}>
+              <Button variant="outline" leadingIcon={<PencilLine />} onClick={() => (sale.zatca ? setConfirmEdit(true) : onEdit())} data-testid="sale-edit">
                 {t('cancelOrder.edit')}
               </Button>
             )}
@@ -481,6 +511,22 @@ export function SaleDetail({
         }
       />
 
+      {/* NQA-04: a reported invoice is never changed; correcting it means a credit note plus a new invoice. */}
+      <Modal
+        open={confirmEdit}
+        onClose={() => setConfirmEdit(false)}
+        title={t('cancelOrder.correctTitle', { invoice: sale.invoiceNumber })}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmEdit(false)}>{t('common.cancel')}</Button>
+            <Button onClick={() => { setConfirmEdit(false); onEdit(); }} data-testid="sale-edit-confirm">{t('cancelOrder.correctGo')}</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-700" data-testid="sale-edit-explain">{t('cancelOrder.correctBody', { invoice: sale.invoiceNumber })}</p>
+      </Modal>
+
       {/* Return */}
       <Modal
         open={returning}
@@ -494,7 +540,7 @@ export function SaleDetail({
             <Button variant="outline" onClick={() => setReturning(false)} disabled={submitting}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={submitReturn} loading={submitting}>
+            <Button onClick={submitReturn} loading={submitting} disabled={returnTotals.totalH <= 0} data-testid="return-confirm">
               {t('sales.returnDialog.confirm')}
             </Button>
           </>
@@ -553,17 +599,44 @@ export function SaleDetail({
               />
             </FormField>
 
-            <FormField label={t('sales.returnDialog.refundMethod')}>
-              <Select
-                value={refundMethod}
-                onChange={(value) => setRefundMethod(value as PaymentMethod)}
-                options={[
-                  { value: 'cash', label: t('pos.payment.cash') },
-                  { value: 'card', label: t('pos.payment.card') },
-                  { value: 'credit', label: t('pos.payment.credit') },
-                ]}
-              />
-            </FormField>
+            {paidMethods.length > 0 ? (
+              <FormField label={t('sales.returnDialog.refundMethod')} hint={t('sales.returnDialog.splitHint')}>
+                <div className="space-y-1.5" data-testid="refund-split">
+                  {paidMethods.map((m) => {
+                    const part = refundSplit.find((p) => p.method === m)?.amountH ?? 0;
+                    return (
+                      <div key={m} className="flex items-center gap-2">
+                        <span className="w-20 text-sm text-ink-700">{t(`pos.payment.${m}`)}</span>
+                        <input
+                          type="number" min="0" step="0.01" dir="ltr" data-testid={`refund-${m}`}
+                          value={(part / 100).toFixed(2)}
+                          onChange={(event) => {
+                            const amountH = Math.max(0, Math.round((Number(event.target.value) || 0) * 100));
+                            setSplitEdited(true);
+                            setRefundSplit([...refundSplit.filter((p) => p.method !== m), { method: m, amountH }]);
+                            setFormError(null);
+                          }}
+                          className="numeric h-9 w-28 rounded border border-ink-200 bg-surface px-2 text-end text-sm outline-none focus:border-brand-400"
+                        />
+                        <span className="text-xs text-ink-400">{t('sales.returnDialog.upTo', { max: formatCurrency(refundable[m], { language }) })}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </FormField>
+            ) : (
+              <FormField label={t('sales.returnDialog.refundMethod')}>
+                <Select
+                  value={refundMethod}
+                  onChange={(value) => setRefundMethod(value as PaymentMethod)}
+                  options={[
+                    { value: 'cash', label: t('pos.payment.cash') },
+                    { value: 'card', label: t('pos.payment.card') },
+                    { value: 'credit', label: t('pos.payment.credit') },
+                  ]}
+                />
+              </FormField>
+            )}
           </div>
 
           <FormField

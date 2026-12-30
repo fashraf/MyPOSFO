@@ -146,7 +146,24 @@ export default function PosPage() {
   const idempotencyKey = useRef<string>(uuidV4());
   /* The unpaid cart is kept per business, branch and person; an order being edited is not (it is reopened from Sales). */
   const draftKey = user && activeBranch ? `pos.draft.${hybridSpace()}.${activeBranch.id}.${user.id}` : undefined;
-  const cart = usePosCart({ draftKey: editingFromSales() ? undefined : draftKey });
+  /* NQA-01: stock is checked on every path that grows a line (tile, +, typed quantity, option sheets). An order being
+     edited already took its own units from stock, so they count as available again. */
+  const itemsRef = useRef<CatalogItem[]>([]);
+  const editingRef = useRef<Sale | null>(null);
+  const negativeRef = useRef(false);
+  const cart = usePosCart({
+    draftKey: editingFromSales() ? undefined : draftKey,
+    stock: {
+      limitOf: (itemId) => {
+        if (negativeRef.current) return null;
+        const item = itemsRef.current.find((i) => i.id === itemId);
+        if (!item || !isProduct(item) || !item.trackInventory) return null;
+        const own = editingRef.current?.lines.filter((l) => l.itemId === itemId).reduce((sum, l) => sum + l.quantity, 0) ?? 0;
+        return Math.max(0, item.stockQuantity + own);
+      },
+      onLimit: () => toast.warning(t('pos.toast.maxStock')),
+    },
+  });
   const payment = useDisclosure();
   const scanRef = useRef<HTMLInputElement>(null);
 
@@ -166,6 +183,9 @@ export default function PosPage() {
   const [orderType, setOrderType] = useState<SaleOrderType>('takeaway');
   const [printGroups, setPrintGroups] = useState<PrintGroup[]>([]);
   const [savedSettings, setSettings] = useState<BranchSettings | null>(null);
+  itemsRef.current = items;
+  editingRef.current = editing;
+  negativeRef.current = savedSettings?.allowNegativeStock === true;
   /* The business type decides what the checkout asks for (Ayn → Menu by business type → Checkout): which order
      types exist (a barber has none), whether a customer is needed (laundry) and who did the work (barber). The
      owner's own choices still narrow it: an order type they switched off stays off. */
@@ -385,8 +405,9 @@ export default function PosPage() {
     }
     /* Refuse to oversell a tracked product rather than letting the cart go
        negative and failing at commit time. */
-    if (isProduct(item) && item.trackInventory) {
-      if (cart.quantityOf(item.id) >= item.stockQuantity) {
+    if (isProduct(item) && item.trackInventory && !negativeRef.current) {
+      const own = editing?.lines.filter((l) => l.itemId === item.id).reduce((sum, l) => sum + l.quantity, 0) ?? 0;
+      if (cart.quantityOf(item.id) >= item.stockQuantity + own) {
         toast.warning(t('pos.toast.maxStock'));
         return;
       }

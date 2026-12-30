@@ -58,6 +58,8 @@ registerSlice('ledger', {
 export interface PostInput {
   kind: TransactionKind;
   sourceReference: string;
+  /** The document's own id (sale id, credit note id), so the entry follows that document and no other. */
+  sourceId?: string | null;
   description: string;
   lines: JournalLine[];
   actor: string;
@@ -109,6 +111,7 @@ export const ledgerService = {
       reference: `JE-${sequence}`,
       kind: input.kind,
       sourceReference: input.sourceReference,
+      sourceId: input.sourceId ?? null,
       description: input.description,
       postedAt: input.postedAt ?? now,
       lines,
@@ -214,11 +217,28 @@ export const ledgerService = {
    * The server gives a document its real number after the till posted it under a temporary one: the ledger entry
    * follows, so it can be found (and reversed) by the number on the invoice.
    */
-  relabel(kind: TransactionKind, from: string, to: string): void {
+  relabel(kind: TransactionKind, from: string, to: string, sourceId?: string | null, toId?: string | null): void {
     if (!from || !to || from === to) return;
+    /* NQA-02: the till's temporary number can be a number another document already has, so matching by number alone
+       moved other sales' entries onto this one (17 entries ended up on 8 sales). Only the entry posted for this very
+       document moves; an entry without an id moves only if it is the single newest one with that number. */
+    const candidates = entries.filter((entry) => entry.kind === kind && entry.sourceReference === from && !entry.reversesEntryId);
+    const target = sourceId
+      ? candidates.find((entry) => entry.sourceId === sourceId)
+      : candidates.filter((entry) => !entry.sourceId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    if (!target) return;
     entries = entries.map((entry) =>
-      entry.kind === kind && entry.sourceReference === from
-        ? { ...entry, sourceReference: to, description: entry.description.replace(from, to), updatedAt: timestamp() }
+      entry.id === target.id
+        ? { ...entry, sourceReference: to, sourceId: toId ?? entry.sourceId ?? null, description: entry.description.replace(from, to), updatedAt: timestamp() }
+        : entry,
+    );
+  },
+
+  /** Points one entry at a document (reconciliation repair of NQA-02). The amounts are not touched. */
+  relink(entryId: string, sourceReference: string, sourceId: string | null, from: string): void {
+    entries = entries.map((entry) =>
+      entry.id === entryId
+        ? { ...entry, sourceReference, sourceId, description: entry.description.replace(from, sourceReference), updatedAt: timestamp() }
         : entry,
     );
   },

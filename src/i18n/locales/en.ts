@@ -697,6 +697,10 @@ export const en = {
       note: 'Note',
       noteRequired: 'Required when the reason is "Other".',
       refundMethod: 'Refund method',
+      splitHint: 'Given back the way it was paid. You can move amounts between the methods the customer used.',
+      upTo: 'up to {max}',
+      splitMismatch: 'The refund adds up to {sum}, but {total} is being returned.',
+      splitOver: 'Only {max} can go back by {method}.',
       refundTotal: 'Refund total',
       confirm: 'Issue credit note',
       nothingSelected: 'Choose at least one item.',
@@ -1916,6 +1920,7 @@ export const en = {
   },
   reconcile: {
     missingNote: '{count} older documents have no entry of their own (for example inside a monthly summary). They are listed for review and never posted again, so nothing is counted twice.',
+    review: 'Nothing to post, but {count} documents need review: they are not matched one-to-one in the ledger.',
     check: 'Check against documents',
     title: 'Reconcile the ledger',
     found: '{count} documents are not reflected in the ledger.',
@@ -3672,6 +3677,9 @@ export const en = {
     },
   },
   cancelOrder: {
+    correctTitle: 'Correct invoice {invoice}?',
+    correctBody: 'Invoice {invoice} is issued and reported to ZATCA, so it is never changed. Saving the edit issues a credit note that cancels invoice {invoice} and a new invoice for the corrected order; what was paid is carried over. Both documents stay in the records.',
+    correctGo: 'Correct with a credit note',
     choose: 'Choose a reason…',
     pickReason: 'Choose why the order is being cancelled.',
     note: 'Note',

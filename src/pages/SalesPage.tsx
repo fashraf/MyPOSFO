@@ -40,6 +40,7 @@ import type {
   CreditNote,
   Customer,
   PaymentMethod,
+  RefundPart,
   ReturnReason,
   Sale,
   CancelReasonCode,
@@ -187,6 +188,7 @@ export default function SalesPage() {
     reason: ReturnReason;
     note: string;
     refundMethod: PaymentMethod;
+    refunds?: RefundPart[];
   }): Promise<boolean> {
     if (!selected) return false;
 

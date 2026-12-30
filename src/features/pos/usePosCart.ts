@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { computeTotals, type SaleLine, type SaleLineComponent, type SaleLineModifier } from '@/types/sales';
 import { comboUnitPriceH, componentsCostH, componentsSignature } from '@/lib/combo';
 import type { CatalogItem } from '@/types/catalog';
@@ -184,9 +184,29 @@ function readDraft(key: string | undefined): CartState {
   }
 }
 
-export function usePosCart(options: { draftKey?: string } = {}) {
+export interface CartStockGuard {
+  /** How many of an item the cart may hold in total (all its lines), or null when unlimited (not tracked, or the
+      branch allows negative stock). */
+  limitOf: (itemId: string) => number | null;
+  /** Told when a change was refused or cut down to what is in stock. */
+  onLimit: () => void;
+}
+
+export function usePosCart(options: { draftKey?: string; stock?: CartStockGuard } = {}) {
   const { draftKey } = options;
   const [state, dispatch] = useReducer(reducer, draftKey, readDraft);
+  /* NQA-01: one stock guard for every way a quantity grows (tile, +, typed, sheets), not only the product tile. */
+  const stockRef = useRef(options.stock);
+  stockRef.current = options.stock;
+  const linesRef = useRef(state.lines);
+  linesRef.current = state.lines;
+  /** How many more of an item fit, given what the cart holds now (Infinity when unlimited). */
+  const roomFor = useCallback((itemId: string, exceptLineId?: string) => {
+    const limit = stockRef.current?.limitOf(itemId);
+    if (limit === null || limit === undefined) return Number.POSITIVE_INFINITY;
+    const held = linesRef.current.filter((l) => l.itemId === itemId && l.id !== exceptLineId).reduce((sum, l) => sum + l.quantity, 0);
+    return Math.max(0, limit - held);
+  }, []);
   useEffect(() => {
     if (!draftKey) return;
     try {
@@ -206,20 +226,34 @@ export function usePosCart(options: { draftKey?: string } = {}) {
       item: CatalogItem,
       modifiers?: SaleLineModifier[],
       options: { components?: SaleLineComponent[]; quantity?: number } = {},
-    ) => dispatch({ type: 'add', item, modifiers, components: options.components, quantity: options.quantity }),
-    [],
+    ) => {
+      const want = options.quantity ?? 1;
+      if (roomFor(item.id) < want) { stockRef.current?.onLimit(); return false; }
+      dispatch({ type: 'add', item, modifiers, components: options.components, quantity: options.quantity });
+      return true;
+    },
+    [roomFor],
   );
   const load = useCallback(
     (lines: SaleLine[], customerId: string | null, discount?: { discountH: number; discountId: string | null }) =>
       dispatch({ type: 'load', lines, customerId, discountH: discount?.discountH, discountId: discount?.discountId }),
     [],
   );
-  const increment = useCallback((lineId: string) => dispatch({ type: 'increment', lineId }), []);
+  const increment = useCallback((lineId: string) => {
+    const line = linesRef.current.find((l) => l.id === lineId);
+    if (line && roomFor(line.itemId) < 1) { stockRef.current?.onLimit(); return; }
+    dispatch({ type: 'increment', lineId });
+  }, [roomFor]);
   const decrement = useCallback((lineId: string) => dispatch({ type: 'decrement', lineId }), []);
   const remove = useCallback((lineId: string) => dispatch({ type: 'remove', lineId }), []);
   const setQuantity = useCallback(
-    (lineId: string, quantity: number) => dispatch({ type: 'setQuantity', lineId, quantity }),
-    [],
+    (lineId: string, quantity: number) => {
+      const line = linesRef.current.find((l) => l.id === lineId);
+      const room = line ? roomFor(line.itemId, lineId) : Number.POSITIVE_INFINITY;
+      if (quantity > room) { stockRef.current?.onLimit(); quantity = room; }
+      dispatch({ type: 'setQuantity', lineId, quantity });
+    },
+    [roomFor],
   );
   const setDiscount = useCallback(
     (discountH: number, discountId: string | null) =>
