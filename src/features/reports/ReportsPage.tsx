@@ -366,8 +366,8 @@ function HistoryView() {
   const [detail, setDetail] = useState<ReportRun | null>(null);
   const [canDownload, setCanDownload] = useState(true);
 
-  const load = useCallback(() => reportService.history({ status: status || undefined, trigger: trigger || undefined, page })
-    .then(setData).catch((e: Error) => { showError(t('rpt.loadFailed'), e.message); setData({ total: 0, items: [] }); }), [status, trigger, page, showError, t]);
+  const load = useCallback(() => reportService.history({ status: status || undefined, trigger: trigger || undefined, page, lang: language })
+    .then(setData).catch((e: Error) => { showError(t('rpt.loadFailed'), e.message); setData({ total: 0, items: [] }); }), [status, trigger, page, language, showError, t]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { reportService.catalog(language).then((c) => setCanDownload(c.can.includes('reports.export'))).catch(() => undefined); }, [language]);
 

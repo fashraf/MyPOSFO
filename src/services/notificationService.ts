@@ -5,6 +5,7 @@ import type { AppNotification } from '@/types/notifications';
 import { delay, timestamp, clone } from './mock/store';
 import { registerSlice } from './mock/db';
 import { userService } from './userService';
+import { catalogService } from './catalogService';
 import { alertsFor } from '@/lib/staffDocs';
 
 const minutesAgo = (minutes: number) =>
@@ -113,7 +114,11 @@ export const notificationService = {
 
     await delay(140);
     const documents = await documentNotifications();
-    return [...documents, ...notifications].sort(
+    const stock = await stockNotifications();
+    /* NQA-18: low stock is worked out from the stock itself each time, the same figure the dashboard and Inventory
+       show; a stored "low stock" note could only go stale, so stored ones give way to it. */
+    const stored = notifications.filter((entry) => entry.kind !== 'low_stock');
+    return [...stock, ...documents, ...stored].sort(
       (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
     );
   },
@@ -125,7 +130,7 @@ export const notificationService = {
     }
 
     await delay(80);
-    if (id.startsWith('doc:')) readDocumentAlerts = [...new Set([...readDocumentAlerts, id])];
+    if (id.startsWith('doc:') || id.startsWith('stock:')) readDocumentAlerts = [...new Set([...readDocumentAlerts, id])];
     notifications = notifications.map((entry) =>
       entry.id === id ? { ...entry, read: true, updatedAt: timestamp() } : entry,
     );
@@ -138,7 +143,7 @@ export const notificationService = {
     }
 
     await delay(160);
-    readDocumentAlerts = [...new Set([...readDocumentAlerts, ...(await documentNotifications()).map((n) => n.id)])];
+    readDocumentAlerts = [...new Set([...readDocumentAlerts, ...(await documentNotifications()).map((n) => n.id), ...(await stockNotifications()).map((n) => n.id)])];
     const now = timestamp();
     notifications = notifications.map((entry) =>
       entry.read ? entry : { ...entry, read: true, updatedAt: now },
@@ -147,6 +152,26 @@ export const notificationService = {
 };
 
 /** Staff documents that are expired, missing or close to expiry, as notifications. */
+async function stockNotifications(): Promise<AppNotification[]> {
+  const low = await catalogService.lowStock(10000).catch(() => []);
+  if (low.length === 0) return [];
+  const now = timestamp();
+  const out = low.filter((item) => item.stockQuantity <= 0).length;
+  const id = `stock:${low.length}:${out}`;
+  return [{
+    id,
+    kind: 'low_stock',
+    severity: out > 0 ? 'danger' : 'warning',
+    titleKey: 'notifications.items.lowStock',
+    values: { count: String(low.length) },
+    href: '/inventory',
+    read: readDocumentAlerts.includes(id),
+    occurredAt: now,
+    createdAt: now,
+    updatedAt: now,
+  }];
+}
+
 async function documentNotifications(): Promise<AppNotification[]> {
   const users = await userService.list();
   const now = timestamp();

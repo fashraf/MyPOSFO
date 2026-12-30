@@ -368,6 +368,9 @@ export const settlementService = {
     if (input.cardSalesH <= 0) {
       throw validationFailed({ cardSalesH: ['Enter the card takings this batch covers.'] });
     }
+    if (input.depositH == null || Number.isNaN(input.depositH)) {
+      throw validationFailed({ depositH: ['Enter the amount the bank deposited.'] });
+    }
     if (input.depositH < 0) {
       throw validationFailed({ depositH: ['A deposit cannot be negative.'] });
     }

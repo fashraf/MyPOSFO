@@ -190,16 +190,24 @@ export function BillPreview({ template, company, className }: BillPreviewProps) 
 
         {/* Totals */}
         <dl className="space-y-0.5 text-[12px]">
-          {template.showSubtotal && (
+          {/* NQA-19: the same order and words as the printed receipt: items (incl. VAT), discount, net excl. VAT, VAT,
+              total — so 74 − 5 = 69 = 60 + 9 reads straight down. */}
+          {template.showDiscount && (
             <div className="flex justify-between">
-              <dt>{t('bill.preview.subtotal')}</dt>
-              <dd className="numeric">{money(subtotalH)}</dd>
+              <dt>{t('bill.preview.itemsTotal')}</dt>
+              <dd className="numeric">{money(grossH)}</dd>
             </div>
           )}
           {template.showDiscount && (
             <div className="flex justify-between">
               <dt>{t('bill.preview.discount')}</dt>
               <dd className="numeric">-{money(SAMPLE_DISCOUNT_H)}</dd>
+            </div>
+          )}
+          {template.showSubtotal && (
+            <div className="flex justify-between">
+              <dt>{t('bill.preview.subtotal')}</dt>
+              <dd className="numeric">{money(subtotalH)}</dd>
             </div>
           )}
           {template.showVat && (

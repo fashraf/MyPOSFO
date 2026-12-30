@@ -1,3 +1,4 @@
+import { phoneOk, vatOk } from '@/lib/validation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
@@ -228,7 +229,7 @@ export default function VendorsPage() {
         title: t('vendors.wizard.steps.identity'),
         description: t('vendors.wizard.steps.identityHint'),
         validate: () =>
-          !form.nameAr.trim() || !form.nameEn.trim() ? t('vendors.wizard.needName') : null,
+          !form.nameAr.trim() || !form.nameEn.trim() ? t('vendors.wizard.needName') : !vatOk(form.vatNumber) ? t('validation.vat') : null,
         content: (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -254,7 +255,7 @@ export default function VendorsPage() {
               <FormField
                 label={t('vendors.columns.vat')}
                 showOptional
-                error={errors.vatNumber}
+                error={errors.vatNumber ?? (form.vatNumber.trim() && !vatOk(form.vatNumber) ? t('validation.vat') : undefined)}
                 help={t('vendors.wizard.vatFormat')}
               >
                 <Input
@@ -276,7 +277,7 @@ export default function VendorsPage() {
         id: 'contact',
         title: t('vendors.wizard.steps.contact'),
         description: t('vendors.wizard.steps.contactHint'),
-        validate: () => (!form.phone.trim() ? t('vendors.wizard.needPhone') : null),
+        validate: () => (!form.phone.trim() ? t('vendors.wizard.needPhone') : !phoneOk(form.phone) ? t('validation.phone') : null),
         content: (
           <div className="space-y-4">
             <FormField label={t('vendors.columns.contact')} showOptional>

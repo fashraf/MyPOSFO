@@ -2,6 +2,7 @@ import { Eye } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useTranslation } from '@/i18n';
 import { visibleNavigation } from '@/config/navigation';
+import { useHiddenMenu } from '@/services/menuConfigService';
 import type { PermissionKey } from '@/types/permissions';
 
 export interface MenuPreviewProps {
@@ -18,7 +19,9 @@ export interface MenuPreviewProps {
  */
 export function MenuPreview({ permissions, className }: MenuPreviewProps) {
   const { t } = useTranslation();
-  const sections = visibleNavigation(permissions);
+  /* NQA-17: the same business-type menu the real sidebar uses (no kitchen or ingredients in a salon). */
+  const hiddenMenu = useHiddenMenu();
+  const sections = visibleNavigation(permissions, hiddenMenu);
 
   return (
     <div className={cn('rounded-md border border-ink-200 bg-surface', className)}>

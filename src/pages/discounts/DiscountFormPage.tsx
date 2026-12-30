@@ -246,12 +246,19 @@ export default function DiscountFormPage({ mode }: { mode: 'create' | 'edit' }) 
   if (loading) return <LoadingState className="py-24" />;
   if (loadError) return <ErrorState description={loadError} onRetry={() => void load()} />;
 
+  /* NQA-11: 0–100% only, said at the field; never silently clamped in the example. */
+  const percentNumber = Number(form.percent);
+  const percentProblem = form.type === 'percentage' && form.percent.trim() !== ''
+    && (!Number.isFinite(percentNumber) || percentNumber > 100 || percentNumber < 0) ? t('discounts.percentRange') : null;
+
   const blocked =
     !form.nameAr.trim() || !form.nameEn.trim()
       ? t('discounts.needName')
       : (form.type === 'percentage' ? Number(form.percent) : toMinorUnits(form.fixed || '0')) <= 0
         ? t('discounts.needValue')
-        : null;
+        : percentProblem
+          ? percentProblem
+          : null;
 
   return (
     <div className="space-y-4">
@@ -372,7 +379,7 @@ export default function DiscountFormPage({ mode }: { mode: 'create' | 'edit' }) 
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {form.type === 'percentage' ? (
-                  <FormField label={t('discounts.fields.percentValue')} required error={errors.value}>
+                  <FormField label={t('discounts.fields.percentValue')} required error={percentProblem ?? errors.value}>
                     <Input
                       type="number"
                       min="0"

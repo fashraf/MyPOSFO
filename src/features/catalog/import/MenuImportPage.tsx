@@ -18,7 +18,7 @@ import {
   type DocCategory, type DocItem, type DuplicateHit, type ImportDoc,
 } from './importDoc';
 import {
-  confirmBatch, getBatch, history, importConfig, loadCatalog, retryBatch, rowsBatch, saveDraft, uploadFiles,
+  confirmBatch, discardBatch, getBatch, history, importConfig, loadCatalog, retryBatch, rowsBatch, saveDraft, uploadFiles,
   type Batch, type HistoryRow, type ImportConfig, type ImportResult,
 } from './menuImportService';
 
@@ -204,7 +204,7 @@ export default function MenuImportPage() {
           </span>
         )}
       </div>
-      {config && aiOff && config.reason !== 'mock' && <div data-testid="ai-off"><Alert tone="info" compact>{config.reasonText ?? tk('aiOff')} {tk('aiOffStill')}</Alert></div>}
+      {config && aiOff && config.reason !== 'mock' && <div data-testid="ai-off"><Alert tone="info" compact>{tk('aiOff')} {tk('aiOffStill')}</Alert></div>}
       {config?.reason === 'mock' && <Alert tone="info" compact>{tk('aiMock')}</Alert>}
       {config?.budgetBlocked && !aiOff && <Alert tone="warning" compact>{tk('budgetBlocked')}</Alert>}
 
@@ -226,7 +226,7 @@ export default function MenuImportPage() {
         })}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" size="sm" leadingIcon={<Download />} onClick={() => void downloadTemplate(language)}>{tk('template')}</Button>
+        <Button variant="ghost" size="sm" leadingIcon={<Download />} onClick={() => void downloadTemplate(language, kind === 'service' ? 'service' : 'product')}>{tk('template')}</Button>
       </div>
 
       {past.length > 0 && (
@@ -240,6 +240,11 @@ export default function MenuImportPage() {
                 <span className="min-w-0 flex-1 truncate text-ink-500">{h.files.join(', ')}</span>
                 <span className="numeric text-ink-500">{new Date(h.createdAtUtc).toLocaleDateString(language === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB')}</span>
                 {h.status !== 'cancelled' && <Button size="sm" variant="ghost" onClick={() => void openBatch(h.batchId)}>{tk(h.status === 'review' ? 'continue' : 'open')}</Button>}
+                {/* NQA-09: a draft nobody wants can be thrown away (kept in history as Cancelled). */}
+                {['review', 'failed', 'blocked', 'processing'].includes(h.status) && (
+                  <Button size="sm" variant="ghost" className="text-danger-700" data-testid={`import-discard-${h.batchId}`}
+                    onClick={() => void discardBatch(h.batchId).then(refreshConfig).catch((e: Error) => toast.error(tk('discardFailed'), e.message))}>{tk('discard')}</Button>
+                )}
               </div>
             ))}
           </div>

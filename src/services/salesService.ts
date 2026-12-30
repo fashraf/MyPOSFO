@@ -35,7 +35,8 @@ import { HttpError } from './http';
 import { inventoryService } from './inventoryService';
 import { kitchenService } from './kitchenService';
 import { ingredientService } from './ingredientService';
-import { catalogService } from './catalogService';
+import { catalogService, registerItemUse } from './catalogService';
+import { phoneOk } from '@/lib/validation';
 import { credit, debit, ledgerService } from './ledgerService';
 import { reverseLines, type JournalLine } from '@/types/finance';
 import { commissionService } from './payrollService';
@@ -98,6 +99,8 @@ function saleInScope(sale: Sale, branchId?: string | null): boolean {
 export function salesSnapshot(): { sales: Sale[]; creditNotes: CreditNote[] } {
   return { sales, creditNotes };
 }
+
+registerItemUse((id) => (sales.some((s) => s.lines.some((l) => l.itemId === id)) ? 'sold' : null));
 
 registerSlice('sales', {
   capture: () => ({
@@ -1381,6 +1384,8 @@ export const customerService = {
     const phone = input.phone.trim();
     if (!phone) {
       errors.phone = ['A phone number is required so you can reach them about a balance.'];
+    } else if (!phoneOk(phone)) {
+      errors.phone = ['Enter a valid phone number (9 to 15 digits).'];
     } else if (customers.some((customer) => customer.phone.replace(/\s/g, '') === phone.replace(/\s/g, ''))) {
       errors.phone = ['Another customer already uses this number.'];
     }

@@ -6,6 +6,7 @@ import type { Sale } from '@/types/sales';
 import {
   pushChangedTickets,
   saveCatalogItem,
+  removeCatalogItem,
   saveCategory,
   serverBacked,
   stockMoves,
@@ -225,6 +226,13 @@ export function hybridCatalog<T extends AnyService>(base: T): T {
     update: write('update'),
     activate: write('activate'),
     deactivate: write('deactivate'),
+    /* NQA-07: the server decides (it knows every invoice and stock movement), then the local copy follows. */
+    async remove(id: string): Promise<void> {
+      await syncCatalog();
+      if (/^\d+$/.test(id)) await removeCatalogItem(id);
+      await (base.remove as (x: string) => Promise<void>)(id).catch(() => undefined);
+      await syncCatalog(true);
+    },
     setCost: write('setCost'),
     /* adjustStock is NOT pushed: during a sale the local inventory step calls it, and pushing that local figure
        overwrote the server's stock (60 became -1). Sales move stock on the server, inside the sale transaction; the

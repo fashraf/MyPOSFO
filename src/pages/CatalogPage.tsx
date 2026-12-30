@@ -1,3 +1,4 @@
+import { useFoodService } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Box, FileUp, Package, Plus, Wrench } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -30,6 +31,8 @@ import {
   type CatalogSummary,
 } from '@/services';
 import { safeCall } from '@/services';
+import { useSession } from '@/contexts/SessionContext';
+import { ItemInUseError } from '@/services/catalogService';
 import { DeactivationBlocked } from '@/services/api';
 import { useDataVersion } from '@/services/dataVersion';
 import type { PrintGroup } from '@/types/printing';
@@ -50,6 +53,7 @@ type TabValue = 'all' | 'products' | 'services' | 'categories';
 
 export default function CatalogPage() {
   const { t } = useTranslation();
+  const food = useFoodService();
   const { language } = useI18n();
   const toast = useToast();
 
@@ -88,6 +92,9 @@ export default function CatalogPage() {
   const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [defaultKind, setDefaultKind] = useState<CatalogItemKind>('product');
   const [pendingToggle, setPendingToggle] = useState<CatalogItem | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CatalogItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { can } = useSession();
   const [toggling, setToggling] = useState(false);
 
   const kindFilter: CatalogItemKind | 'all' =
@@ -244,6 +251,22 @@ export default function CatalogPage() {
     setPendingToggle(null);
   }
 
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await catalogService.remove(pendingDelete.id);
+      toast.success(t('catalog.toast.deleted'));
+      await refreshAll();
+    } catch (error) {
+      const use = error instanceof ItemInUseError ? error.use : null;
+      toast.warning(t('catalog.toast.cannotDelete'), use ? t(`catalog.toast.inUse.${use}`) : (error as Error).message);
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
+    }
+  }
+
   function handleToggleRequest(item: CatalogItem) {
     /* Activating is harmless, so it does not need a confirmation step. */
     if (item.status !== 'active') {
@@ -394,7 +417,7 @@ export default function CatalogPage() {
                 onChange={(value) => setFeature(value as typeof feature)}
                 options={[
                   { value: 'all', label: t('catalog.filters.allTypes') },
-                  { value: 'combo', label: t('catalog.filters.combos') },
+                  { value: 'combo', label: food ? t('catalog.filters.combos') : t('bundle.filter') },
                   { value: 'options', label: t('catalog.filters.withOptions') },
                   { value: 'recipe', label: t('catalog.filters.withRecipe') },
                   { value: 'norecipe', label: t('catalog.filters.noRecipe') },
@@ -424,6 +447,7 @@ export default function CatalogPage() {
             onRetry={() => void loadItems()}
             onEdit={openEdit}
             onToggleStatus={handleToggleRequest}
+            onDelete={can('products.delete') ? setPendingDelete : undefined}
             onCreate={() => openCreate('product')}
           />
 
@@ -451,6 +475,16 @@ export default function CatalogPage() {
         vendors={vendors}
         staff={staff}
         onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+        loading={deleting}
+        title={t('catalog.confirm.deleteTitle')}
+        description={t('catalog.confirm.deleteDescription')}
+        confirmLabel={t('catalog.actions.delete')}
       />
 
       <ConfirmDialog

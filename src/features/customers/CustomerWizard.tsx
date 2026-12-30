@@ -1,3 +1,4 @@
+import { phoneOk } from '@/lib/validation';
 import { useEffect, useMemo, useState } from 'react';
 import { CreditCard, UserPlus } from 'lucide-react';
 import {
@@ -42,8 +43,9 @@ const EMPTY: FormState = {
   nameEn: '',
   phone: '',
   email: '',
-  allowCredit: true,
-  creditLimit: '1000.00',
+  /* NQA-13: a new customer is cash-only until someone deliberately allows credit with a limit. */
+  allowCredit: false,
+  creditLimit: '',
   openingBalance: '',
   business: false,
   vatNumber: '',
@@ -140,6 +142,7 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
         validate: () => {
           if (!form.nameAr.trim() || !form.nameEn.trim()) return t('customers.wizard.needName');
           if (!form.phone.trim()) return t('customers.wizard.needPhone');
+          if (!phoneOk(form.phone)) return t('validation.phone');
           if (form.business && !/^3\d{13}3$/.test(form.vatNumber)) return t('zatca2.fields.vatNumberHint');
           if (form.business && form.postalCode && !/^\d{5}$/.test(form.postalCode)) return t('zatca2.errors.postalCode');
           return null;
@@ -229,7 +232,7 @@ export function CustomerWizard({ open, onClose, onSubmit }: CustomerWizardProps)
         description: t('customers.wizard.steps.creditHint'),
         validate: () => {
           if (!form.allowCredit) return null;
-          if (creditLimitH < 0) return t('customers.wizard.needValidLimit');
+          if (creditLimitH <= 0) return t('customers.wizard.needValidLimit');
           if (openingBalanceH > creditLimitH) return t('customers.wizard.openingAboveLimit');
           return null;
         },

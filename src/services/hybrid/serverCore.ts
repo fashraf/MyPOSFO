@@ -95,6 +95,11 @@ export async function saveCatalogItem(item: CatalogItem): Promise<CatalogItem> {
   return saved;
 }
 
+/** Remove a never-used item on the server (it refuses, with the reason, anything that is history). */
+export async function removeCatalogItem(id: string): Promise<void> {
+  await api.delete(`/api/catalog/items/${encodeURIComponent(id)}`);
+}
+
 export async function saveCategory(category: Category): Promise<Category> {
   const saved = onServer(category.id)
     ? await api.put<Category>(`/api/catalog/categories/${encodeURIComponent(category.id)}`, category)

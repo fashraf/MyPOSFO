@@ -23,6 +23,8 @@ import {
   Textarea,
 } from '@/components/ui';
 import { useSession } from '@/contexts/SessionContext';
+import { restaurantSessionService } from '@/services/restaurantSessionService';
+import type { RestaurantSession } from '@/types/restaurantSession';
 import { useToast } from '@/contexts/ToastContext';
 import { FinanceTabs } from '@/features/finance/FinanceTabs';
 import { ScopeBanner } from '@/features/finance/ScopeBanner';
@@ -36,6 +38,7 @@ export default function CashPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
   const { user, activeBranch } = useSession();
+  const [businessDay, setBusinessDay] = useState<RestaurantSession | null>(null);
   const toast = useToast();
 
   const [session, setSession] = useState<DrawerSession | null>(null);
@@ -57,10 +60,12 @@ export default function CashPage() {
     setLoading(true);
 
     const branchId = activeBranch?.id ?? null;
-    const [currentResult, historyResult] = await Promise.all([
+    const [currentResult, historyResult, dayResult] = await Promise.all([
       safeCall(() => drawerService.current(branchId)),
       safeCall(() => drawerService.history(branchId)),
+      safeCall(() => restaurantSessionService.current(branchId)),
     ]);
+    setBusinessDay(dayResult.ok ? dayResult.data : null);
 
     if (currentResult.ok) {
       setSession(currentResult.data);
@@ -243,6 +248,12 @@ export default function CashPage() {
                 })}
               </Badge>
               <p className="text-xs text-ink-500">{session.openedBy}</p>
+              {/* NQA-15: the drawer shift and the business day are two things; both are named, with their own times. */}
+              <p className="text-xs text-ink-500" data-testid="drawer-vs-day">
+                {businessDay
+                  ? t('cash.businessDay', { no: businessDay.number, date: businessDay.businessDate, opened: formatDate(businessDay.openedAt, { language, withTime: true }) })
+                  : t('cash.noBusinessDay')}
+              </p>
               <div className="border-t border-dashed border-ink-200 pt-2">
                 <p className="text-xs text-ink-500">{t('cash.openingFloat')}</p>
                 <CurrencyDisplay

@@ -76,9 +76,12 @@ export default function SettlementsPage() {
   }, [creating, outstandingH]);
 
   const takingsH = toMinorUnits(takings || '0');
+  /* NQA-14: an empty deposit is missing, not zero. No fee is shown and nothing can be recorded until it is typed. */
+  const depositMissing = deposit.trim() === '';
   const depositH = toMinorUnits(deposit || '0');
   const feeH = Math.max(0, takingsH - depositH);
-  const invalid = depositH > takingsH;
+  const invalid = !depositMissing && depositH > takingsH;
+  const duplicate = settlements.some((s) => s.settledOn === settledOn && s.cardSalesH === takingsH && s.depositH === depositH);
 
   async function record() {
     setBusy(true);
@@ -200,7 +203,7 @@ export default function SettlementsPage() {
             <Button variant="outline" onClick={() => setCreating(false)} disabled={busy}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={record} loading={busy} disabled={takingsH <= 0 || invalid}>
+            <Button onClick={record} loading={busy} disabled={takingsH <= 0 || depositMissing || invalid} data-testid="settlement-save">
               {t('settlement.record')}
             </Button>
           </>
@@ -220,6 +223,7 @@ export default function SettlementsPage() {
             required
             help={t('settlement.fields.depositHelp')}
             error={invalid ? t('settlement.fields.depositHelp') : undefined}
+            hint={depositMissing ? t('settlement.depositRequired') : undefined}
           >
             <PriceInput
               inputSize="sm"
@@ -238,7 +242,11 @@ export default function SettlementsPage() {
           </FormField>
 
           {/* The fee is derived, never typed — it is defined as the gap. */}
-          {takingsH > 0 && !invalid && (
+          {duplicate && !depositMissing && <p className="text-xs text-warning-700" data-testid="settlement-duplicate">{t('settlement.duplicate')}</p>}
+          {takingsH > 0 && !depositMissing && !invalid && depositH === 0 && (
+            <p className="text-xs text-danger-700" data-testid="settlement-zero">{t('settlement.zeroDeposit')}</p>
+          )}
+          {takingsH > 0 && !depositMissing && !invalid && (
             <div className="space-y-1 rounded-md border border-warning-100 bg-warning-50 px-3 py-2.5">
               <p className="text-sm font-medium text-warning-700">
                 {t('settlement.feeCalculated', {

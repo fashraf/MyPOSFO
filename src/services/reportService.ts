@@ -12,7 +12,9 @@ export const REPORTS_ON_SERVER = DATA_SOURCE !== 'mock';
 
 export type FieldType = 'text' | 'number' | 'money' | 'date' | 'datetime' | 'bool';
 export type ReportKind = 'generic' | 'custom';
-export type ReportFormat = 'pdf' | 'xlsx';
+export type ReportFormat = 'pdf' | 'xlsx' | 'csv';
+/** How a field adds up (NREP-01): measures sum, ratios and per-record figures (price, margin, balance) average or recompute, identifiers count. */
+export type FieldRole = 'measure' | 'strict' | 'identifier' | 'dimension' | 'nonadditive' | 'ratio';
 
 export interface ReportColumnSpec { field: string; label?: string | null; agg?: string | null }
 export interface ReportCondition {
@@ -48,7 +50,7 @@ export interface ReportCatalog {
   email?: EmailQuota;
 }
 export interface EmailQuota { limit: number; sentToday: number; left: number; from: string }
-export interface SourceField { key: string; label: string; type: FieldType }
+export interface SourceField { key: string; label: string; type: FieldType; role?: FieldRole }
 export interface ReportSource { key: string; name: string; dated: boolean; fields: SourceField[] }
 
 export interface ResultColumn { key: string; label: string; type: FieldType; agg?: string | null }
@@ -56,6 +58,8 @@ export interface ResultRow { kind: 'data' | 'subtotal'; group?: string | null; c
 export interface ReportResult {
   title: string; business: string; branch?: string | null; period: string; generatedAt: string;
   columns: ResultColumn[]; rows: ResultRow[]; totals?: unknown[] | null; rowCount: number; truncated: boolean; durationMs: number;
+  /** NREP-08: the filters behind these numbers, the time zone of every date, and the run number printed on files. */
+  filters?: string | null; zone?: string | null; runId?: number | null;
 }
 
 export interface CustomReport {
@@ -108,6 +112,8 @@ export const reportService = {
   catalog: (lang: string) => api.get<ReportCatalog>('/api/reports/catalog', { query: { lang } }),
   sources: (lang: string) => api.get<ReportSource[]>('/api/reports/sources', { query: { lang } }),
   run: (req: RunRequest) => api.post<ReportResult>('/api/reports/run', req),
+  /** The values a quick filter can take, from this report's own data and the caller's scope (NREP-08). */
+  options: (req: { kind: ReportKind; key: string; field: string; params?: ReportParams; lang?: string }) => api.post<string[]>('/api/reports/options', req),
   /** Logged as a print in history and the audit; the result is printed on this device. */
   print: (req: RunRequest) => api.post<ReportResult>('/api/reports/print', req),
   async export(req: RunRequest & { format: ReportFormat }) {
@@ -136,7 +142,7 @@ export const reportService = {
   scheduleRunNow: (id: number) => api.post<{ runId: number; status: string; rows: number; emailStatus?: string; error?: string }>(`/api/reports/schedules/${id}/run`, {}),
   scheduleDelete: (id: number) => api.delete<void>(`/api/reports/schedules/${id}`),
 
-  history: (q: { kind?: string; key?: string; status?: string; trigger?: string; scheduleId?: number; from?: string; to?: string; page?: number }) =>
+  history: (q: { kind?: string; key?: string; status?: string; trigger?: string; scheduleId?: number; from?: string; to?: string; page?: number; lang?: string }) =>
     api.get<{ total: number; page: number; size: number; items: ReportRun[] }>('/api/reports/history', { query: q }),
   historyOne: (id: number) => api.get<{ run: ReportRun; params?: unknown }>(`/api/reports/history/${id}`),
   async historyFile(run: ReportRun) {

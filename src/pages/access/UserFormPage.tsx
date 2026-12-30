@@ -193,7 +193,11 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
         setLoadError(userResult.error.message);
       }
     } else if (roleResult.ok && branchResult.ok) {
-      const firstInternal = roleResult.data.find((role) => !role.external);
+      /* NQA-17: a new user starts with the least access (the active staff role with the fewest permissions), never a manager. */
+      const firstInternal = roleResult.data
+        .filter((role) => !role.external && role.kind !== 'owner' && role.status === 'active')
+        .sort((a, b) => a.permissions.length - b.permissions.length)[0]
+        ?? roleResult.data.find((role) => !role.external);
       const firstBranch = branchResult.data[0];
       setForm((current) => ({
         ...current,

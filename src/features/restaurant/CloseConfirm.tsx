@@ -94,8 +94,8 @@ export function CloseConfirm({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Card icon={<Coins className="h-3.5 w-3.5" />} label={r('fields.openingBalance')} value={money(session.openingBalanceH)} testId="cc-opening" />
           <Card icon={<Receipt className="h-3.5 w-3.5" />} label={r('confirmClose.total')} value={money(summary.totalH)} sub={r('countOrders', { n: summary.completed })} testId="cc-total" />
-          <Card icon={<Wallet className="h-3.5 w-3.5" />} label={r('method.cash')} value={money(cash?.amountH ?? 0)} sub={r('countOrders', { n: cash?.count ?? 0 })} testId="cc-cash" />
-          <Card icon={<CreditCard className="h-3.5 w-3.5" />} label={r('method.card')} value={money(card?.amountH ?? 0)} sub={credit?.amountH ? `${r('method.credit')} ${money(credit.amountH)}` : r('countOrders', { n: card?.count ?? 0 })} testId="cc-card" />
+          <Card icon={<Wallet className="h-3.5 w-3.5" />} label={r('method.cash')} value={money(cash?.amountH ?? 0)} sub={r('countPayments', { n: cash?.count ?? 0 })} testId="cc-cash" />
+          <Card icon={<CreditCard className="h-3.5 w-3.5" />} label={r('method.card')} value={money(card?.amountH ?? 0)} sub={credit?.amountH ? `${r('method.credit')} ${money(credit.amountH)}` : r('countPayments', { n: card?.count ?? 0 })} testId="cc-card" />
           <Card icon={<Clock className="h-3.5 w-3.5" />} label={r('confirmClose.time')} value={hoursMinutes(session.openedAt)} sub={`${dateTime(session.openedAt)} →`} testId="cc-time" />
           <Card icon={<ShoppingBag className="h-3.5 w-3.5" />} label={r('confirmClose.lastOrder')} value={last ? time(last.at) : '—'} sub={last ? `${last.invoiceNumber} · ${money(last.totalH)}` : r('confirmClose.noOrders')} testId="cc-last" />
         </div>

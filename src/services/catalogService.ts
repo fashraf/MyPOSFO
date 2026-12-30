@@ -45,6 +45,19 @@ import {
  * snapshot on sign-in, persisted after every write, reseeded on reset.
  */
 let items: CatalogItem[] = [];
+
+/** Why an item is history and cannot be removed (sold, stock moved…); other services register their check (NQA-07). */
+export type ItemUse = 'sold' | 'stock' | 'bundle';
+const useChecks: ((id: string) => ItemUse | null)[] = [];
+export function registerItemUse(check: (id: string) => ItemUse | null): void {
+  useChecks.push(check);
+}
+export class ItemInUseError extends Error {
+  constructor(readonly use: ItemUse) {
+    super(`item_in_use:${use}`);
+    this.name = 'ItemInUseError';
+  }
+}
 let categories: Category[] = [];
 let staff: StaffMember[] = [];
 
@@ -300,6 +313,21 @@ const mockCatalogService = {
     const updated = { ...existing, status: 'inactive' as const, showOnPos: false, updatedAt: timestamp() };
     items = items.map((candidate) => (candidate.id === id ? updated : candidate));
     return updated;
+  },
+
+  /**
+   * NQA-07: remove an item that was never used (a test or a mistake). Anything sold, with stock history or inside a
+   * bundle is history and is refused with the reason; it can only be deactivated.
+   */
+  async remove(id: string): Promise<void> {
+    await delay(200);
+    const existing = items.find((candidate) => candidate.id === id);
+    if (!existing) throw notFound('Catalog item', id);
+    const inBundle = items.some((other) => other.id !== id && other.combo?.slots.some((s) => s.defaultItemId === id || s.choices.some((c) => c.itemId === id)));
+    const use = useChecks.map((check) => check(id)).find(Boolean) ?? (inBundle ? 'bundle' : null);
+    if (use) throw new ItemInUseError(use);
+    items = items.filter((candidate) => candidate.id !== id);
+    delete branchStock[id];
   },
 
   async activate(id: string): Promise<CatalogItem> {
