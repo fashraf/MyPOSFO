@@ -1,4 +1,4 @@
-import { useFoodService } from '@/services/menuConfigService';
+import { useFoodService, useIngredientsOn } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Box, FileUp, Package, Plus, Wrench } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -49,11 +49,12 @@ import type { StockLevel } from '@/types/catalog';
 
 const PAGE_SIZE = 25;
 
-type TabValue = 'all' | 'products' | 'services' | 'categories';
+type TabValue = 'all' | 'products' | 'services' | 'bundles' | 'categories';
 
 export default function CatalogPage() {
   const { t } = useTranslation();
   const food = useFoodService();
+  const ingredientsOn = useIngredientsOn();
   const { language } = useI18n();
   const toast = useToast();
 
@@ -97,8 +98,8 @@ export default function CatalogPage() {
   const { can } = useSession();
   const [toggling, setToggling] = useState(false);
 
-  const kindFilter: CatalogItemKind | 'all' =
-    tab === 'products' ? 'product' : tab === 'services' ? 'service' : 'all';
+  const kindFilter: CatalogItemKind | 'bundle' | 'all' =
+    tab === 'products' ? 'product' : tab === 'services' ? 'service' : tab === 'bundles' ? 'bundle' : 'all';
 
   const isFiltered =
     debouncedSearch.trim() !== '' || categoryId !== 'all' || status !== 'all' || kindFilter !== 'all';
@@ -357,6 +358,7 @@ export default function CatalogPage() {
           { value: 'all', label: t('catalog.tabs.all'), count: summary?.total },
           { value: 'products', label: t('catalog.tabs.products'), count: summary?.products },
           { value: 'services', label: t('catalog.tabs.services'), count: summary?.services },
+          { value: 'bundles', label: t('catalog.tabs.bundles'), count: summary?.bundles },
           { value: 'categories', label: t('catalog.tabs.categories'), count: categories.length },
         ]}
       />
@@ -420,8 +422,13 @@ export default function CatalogPage() {
                   { value: 'all', label: t('catalog.filters.allTypes') },
                   { value: 'combo', label: food ? t('catalog.filters.combos') : t('bundle.filter') },
                   { value: 'options', label: t('catalog.filters.withOptions') },
-                  { value: 'recipe', label: t('catalog.filters.withRecipe') },
-                  { value: 'norecipe', label: t('catalog.filters.noRecipe') },
+                  /* Recipes exist only where ingredients are in use (salon sweep, R2-01). */
+                  ...(ingredientsOn
+                    ? [
+                        { value: 'recipe', label: t('catalog.filters.withRecipe') },
+                        { value: 'norecipe', label: t('catalog.filters.noRecipe') },
+                      ]
+                    : []),
                 ]}
               />
 

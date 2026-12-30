@@ -11,6 +11,15 @@ import { safeCall, salesService } from '@/services';
 import { orderTimelineApi, type OrderTimeline as Timeline, type TimelineKind } from '@/services/api/orderTimelineApi';
 import type { Sale } from '@/types/sales';
 
+/* R2-08: what a failed device action is called — never "opened"/"printed" for one that did not happen. */
+const FAILED_LABEL: Partial<Record<string, TranslationKey>> = {
+  drawer_open: 'orderTimeline.failed.drawer_open',
+  print_receipt: 'orderTimeline.failed.print',
+  print_kitchen: 'orderTimeline.failed.print',
+  print_a4: 'orderTimeline.failed.print',
+  print_other: 'orderTimeline.failed.print',
+};
+
 const STEP: Record<TimelineKind, { icon: LucideIcon; tone: string }> = {
   placed: { icon: ShoppingCart, tone: 'bg-brand-600 text-white' },
   print_receipt: { icon: Receipt, tone: 'bg-ink-700 text-white' },
@@ -138,14 +147,15 @@ export function OrderTimeline() {
                     <span className={cn('grid h-10 w-10 place-items-center rounded-full shadow-xs', meta.tone)}>
                       <Icon aria-hidden className="h-5 w-5" />
                     </span>
-                    <span className="mt-2 text-xs font-semibold text-ink-900">{/* R-NQA-21: a step the screen does not know reads 'Recorded', never a raw key. */}
-                    {step.kind in STEP ? t(`orderTimeline.kinds.${step.kind}`) : t('orderTimeline.kinds.other')}</span>
+                    <span className={`mt-2 text-xs font-semibold ${step.failed ? 'text-danger-700' : 'text-ink-900'}`}>{/* R-NQA-21: a step the screen does not know reads 'Recorded', never a raw key. */}
+                    {step.failed && step.kind in FAILED_LABEL ? t(FAILED_LABEL[step.kind]!) : step.kind in STEP ? t(`orderTimeline.kinds.${step.kind}`) : t('orderTimeline.kinds.other')}</span>
                     <span className="numeric text-2xs text-ink-500" title={new Date(step.atUtc).toLocaleString()}>{time(step.atUtc)}</span>
                     {(step.actor || step.detail) && (
                       <span className="mt-0.5 line-clamp-2 text-2xs text-ink-400">
                         {[step.actor, step.kind === 'edited' && step.detail ? `→ ${step.detail}` : detailText(step.detail)].filter(Boolean).join(' · ')}
                       </span>
                     )}
+                    {step.failed && <span className="mt-0.5 text-2xs text-warning-700" data-testid="device-help">{t('orderTimeline.deviceHelp')}</span>}
                   </div>
                 </li>
               );

@@ -1,3 +1,4 @@
+import { itemsBeforeDiscountH } from './cartTotals';
 import type { Requirement } from '@/config/menuByType';
 import { customerService } from '@/services';
 import { CREDIT_SALES, CUSTOMERS } from '@/config/features';
@@ -309,9 +310,9 @@ export function CheckoutModal({
           <div className="flex w-full flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
               <div className="flex items-center gap-1.5">
-                <dt className="text-ink-500">{t('checkout.items.subtotal')}</dt>
+                <dt className="text-ink-500">{totals.pricesIncludeTax && totals.taxEnabled ? t('pos.cart.itemsInclVat') : t('checkout.items.subtotal')}</dt>
                 <dd>
-                  <CurrencyDisplay amount={totals.subtotalH} className="text-ink-700" />
+                  <CurrencyDisplay amount={itemsBeforeDiscountH(totals)} className="text-ink-700" />
                 </dd>
               </div>
 

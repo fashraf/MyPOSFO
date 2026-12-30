@@ -73,6 +73,8 @@ export interface ComboSlot {
   sizes?: ComboSlotSize[];
   /** Extras the customer may add to this part, e.g. extra cheese +2. */
   extras?: ComboSlotExtra[];
+  /** R2-03: a fixed share of the bundle price for this part (incl. VAT, per one bundle). Empty = proportional. */
+  allocatedH?: number | null;
 }
 
 export interface ComboSlotSize {
@@ -266,7 +268,8 @@ export interface CatalogItemInput {
 
 /** Filters accepted by the catalog list endpoint. */
 export interface CatalogFilters {
-  kind?: CatalogItemKind | 'all';
+  /** 'bundle' = any item with bundle contents (service-only or mixed); products/services then exclude bundles (R2-07). */
+  kind?: CatalogItemKind | 'bundle' | 'all';
   categoryId?: ID | 'all';
   status?: RecordStatus | 'all';
   stockLevel?: StockLevel | 'all';

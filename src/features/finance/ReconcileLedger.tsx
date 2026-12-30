@@ -12,6 +12,17 @@ import { applyLedgerReconcile, ledgerBackup, planLedgerReconcile, verifyLedger, 
  * reflect, and posts the corrections only after you confirm. Nothing already posted is edited; running it again finds
  * nothing to do.
  */
+/** R2-05: the dry run as a CSV (every proposed link and every row held for review), to check before confirming. */
+function downloadPlan(plan: ReconcileItem[] | null) {
+  if (!plan) return;
+  const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = [['kind', 'document', 'date', 'amount', 'entry_id', 'evidence'].join(','),
+    ...plan.map((i) => [i.kind, i.document, i.date, (i.amountH / 100).toFixed(2), i.entryId ?? '', i.detail].map((v) => q(String(v))).join(','))];
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'ledger-reconcile-preview.csv';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
 export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () => void }) {
   const { t, language } = useTranslation();
   const toast = useToast();
@@ -58,6 +69,7 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
         description={actionable.length > 0 ? t('reconcile.found', { count: actionable.length }) : undefined}
         footer={actionable.length > 0 ? (
           <>
+            <Button variant="outline" onClick={() => downloadPlan(plan)} data-testid="ledger-reconcile-export">{t('reconcile.exportPreview')}</Button>
             <Button variant="outline" onClick={() => setPlan(null)}>{t('common.cancel')}</Button>
             <Button onClick={post} loading={busy} data-testid="ledger-reconcile-confirm">{t('reconcile.confirm', { count: actionable.length })}</Button>
           </>

@@ -408,6 +408,7 @@ export const en = {
       all: 'All',
       products: 'Products',
       services: 'Services',
+      bundles: 'Bundles',
       categories: 'Categories',
     },
     columns: {
@@ -562,6 +563,7 @@ export const en = {
     allItems: 'All',
     productsOnly: 'Products',
     servicesOnly: 'Services',
+    bundlesOnly: 'Bundles',
     cart: {
       title: 'Current sale',
       empty: 'Cart is empty',
@@ -572,6 +574,8 @@ export const en = {
       walkIn: 'Walk-in customer',
       discount: 'Discount',
       subtotal: 'Subtotal',
+      itemsInclVat: 'Items (incl. VAT)',
+      netExclVat: 'Net (excl. VAT)',
       tax: 'VAT ({rate})',
       total: 'Total',
       charge: 'Charge',
@@ -1937,6 +1941,7 @@ export const en = {
     readOnly: 'Only someone who can change settings can edit the menu.',
   },
   reconcile: {
+    exportPreview: 'Download preview (CSV)',
     verified: 'Checked after posting: {n} invoices each have their own entry, no duplicates, debit = credit. A backup of the ledger was saved first.',
     notClean: 'Still to review: {pending} links, {dup} duplicate entries. A backup of the ledger was saved first.',
     missingNote: '{count} older documents have no entry of their own (for example inside a monthly summary). They are listed for review and never posted again, so nothing is counted twice.',
@@ -4212,6 +4217,8 @@ export const en = {
     collected: 'Collected',
   },
   orderTimeline: {
+    failed: { drawer_open: 'Cash drawer did not open', print: 'Printing failed' },
+    deviceHelp: 'The sale itself is complete. Check the printer/drawer is connected and switched on (Settings → Printers → Test), then reprint or open the drawer again.',
     tabTrail: 'Audit trail',
     title: 'Order timeline',
     description: 'Every step of one order, with the time it happened and how long each step took.',
@@ -5092,7 +5099,140 @@ export const en = {
     phone: 'Enter a valid phone number (9 to 15 digits, e.g. +966 5x xxx xxxx).',
     vat: 'A VAT number has 15 digits, starting and ending with 3.',
   },
+  /** Business vocabulary outside food service (salon, retail, laundry…): the I18nProvider reads these instead of
+   *  the same key at the top level, so meal/kitchen words never reach a business without a kitchen. */
+  nonFood: {
+    rs: {
+      fields: { pendingOrders: 'Still open' },
+      close: {
+        pendingTitle: '{n} order(s) are still open',
+        openKitchen: 'Open the orders board',
+      },
+      reasons: { pending: { kitchen_will_finish: 'They will be finished' } },
+    },
+    settings: { tabs: { orders: 'Orders' } },
+    posCombo: {
+      ribbonMeal: 'Bundle — tap to choose',
+      addMeal: 'Add bundle',
+      makeItAMeal: 'Upgrade to a bundle?',
+    },
+    catalog: {
+      filters: {
+        combos: 'Bundles',
+      },
+      form: {
+        requiresPreparationHint: 'Shows this item on the preparation screen when sold.',
+      },
+    },
+    catalogImport: {
+      flag: {
+        combo: 'Maybe a bundle',
+      },
+      comboHint: 'This looks like a bundle. It is saved as a normal item; you can turn it into a bundle later.',
+    },
+    checkout: {
+      done: {
+        kitchenSent: 'Order placed',
+      },
+    },
+    orderTrack: {
+      stage: {
+        received: 'In progress',
+      },
+    },
+    itemWizard: {
+      steps: {
+        meal: 'Bundle',
+      },
+      type: {
+        product: {
+          example: 'e.g. Shampoo 500 ml, Hair wax',
+        },
+        combo: {
+          title: 'Package / bundle',
+          example: 'e.g. Haircut + beard trim',
+        },
+      },
+      details: {
+        mealPrice: 'Bundle price',
+      },
+      combo: {
+        mealPrice: 'Bundle price',
+        partName: 'Part of the bundle',
+        question: 'Add each part of the bundle, what it comes with, and what customers can swap it for.',
+        noSaving: 'The bundle costs the same or more than buying the items separately. Lower the bundle price.',
+        needPart: 'Add at least one part to the bundle.',
+      },
+      options: {
+        kinds: {
+          remove: {
+            hint: 'Leave something out',
+          },
+          extra: {
+            hint: 'Add more of something',
+          },
+        },
+        comboQuestion: 'Options for the bundle itself (optional). Item options already work inside the bundle.',
+      },
+      review: {
+        kitchen: 'Preparation screen',
+      },
+    },
+    orderTimeline: {
+      kinds: {
+        kitchen_sent: 'Sent for preparation',
+        kitchen_cancelled: 'Preparation cancelled',
+        print_kitchen: 'Preparation slip printed',
+      },
+    },
+    combo2: {
+      addFirst: 'Add the first item of the bundle',
+      newTitle: 'Add an item to the bundle',
+      partName: 'Which part of the bundle?',
+      saveHint: 'Saves this item into the bundle.',
+      addToMeal: 'Add to bundle',
+      extrasHint: 'Pick what one extra adds, and its price.',
+    },
+    combo3: {
+      partNameHint: 'What this part of the bundle is called on the receipt.',
+      mainChosen: '{qty} × {item} comes with the bundle',
+      reviewHint: 'This is how the bundle will look. Tap a step above to change anything.',
+    },
+    bundle: {
+      kindCombo: 'Bundle',
+    },
+    posEdit: {
+      kitchenStarted: "Work on this order has started, so it can't be edited. Cancel it instead.",
+    },
+    cancelOrder: {
+      kitchenWarning: 'Work on this order has already started.',
+      editLocked: 'Editing is closed because work has started. You can still cancel.',
+    },
+    printDialog: {
+      kinds: {
+        kitchen: {
+          title: 'Preparation slip',
+          hint: 'Big text, no prices, with every change.',
+        },
+      },
+    },
+    printers: {
+      doc: {
+        kitchen: 'Preparation slip',
+      },
+    },
+    quickLinks: {
+      kitchen: 'Preparation board',
+    },
+  },
   bundle: {
+    sharesTitle: 'Price per part',
+    sharesHint: 'What each part earns of the bundle price — for receipts, reports and commission. Split by the parts\' own prices unless you type a fixed amount.',
+    part: 'Part',
+    standalone: 'On its own',
+    share: 'In the bundle',
+    sharesTotal: 'Total',
+    sharesMismatch: 'The parts add up to {total} but the bundle costs {price}. Change a fixed amount or clear it.',
     kindCombo: 'Combo meal',
     kindBundle: 'Bundle',
     kindMixed: 'Bundle · products + services',

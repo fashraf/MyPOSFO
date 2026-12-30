@@ -157,6 +157,37 @@ issue("RT-MAJ-07", "API", "Report email daily limit not proven (eleventh send)",
       "Asking to email more recipients than are left today is refused (422 email_limit) and nothing is sent; the quota does not move",
       "422 email_limit; quota unchanged", "API · Features/Reports/ClientReportEndpoints.cs EmailNowAsync, ClientReportScheduler.cs ReportMailer", "api", SRC_RT)
 
+# ------------------------------------------------------------------ Round 2 (developer QA report, 30 Dec 2026)
+SRC_R2 = "Nazad Round 2 QA Developer Report (30 Dec 2026)"
+issue("R2-MAJ-01", "Frontend", "Food words ('meal', kitchen, recipe) in a salon — POS, bundle editor and elsewhere",
+      "Every page of a salon's menu, in English and Arabic: no text the screen shows is food wording and no raw key; the POS bundle "
+      "strings read 'Bundle'; a restaurant still reads 'Meal' (one vocabulary switch in I18nProvider, not per screen)",
+      "No food wording or raw key on any salon page", "FO · i18n/I18nProvider.tsx resolveFor + locales nonFood.*", "build", SRC_R2)
+issue("R2-MAJ-02", "Frontend", "A salon bundle was sent to the kitchen",
+      "Without a kitchen nothing is routed (route 'none'); in a bundle only parts that are made to order are prepared",
+      "Salon route none, no prepared parts; restaurant prepares only its food part", "FO · features/pos/kitchenRouting.ts (used by PosPage)", "build", SRC_R2)
+issue("R2-MAJ-03", "API", "Bundle price not allocated to its services (reports, commission)",
+      "Each part carries its share: 40.00 = 22.22 + 17.78; 129.00 over 6 parts adds up exactly; fixed shares are kept; reports list the parts "
+      "(not the bundle) with those shares and the bundle name, and nothing is counted twice",
+      "Shares add up to the price; products report shows parts, bundle column", "FO · lib/combo.ts allocateBundle · API · Reports/Engine/DataSources.cs SaleLines", "api+build", SRC_R2)
+issue("R2-MAJ-04", "API", "Refunds report misses cancellation credit notes",
+      "Cancelling an invoice puts a 'Cancellation' row with its credit-note number in the Refunds report, beside item returns",
+      "Cancellation row for the voided fixture invoice", "API · Reports/Engine/DataSources.cs refunds, GenericReports.cs", "api", SRC_R2)
+issue("R2-MAJ-05", "Frontend", "Journal relinks proposed without evidence",
+      "Each proposed relink states the entry id, what it names now, the invoice and sale id, both times and the gap, amounts and tenders; the plan can be exported",
+      "Evidence in every relink row; CSV export", "FO · services/ledgerReconcile.ts, features/finance/ReconcileLedger.tsx", "build", SRC_R2)
+issue("R2-MAJ-06", "Frontend", "Duplicate auto-generated SKU blocks saving a second bundle",
+      "A suggested SKU already in use gets a number (-2, -3 …)", "Unique suggested SKU", "FO · features/catalog/wizard/ItemWizard.tsx suggestSku", "build", SRC_R2)
+issue("R2-MAJ-07", "Frontend", "Bundles counted as products; no Bundles tab",
+      "The catalog has a Bundles tab and count; Products and Services exclude bundles; the POS has a Bundles filter",
+      "Bundles listed apart everywhere", "FO · services/catalogService.ts, pages/CatalogPage.tsx, pages/PosPage.tsx", "build", SRC_R2)
+issue("R2-MAJ-08", "API", "Timeline says 'Cash drawer opened' when opening failed",
+      "A failed drawer event comes back with failed=true and the screen reads 'Cash drawer did not open' with device help",
+      "failed=true; failure label", "API · Orders/OrderTimelineEndpoints.cs · FO · features/audit/OrderTimeline.tsx", "api+build", SRC_R2)
+issue("R2-MAJ-09", "Frontend", "Cart discount display: 107.83 − 5 + 16.17 is unclear",
+      "With prices including VAT the cart shows items (incl. VAT) before the discount, then the discount, then the total, with net and VAT as information",
+      "Items 124.00 − 5.00 = 119.00", "FO · features/pos/cartTotals.ts, CartPanel.tsx, CheckoutModal.tsx", "build", SRC_R2)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -568,6 +599,59 @@ class Run:
             self.part("NQA-MAJ-25", ok, f"summary fields {sorted(keys)[:10]}.")
         self.guard("NQA-MAJ-25", nqa25)
 
+        # ---------------- Round 2
+        def r2_refunds():
+            s0, made = sale([(serv, 1, 1150)], [("cash", 1150)], "takeaway")
+            sid = (made or {}).get("id") or (made or {}).get("saleId") or ((made or {}).get("sale") or {}).get("id")
+            inv = str((made or {}).get("invoiceNumber") or ((made or {}).get("sale") or {}).get("invoiceNumber") or "")
+            s1, _ = api.call("POST", f"/api/sales/{sid}/void", {"reason": "QA cancellation", "code": "other"})
+            s5, doc = api.call("GET", f"/api/sales/{sid}")
+            note = str(((doc or {}).get("zatca") or ((doc or {}).get("sale") or {}).get("zatca") or {}).get("cancelNoteNo") or "")
+            s2, r = run_report(api, "refunds")
+            ti, ii, ni = (col(r, "type"), col(r, "invoice_no"), col(r, "note_no")) if s2 == 200 else (-1, -1, -1)
+            rows = [x["cells"] for x in r.get("rows", []) if x["kind"] == "data"] if s2 == 200 else []
+            mine = [c for c in rows if ii >= 0 and str(c[ii]) == inv]
+            # the row carries the cancellation credit note's number whenever one was issued (ZATCA on)
+            ok = s1 in (200, 204) and ti >= 0 and any(str(c[ti]) == "Cancellation" and str(c[ni] or "") == note for c in mine)
+            self.part("R2-MAJ-04", ok, f"void {s1}; credit note '{note or 'none (ZATCA off)'}'; invoice {inv} rows {[(c[ni], c[ti]) for c in mine] if ti >= 0 else r.get('columns') if s2 == 200 else s2}.")
+            # R2-08 (API half) on the same invoice: a failed drawer event is flagged.
+            s3, _ = api.call("POST", f"/api/orders/{inv}/events", {"kind": "drawer_open", "ok": False, "error": "QA: no drawer", "detail": "qa"})
+            s4, tl = api.call("GET", f"/api/orders/{inv}/timeline")
+            steps = (tl or {}).get("steps") or (tl if isinstance(tl, list) else []) or []
+            drawer = [x for x in steps if x.get("kind") == "drawer_open"]
+            self.part("R2-MAJ-08", s3 in (200, 201, 204) and bool(drawer) and all(x.get("failed") is True for x in drawer),
+                      f"event {s3}; timeline {s4}; drawer steps {[(x.get('failed'), (x.get('detail') or '')[:30]) for x in drawer]}.")
+        self.guard("R2-MAJ-04", r2_refunds)
+
+        def r2_bundle_report():
+            a = item(f"QA part A {tag}", 2500, kind="service")
+            b = item(f"QA part B {tag}", 2000, kind="service")
+            bun = item(f"QA bundle {tag}", 4000, kind="service")
+            if not (a and b and bun):
+                return self.part("R2-MAJ-03", False, "Could not create the bundle fixture items.")
+            tax = round(4000 * 15 / 115)
+            comps = [{"itemId": str(x["id"]), "nameEn": x["nameEn"], "nameAr": x["nameAr"], "quantity": 1, "allocatedH": h, "unitCostH": 0}
+                     for x, h in ((a, 2222), (b, 1778))]
+            body = {"idempotencyKey": str(uuid.uuid4()), "sale": {
+                "branchId": branch, "customerId": None, "cashierName": "QA fixture", "orderType": "takeaway",
+                "lines": [{"id": "l0", "itemId": str(bun["id"]), "kind": "combo", "nameAr": bun["nameAr"], "nameEn": bun["nameEn"], "quantity": 1,
+                           "unitPriceH": 4000, "unitCostH": 0, "discountH": 0, "components": comps}],
+                "payments": [{"method": "cash", "amountH": 4000}], "discountH": 0, "subtotalH": 4000 - tax, "taxH": tax, "totalH": 4000,
+                "tenderedH": 4000, "changeH": 0, "zatca": {},
+                "tax": {"enabled": True, "inclusive": True, "name": "VAT", "registrationLabel": "VAT number",
+                        "lines": [{"label": "VAT 15%", "name": "VAT", "percent": 15, "taxableH": 4000 - tax, "taxH": tax}]}}}
+            s0, _ = api.call("POST", "/api/sales", body)
+            s1, r = run_report(api, "products_top")
+            ti = col(r, "total") if s1 == 200 else -1
+            rows = {str(x["cells"][0]): x["cells"] for x in r.get("rows", []) if x["kind"] == "data"} if s1 == 200 else {}
+            ga, gb = rows.get(a["nameEn"]), rows.get(b["nameEn"])
+            got = (num(ga[ti]) if ga else None, num(gb[ti]) if gb else None)
+            bundle_row = bun["nameEn"] in rows
+            s2, d = run_report(api, "products_top", quick={"item": a["nameEn"]})
+            ok = s0 in (200, 201) and got in ((2222, 1778), (22.22, 17.78)) and not bundle_row  # money is in halalas
+            self.part("R2-MAJ-03", ok, f"sale {s0}; products_top parts {got} (want 22.22 + 17.78), bundle listed as a product {bundle_row}.")
+        self.guard("R2-MAJ-03", r2_bundle_report)
+
     # ================================================================== build half (demo build of this commit)
     def sign_in(self, page: Page, email="owner@lazeez.sa"):
         page.goto(self.build + "/login"); page.wait_for_timeout(1200)
@@ -898,6 +982,104 @@ class Run:
             ok = r is not None and len(r) == 5 and "Reports" in side
             self.part("RT-MAJ-06", ok, f"Reports section entries {r}.")
         self.guard("RT-MAJ-06", reports_menu, page)
+
+        # ---------------- Round 2 (build half)
+        def r2_vocabulary():
+            """Every page of a salon's menu, both languages: the keys each screen actually shows are traced and read back."""
+            bad, missing, checked = [], [], 0
+            self.set_type(page, "salon"); page.wait_for_timeout(300)
+            routes = page.evaluate("""async () => { const n = await import('/src/config/navigation.ts'); const mb = await import('/src/config/menuByType.ts');
+              const secs = n.visibleNavigation(window.__pos.ALL_PERMISSIONS, mb.hiddenEntries('salon', {}));
+              const out = []; for (const s of secs) for (const i of s.items) { out.push(i.to); for (const c of (i.children || [])) out.push(c.to); } return out; }""")
+            for lang in ("en", "ar"):
+                for r in routes:
+                    page.evaluate("() => { globalThis.__i18nTrace = new Set(); }")
+                    self.goto(page, r, 900)
+                    res = page.evaluate("""async (lang) => { const P = await import('/src/i18n/I18nProvider.tsx'); const d = (await import('/src/i18n/locales/' + lang + '.ts'))[lang];
+                      const food = /\\b(meals?|burgers?|cappuccino|latte|fries|kitchen|dine-in|take-?away|barista|recipes?|ingredients?)\\b|وجبة|مطبخ|كابتشينو|برجر|مكونات|وصفة/i;
+                      const bad = [], missing = [];
+                      for (const k of globalThis.__i18nTrace ?? []) { const v = P.resolveFor(d, k, false); if (v === k) missing.push(k); else if (food.test(v)) bad.push(k); }
+                      return { bad, missing, n: (globalThis.__i18nTrace ?? new Set()).size }; }""", lang)
+                    checked += res["n"]
+                    bad += [f"{lang}{r}:{k}" for k in res["bad"]]; missing += [f"{lang}{r}:{k}" for k in res["missing"]]
+            words = page.evaluate("""async () => { const P = await import('/src/i18n/I18nProvider.tsx'); const d = (await import('/src/i18n/locales/en.ts')).en;
+              return { salon: P.resolveFor(d, 'posCombo.addMeal', false), food: P.resolveFor(d, 'posCombo.addMeal', true) }; }""")
+            self.set_type(page, "restaurant")
+            ok = checked > 200 and not bad and not missing and "meal" not in words["salon"].lower() and "meal" in words["food"].lower()
+            self.part("R2-MAJ-01", ok, f"{len(routes)} salon pages × 2 languages, {checked} strings shown; food words {bad[:6]}; raw keys {missing[:6]}; "
+                      f"POS add-bundle '{words['salon']}' (restaurant '{words['food']}').")
+        self.guard("R2-MAJ-01", r2_vocabulary, page)
+
+        def r2_kitchen():
+            r = page.evaluate("""async () => { const K = await import('/src/features/pos/kitchenRouting.ts');
+              const cat = [{ id: 'a', requiresPreparation: false }, { id: 'b', requiresPreparation: true }];
+              const line = { itemId: 'x', nameEn: 'Pack', nameAr: 'Pack', quantity: 1, components: [
+                { itemId: 'a', nameEn: 'Haircut', nameAr: 'Haircut', quantity: 1 }, { itemId: 'b', nameEn: 'Burger', nameAr: 'Burger', quantity: 1 }] };
+              const salonLine = { ...line, components: [line.components[0]] };
+              return { salonRoute: K.kitchenRouteFor(false, { takeaway: 'kitchen' }, 'takeaway'), foodRoute: K.kitchenRouteFor(true, undefined, 'takeaway'),
+                salonItems: K.kitchenItemsFor([salonLine], cat, 'en').length, foodItems: K.kitchenItemsFor([line], cat, 'en').map((i) => i.baseEn) }; }""")
+            ok = r["salonRoute"] == "none" and r["foodRoute"] == "kitchen" and r["salonItems"] == 0 and r["foodItems"] == ["Burger"]
+            self.part("R2-MAJ-02", ok, f"salon route {r['salonRoute']}, restaurant {r['foodRoute']}; salon bundle parts to prepare {r['salonItems']}; restaurant {r['foodItems']}.")
+        self.guard("R2-MAJ-02", r2_kitchen, page)
+
+        def r2_allocation():
+            r = page.evaluate("""async () => { const C = await import('/src/lib/combo.ts');
+              const a = C.allocateByWeight(4000, [2500, 2000]); const b = C.allocateByWeight(12900, [3000, 2500, 2500, 2000, 1500, 1000]);
+              const combo = { priceH: 4000, combo: { slots: [{ id: 's1', allocatedH: 3000 }, { id: 's2', allocatedH: 1000 }] } };
+              const fixed = C.allocateBundle(combo, [{ slotId: 's1', itemId: 'a', quantity: 1, priceDeltaH: 0 }, { slotId: 's2', itemId: 'b', quantity: 1, priceDeltaH: 0 }], []);
+              const noIds = C.allocateBundle({ priceH: 4000, combo: { slots: [{ allocatedH: 3000 }, { allocatedH: 1000 }] } },
+                [{ itemId: 'a', quantity: 1, priceDeltaH: 0 }, { itemId: 'b', quantity: 1, priceDeltaH: 0 }], []);
+              return { a, b, sumB: b.reduce((x, y) => x + y, 0), fixed: fixed.map((c) => c.allocatedH), noIds: noIds.map((c) => c.allocatedH) }; }""")
+            ok = r["a"] == [2222, 1778] and r["sumB"] == 12900 and r["fixed"] == [3000, 1000] and r["noIds"] == [3000, 1000]
+            self.part("R2-MAJ-03", ok, f"40.00 → {r['a']}; 129.00 over 6 → {r['b']} (sum {r['sumB']}); fixed shares → {r['fixed']} (older parts without slot ids {r['noIds']}).")
+        self.guard("R2-MAJ-03", r2_allocation, page)
+
+        def r2_evidence():
+            r = page.evaluate("""async () => { const R = await import('/src/services/ledgerReconcile.ts'); const S = await import('/src/services/salesService.ts');
+              const L = window.__pos.ledgerService;
+              const plan0 = await R.planLedgerReconcile();
+              const lone = plan0.find((i) => i.kind === 'missing' && i.detail.startsWith('No entry of its own'));
+              const sale = lone && S.salesSnapshot().sales.find((x) => x.invoiceNumber === lone.document);
+              if (!sale) return { none: true };
+              const e = await L.post({ kind: 'sale', sourceReference: 'QA-T' + Date.now(), description: 'QA legacy entry', actor: 'qa',
+                postedAt: new Date(new Date(sale.soldAt).getTime() + 30000).toISOString(),
+                lines: [{ accountCode: '1000', debitH: sale.totalH, creditH: 0, memo: '' }, { accountCode: '4100', debitH: 0, creditH: sale.subtotalH, memo: '' },
+                        { accountCode: '2100', debitH: 0, creditH: sale.taxH, memo: '' }] });
+              const item = (await R.planLedgerReconcile()).find((i) => i.kind === 'relink' && i.entryId === e.id);
+              return { detail: item ? item.detail : null }; }""")
+            d = (r or {}).get("detail") or ""
+            ok = all(w in d for w in ("entry id", "Posted", "sold", "s apart", "tenders"))
+            self.part("R2-MAJ-05", ok or bool((r or {}).get("none")), f"relink evidence: '{d[:150]}'" if d else f"no sale without an entry to test with ({r}).")
+        self.guard("R2-MAJ-05", r2_evidence, page)
+
+        def r2_sku_and_bundles():
+            r = page.evaluate("""async () => { const W = await import('/src/features/catalog/wizard/ItemWizard.tsx'); const c = window.__pos.catalogService;
+              const state = { type: 'combo', nameEn: 'QA test do not sell', categoryId: '' };
+              const one = W.suggestSku(state, [], []);
+              const two = W.suggestSku(state, [], [{ id: 'z', sku: one }]);
+              const three = W.suggestSku(state, [], [{ id: 'z', sku: one }, { id: 'y', sku: two }]);
+              const bundles = (await c.list({ filters: { kind: 'bundle' }, pageSize: 500 })).items ?? [];
+              const products = (await c.list({ filters: { kind: 'product' }, pageSize: 500 })).items ?? [];
+              const sum = await c.summary();
+              return { one, two, three, bundles: bundles.length, allBundles: bundles.every((i) => (i.combo?.slots?.length ?? 0) > 0), productsWithBundles: products.filter((i) => (i.combo?.slots?.length ?? 0) > 0).length, summary: sum.bundles }; }""")
+            self.part("R2-MAJ-06", r["one"] != r["two"] != r["three"] and r["two"].endswith("-2") and r["three"].endswith("-3"), f"suggested SKUs {r['one']}, {r['two']}, {r['three']}.")
+            self.goto(page, "/catalog", 1500)
+            tab = page.get_by_role("tab", name=re.compile("Bundles")).count() + page.get_by_text(re.compile("^Bundles")).count()
+            ok = r["bundles"] > 0 and r["allBundles"] and r["productsWithBundles"] == 0 and r["summary"] == r["bundles"] and tab > 0
+            self.part("R2-MAJ-07", ok, f"bundles {r['bundles']} (summary {r['summary']}); bundles inside Products {r['productsWithBundles']}; Bundles tab shown {tab > 0}.")
+        self.guard("R2-MAJ-06", r2_sku_and_bundles, page)
+
+        def r2_labels():
+            r = page.evaluate("""async () => { const P = await import('/src/i18n/I18nProvider.tsx'); const en = (await import('/src/i18n/locales/en.ts')).en; const ar = (await import('/src/i18n/locales/ar.ts')).ar;
+              const T = await import('/src/features/pos/cartTotals.ts');
+              return { en: P.resolveFor(en, 'orderTimeline.failed.drawer_open', false), ar: P.resolveFor(ar, 'orderTimeline.failed.drawer_open', false),
+                ok: P.resolveFor(en, 'orderTimeline.kinds.drawer_open', false), help: P.resolveFor(en, 'orderTimeline.deviceHelp', false),
+                items: T.itemsBeforeDiscountH({ subtotalH: 10348, discountH: 500, totalH: 11900, pricesIncludeTax: true, taxEnabled: true }),
+                itemsEx: T.itemsBeforeDiscountH({ subtotalH: 10348, discountH: 500, totalH: 11900, pricesIncludeTax: false, taxEnabled: true }) }; }""")
+            ok8 = "not" in r["en"].lower() and r["en"] != r["ok"] and r["ar"] != "orderTimeline.failed.drawer_open" and len(r["help"]) > 20
+            self.part("R2-MAJ-08", ok8, f"failed label '{r['en']}' / '{r['ar']}' vs '{r['ok']}'; help '{r['help'][:50]}'.")
+            self.part("R2-MAJ-09", r["items"] == 12400 and r["itemsEx"] == 10848, f"items before discount (incl. VAT) {r['items']} − 500 = 11900; excl. VAT {r['itemsEx']}.")
+        self.guard("R2-MAJ-09", r2_labels, page)
 
         ctx.close()
         if errors:

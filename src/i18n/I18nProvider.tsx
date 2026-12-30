@@ -18,6 +18,7 @@ import {
   type Language,
 } from './config';
 import { setApiLanguage } from '@/services/apiClient';
+import { useFoodService } from '@/services/menuConfigService';
 import { ar } from './locales/ar';
 import { en, type Dictionary } from './locales/en';
 
@@ -61,6 +62,29 @@ function readStoredLanguage(): Language {
   } catch {
     return DEFAULT_LANGUAGE;
   }
+}
+
+function lookup(dictionary: Dictionary, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (acc, part) =>
+        acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined,
+      dictionary,
+    );
+}
+
+/**
+ * R2-01 root fix: one vocabulary switch for the whole app. Outside food service the `nonFood.<key>` text, when there
+ * is one, replaces `<key>` everywhere — POS, wizards, timelines, print dialogs — so no screen has to remember to
+ * swap "meal" or "kitchen" itself (each screen forgetting was the root of NQA-05/21 and R2-01).
+ */
+export function resolveFor(dictionary: Dictionary, key: string, food: boolean): string {
+  if (!food) {
+    const alt = lookup(dictionary, `nonFood.${key}`);
+    if (typeof alt === 'string') return alt;
+  }
+  return resolve(dictionary, key);
 }
 
 function resolve(dictionary: Dictionary, key: string): string {
@@ -112,10 +136,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLanguageState((current) => (current === 'ar' ? 'en' : 'ar'));
   }, []);
 
+  const food = useFoodService();
   const t = useCallback(
-    (key: TranslationKey, values?: TranslationValues) =>
-      interpolate(resolve(DICTIONARIES[language], key), values),
-    [language],
+    (key: TranslationKey, values?: TranslationValues) => {
+      /* QA vocabulary sweep: when a test sets window.__i18nTrace (a Set), every key a screen shows is recorded, so the
+         sanity run can check what the UI says in each business type — never the business's own data. */
+      const trace = (globalThis as { __i18nTrace?: Set<string> }).__i18nTrace;
+      if (trace) trace.add(key);
+      return interpolate(resolveFor(DICTIONARIES[language], key, food), values);
+    },
+    [language, food],
   );
 
   const value = useMemo<I18nContextValue>(

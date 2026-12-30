@@ -3,6 +3,7 @@ import { CornerDownRight, CupSoda, Pencil, Plus, Star, Trash2, X } from 'lucide-
 import { Button, Input, Select, SizedDialog } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatCurrency, fromMinorUnits, toMinorUnits } from '@/lib/format';
+import { allocateByWeight } from '@/lib/combo';
 import { extraName, findPreset, GENERIC_SLOT_PRESETS, SLOT_PRESETS } from '@/lib/optionPresets';
 import { isFoodService, useFoodService } from '@/services/menuConfigService';
 import { bundleT } from './bundleWords';
@@ -25,6 +26,8 @@ export interface SlotDraft {
   choices: { itemId: string; price: string }[];
   sizes: { key: string; price: string }[];
   extras: { id: string; ingredientId: string; quantity: string; price: string }[];
+  /** R2-03: fixed share of the bundle price ('' = proportional to standalone prices). */
+  allocated?: string;
 }
 
 /** The four sizes a meal part can come in. The icon grows with the size. */
@@ -47,6 +50,7 @@ export function slotsToDraft(slots: ComboSlot[] | undefined): SlotDraft[] {
     choices: slot.choices.map((c) => ({ itemId: c.itemId, price: price(c.priceDeltaH) })),
     sizes: (slot.sizes ?? []).map((s) => ({ key: s.key, price: price(s.priceDeltaH) })),
     extras: (slot.extras ?? []).map((e) => ({ id: e.id, ingredientId: e.ingredientId, quantity: String(e.quantity), price: price(e.priceDeltaH) })),
+    allocated: slot.allocatedH == null ? '' : price(slot.allocatedH),
   }));
 }
 
@@ -73,6 +77,7 @@ export function slotsFromDraft(slots: SlotDraft[], ingredients: Ingredient[] = [
         .map((c) => ({ itemId: c.itemId, priceDeltaH: toMinorUnits(c.price || '0') })),
       ...(sizes.length ? { sizes } : {}),
       ...(extras.length ? { extras } : {}),
+      ...(slot.allocated?.trim() ? { allocatedH: toMinorUnits(slot.allocated) } : {}),
     };
   });
 }
@@ -147,6 +152,10 @@ export function ComboContentsEditor({
         />
       ))}
 
+      {value.length > 0 && value.every((sl) => sl.defaultItemId) && (
+        <SharesTable value={value} onChange={onChange} catalog={catalog} priceH={priceH} money={money} ar={ar} />
+      )}
+
       <button type="button" onClick={() => setEditing(emptySlot())}
         className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-300 py-3 text-sm font-semibold text-ink-600 transition hover:border-info-300 hover:bg-info-50/40 hover:text-info-700">
         <Plus className="h-4 w-4" /> {value.length ? t('combo2.addAnother') : t('combo2.addFirst')}
@@ -162,6 +171,54 @@ export function ComboContentsEditor({
       />
     </div>
   );
+}
+
+/**
+ * R2-03 / K-01: what each part of the bundle earns of the bundle price. Proportional to the parts' own prices unless
+ * the owner types a fixed share; the shares always add up to the bundle price (checked before saving).
+ */
+function SharesTable({ value, onChange, catalog, priceH, money, ar }: {
+  value: SlotDraft[]; onChange: (next: SlotDraft[]) => void; catalog: CatalogItem[]; priceH: number; money: (h: number) => string; ar: boolean;
+}) {
+  const { t } = useTranslation();
+  const preview = sharesOf(value, catalog, priceH);
+  const sum = preview.reduce((a, b) => a + b, 0);
+  return (
+    <div className="rounded-lg border border-ink-200 p-3" data-testid="bundle-shares">
+      <p className="text-sm font-semibold text-ink-800">{t('bundle.sharesTitle')}</p>
+      <p className="mb-2 text-xs text-ink-500">{t('bundle.sharesHint')}</p>
+      <table className="w-full text-sm">
+        <thead><tr className="text-2xs uppercase text-ink-500"><th className="text-start">{t('bundle.part')}</th><th className="text-end">{t('bundle.standalone')}</th><th className="text-end">{t('bundle.share')}</th></tr></thead>
+        <tbody>
+          {value.map((sl, i) => {
+            const item = catalog.find((c) => c.id === sl.defaultItemId);
+            return (
+              <tr key={sl.id} className="border-t border-ink-100">
+                <td className="py-1.5">{sl.quantity > 1 ? `${sl.quantity} × ` : ''}{item ? (ar ? item.nameAr : item.nameEn) : '—'}</td>
+                <td className="numeric text-end text-ink-500">{money((item?.priceH ?? 0) * sl.quantity)}</td>
+                <td className="w-32 py-1 text-end">
+                  <input inputMode="decimal" className="numeric h-8 w-28 rounded border border-ink-200 px-2 text-end" data-testid={`share-${i}`}
+                    value={sl.allocated ?? ''} placeholder={(preview[i]! / 100).toFixed(2)}
+                    onChange={(e) => onChange(value.map((x) => (x.id === sl.id ? { ...x, allocated: e.target.value.replace(/[^0-9.]/g, '') } : x)))} />
+                </td>
+              </tr>
+            );
+          })}
+          <tr className="border-t border-ink-200 font-semibold"><td>{t('bundle.sharesTotal')}</td><td /><td className={cn('numeric text-end', sum === priceH ? 'text-success-700' : 'text-danger-600')}>{money(sum)}</td></tr>
+        </tbody>
+      </table>
+      {sum !== priceH && <p className="mt-1 text-xs text-danger-600">{t('bundle.sharesMismatch', { total: money(sum), price: money(priceH) })}</p>}
+    </div>
+  );
+}
+
+/** The shares the till will use: fixed where typed, the rest proportional (same rule as lib/combo allocateBundle). */
+export function sharesOf(slots: SlotDraft[], catalog: CatalogItem[], priceH: number): number[] {
+  const fixed = slots.map((sl) => (sl.allocated?.trim() ? toMinorUnits(sl.allocated) : null));
+  const free = Math.max(0, priceH - fixed.reduce<number>((a, b) => a + (b ?? 0), 0));
+  const idx = slots.map((_s, i) => i).filter((i) => fixed[i] == null);
+  const shares = allocateByWeight(idx.length ? free : 0, idx.map((i) => (catalog.find((c) => c.id === slots[i]!.defaultItemId)?.priceH ?? 0) * slots[i]!.quantity));
+  return slots.map((_s, i) => fixed[i] ?? shares[idx.indexOf(i)] ?? 0);
 }
 
 function PartCard({ slot, index, catalog, ingredients, ar, money, onEdit, onDelete, readOnly = false }: {
@@ -238,7 +295,7 @@ function PartCard({ slot, index, catalog, ingredients, ar, money, onEdit, onDele
 /* ---- The part modal ------------------------------------------------------- */
 
 type PartStep = 'item' | 'sizes' | 'replace' | 'extras' | 'review';
-const PART_STEPS: PartStep[] = ['item', 'sizes', 'replace', 'extras', 'review'];
+const ALL_PART_STEPS: PartStep[] = ['item', 'sizes', 'replace', 'extras', 'review'];
 
 /**
  * Add or edit one part of a meal, as a short wizard: one decision per screen,
@@ -257,6 +314,8 @@ function PartModal({ slot, isNew, onClose, onSave, catalog, ingredients }: {
   const money = (h: number) => formatCurrency(h, { language });
   const [draft, setDraft] = useState<SlotDraft | null>(slot);
   const [step, setStep] = useState<PartStep>('item');
+  /* NQA-10 / R2: extras are ingredient portions (extra cheese) — food service only; a salon part has no ingredients. */
+  const PART_STEPS: PartStep[] = food || (draft?.extras.length ?? 0) > 0 ? ALL_PART_STEPS : ALL_PART_STEPS.filter((x) => x !== 'extras');
 
   useEffect(() => {
     setDraft(slot);
@@ -371,7 +430,13 @@ function PartModal({ slot, isNew, onClose, onSave, catalog, ingredients }: {
             <section className="col-span-12 md:col-span-8">
               <StepLabel title={t('combo2.mainItem')} hint={t('combo2.mainHint')} />
               <Select value={draft.defaultItemId} placeholder={t('itemWizard.combo.pickItem')} options={mainOptions}
-                onChange={(id) => set({ defaultItemId: id, choices: draft.choices.filter((c) => c.itemId !== id) })} />
+                onChange={(id) => {
+                  /* K-01: a part still called by the generic name takes its item's kind (Service / Product). */
+                  const picked = catalog.find((c) => c.id === id);
+                  const generic = ['Item', 'Main', 'Service', 'Product'].includes(draft.nameEn.trim());
+                  const role = picked && generic && !food ? (picked.kind === 'service' ? { nameEn: 'Service', nameAr: 'الخدمة' } : { nameEn: 'Product', nameAr: 'المنتج' }) : {};
+                  set({ defaultItemId: id, choices: draft.choices.filter((c) => c.itemId !== id), ...role });
+                }} />
             </section>
             <section className="col-span-12 md:col-span-4">
               <StepLabel title={t('itemWizard.combo.howMany')} />
