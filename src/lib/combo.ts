@@ -99,7 +99,7 @@ export function buildComponents(
   selection: ComboSelection,
   catalog: CatalogItem[],
 ): SaleLineComponent[] {
-  return (combo.combo?.slots ?? []).map((slot) => {
+  const built: SaleLineComponent[] = (combo.combo?.slots ?? []).map((slot) => {
     const choice = selection[slot.id] ?? { itemId: slot.defaultItemId, modifiers: [] };
     const item = catalog.find((candidate) => candidate.id === choice.itemId);
     const modifierCharge = choice.modifiers.reduce((sum, modifier) => sum + modifier.priceDeltaH, 0);
@@ -116,6 +116,44 @@ export function buildComponents(
       requiresPreparation: item?.requiresPreparation ?? false,
       ...(choice.modifiers.length > 0 ? { modifiers: choice.modifiers } : {}),
     };
+  });
+  return allocateBundle(combo, built, catalog);
+}
+
+/**
+ * R2-03 / K-01: split amountH into parts by weight, in whole halalas, so the parts add up exactly (largest remainder;
+ * ties to the earlier part). All weights zero → equal parts.
+ */
+export function allocateByWeight(amountH: number, weights: number[]): number[] {
+  if (weights.length === 0) return [];
+  const w = weights.every((x) => x <= 0) ? weights.map(() => 1) : weights.map((x) => Math.max(0, x));
+  const total = w.reduce((a, b) => a + b, 0);
+  const exact = w.map((x) => (amountH * x) / total);
+  const base = exact.map((x) => Math.floor(x));
+  let left = amountH - base.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => ({ i, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left -= 1) base[order[k]!.i] += 1;
+  return base;
+}
+
+/**
+ * Each part's share of one bundle: fixed shares where the owner set them, the rest of the bundle price split in
+ * proportion to the parts' standalone prices; each part then adds its own swap/option charges. Σ = unit price.
+ */
+export function allocateBundle(combo: CatalogItem, components: SaleLineComponent[], catalog: CatalogItem[]): SaleLineComponent[] {
+  const slots = combo.combo?.slots ?? [];
+  /* A part's slot is found by its id; a part saved without one falls back to its position (never "the first slot",
+     which gave every part the first slot's fixed share — caught by sanity R2-MAJ-03). */
+  const fixed = components.map((c, i) => (c.slotId != null ? slots.find((s) => s.id === c.slotId) : slots[i])?.allocatedH ?? null);
+  const fixedTotal = fixed.reduce<number>((a, b) => a + (b ?? 0), 0);
+  const free = Math.max(0, combo.priceH - fixedTotal);
+  const freeIdx = components.map((_c, i) => i).filter((i) => fixed[i] == null);
+  const weights = freeIdx.map((i) => (catalog.find((x) => x.id === components[i]!.itemId)?.priceH ?? 0) * components[i]!.quantity);
+  const shares = allocateByWeight(freeIdx.length ? free : 0, weights);
+  return components.map((c, i) => {
+    const k = freeIdx.indexOf(i);
+    const base = fixed[i] ?? (k >= 0 ? shares[k]! : 0);
+    return { ...c, allocatedH: base + c.priceDeltaH };
   });
 }
 

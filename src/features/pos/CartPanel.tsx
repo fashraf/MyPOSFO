@@ -1,3 +1,4 @@
+import { itemsBeforeDiscountH } from './cartTotals';
 import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { Button, CurrencyDisplay } from '@/components/ui';
 import { DiscountPicker } from './DiscountPicker';
@@ -107,6 +108,7 @@ export function CartPanel({
                           {c.modifiers && c.modifiers.length > 0 && (
                             <span className="text-ink-400"> ({c.modifiers.map((m) => (language === 'ar' ? m.nameAr : m.nameEn)).join(', ')})</span>
                           )}
+                          {c.allocatedH != null && <span className="numeric float-end text-ink-500">{formatCurrency(c.allocatedH * line.quantity, { language, withSymbol: false })}</span>}
                         </li>
                       ))}
                     </ul>
@@ -192,9 +194,11 @@ export function CartPanel({
 
         <dl className="space-y-1 border-t border-dashed border-ink-200 pt-2 text-xs">
           <div className="flex items-center justify-between">
-            <dt className="text-ink-500">{t('pos.cart.subtotal')}</dt>
+            {/* K-03: the first row is the items before the discount, in the same terms as the prices (incl. VAT when
+                prices include it), so items − discount = total reads straight down; net and VAT follow as information. */}
+            <dt className="text-ink-500">{totals.pricesIncludeTax && totals.taxEnabled ? t('pos.cart.itemsInclVat') : t('pos.cart.subtotal')}</dt>
             <dd>
-              <CurrencyDisplay amount={totals.subtotalH} className="text-ink-700" />
+              <CurrencyDisplay amount={itemsBeforeDiscountH(totals)} className="text-ink-700" data-testid="cart-items-total" />
             </dd>
           </div>
 
@@ -204,6 +208,13 @@ export function CartPanel({
               <dd>
                 <CurrencyDisplay amount={-totals.discountH} className="text-danger-600" />
               </dd>
+            </div>
+          )}
+
+          {totals.pricesIncludeTax && totals.taxEnabled && (
+            <div className="flex items-center justify-between">
+              <dt className="text-ink-400">{t('pos.cart.netExclVat')}</dt>
+              <dd><CurrencyDisplay amount={totals.subtotalH} className="text-ink-500" /></dd>
             </div>
           )}
 

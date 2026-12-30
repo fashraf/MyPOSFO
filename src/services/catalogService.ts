@@ -1,3 +1,4 @@
+import { isCombo } from '@/types/catalog';
 import { SERVER_CORE, USE_MOCKS } from '@/config/env';
 import { hybridCatalog, hybridCategories } from './hybrid/wrappers';
 import {
@@ -136,6 +137,8 @@ export interface CatalogSummary {
   total: number;
   products: number;
   services: number;
+  /** R2-07: bundles counted on their own, never as products. */
+  bundles: number;
   lowStock: number;
   outOfStock: number;
   /** Total cost value of tracked stock, in minor units. */
@@ -244,7 +247,8 @@ const mockCatalogService = {
     const { kind, categoryId, status, stockLevel, feature } = query?.filters ?? {};
 
     let result = viewItems().filter((item) => {
-      if (kind && kind !== 'all' && item.kind !== kind) return false;
+      if (kind === 'bundle') { if (!isCombo(item)) return false; }
+      else if (kind && kind !== 'all' && (item.kind !== kind || isCombo(item))) return false;
       /* NQA-22: "none" lists items with no category, so they can be found and sorted. */
       if (categoryId === 'none') { if (item.categoryId) return false; }
       else if (categoryId && categoryId !== 'all' && item.categoryId !== categoryId) return false;
@@ -426,11 +430,13 @@ const mockCatalogService = {
 
     const view = viewItems();
     const products = view.filter(isProduct);
+    const bundles = view.filter((item) => isCombo(item));
 
     return {
       total: view.length,
-      products: products.length,
-      services: view.length - products.length,
+      products: products.filter((item) => !isCombo(item)).length,
+      services: view.filter((item) => item.kind === 'service' && !isCombo(item)).length,
+      bundles: bundles.length,
       lowStock: view.filter((item) => stockLevelOf(item) === 'low_stock').length,
       outOfStock: view.filter((item) => stockLevelOf(item) === 'out_of_stock').length,
       inventoryValueH: products

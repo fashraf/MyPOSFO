@@ -10,6 +10,8 @@ export interface TimelineStep {
   detail: string | null;
   actor: string | null;
   secondsFromPrevious: number | null;
+  /** R2-08: the device action did not happen (drawer did not open, receipt did not print). */
+  failed?: boolean;
 }
 
 export interface OrderTimeline {

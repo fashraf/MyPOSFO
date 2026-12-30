@@ -63,6 +63,12 @@ export interface SaleLineComponent {
   modifiers?: SaleLineModifier[];
   /** Whether the kitchen makes it (the burger) or it is handed over (the can). */
   requiresPreparation: boolean;
+  /**
+   * R2-03: this part's share of ONE bundle's price, incl. VAT and its own swap/option charges. The shares of a line add
+   * up exactly to the bundle's unit price (largest-remainder rounding), so reports and commissions can use them
+   * without double counting the bundle.
+   */
+  allocatedH?: number;
 }
 
 export interface SaleLineModifier {

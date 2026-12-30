@@ -1,3 +1,5 @@
+import { useFoodService } from '@/services/menuConfigService';
+import { kitchenItemsFor, kitchenRouteFor } from '@/features/pos/kitchenRouting';
 import { useCheckoutRules } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { logActivity, orderSignal } from '@/lib/appActivity';
@@ -37,7 +39,7 @@ import {
 } from '@/services';
 import { isCombo, isProduct } from '@/types/catalog';
 import type { CatalogItem, Category } from '@/types/catalog';
-import type { Customer, Sale, SaleLine, SaleLineComponent, SaleLineModifier, SalePayment } from '@/types/sales';
+import type { Customer, Sale, SaleLineComponent, SaleLineModifier, SalePayment } from '@/types/sales';
 import { buildPrintDocuments, groupsInOrder } from '@/types/printing';
 import type { PrintGroup } from '@/types/printing';
 import type { BranchSettings, KitchenRoute } from '@/types/settings';
@@ -65,42 +67,6 @@ function itemMatches(item: CatalogItem, term: string): boolean {
 }
 
 /** Kitchen ticket lines for a basket: plain items as they are, meals exploded into components. */
-function kitchenItemsFor(lines: SaleLine[], catalog: CatalogItem[], language: string) {
-  const modifierText = (mods?: SaleLineModifier[]) =>
-    (mods ?? []).map((m) => (language === 'ar' ? m.nameAr : m.nameEn)).join('، ');
-  const withMods = (name: string, mods?: SaleLineModifier[]) =>
-    mods && mods.length > 0 ? `${name} · ${mods.map((m) => m.nameEn).join(' · ')}` : name;
-
-  return lines.flatMap((line) => {
-    if (line.components && line.components.length > 0) {
-      return line.components.map((component) => ({
-        productId: component.itemId,
-        nameAr: component.nameAr,
-        nameEn: withMods(component.nameEn, component.modifiers),
-        quantity: component.quantity * line.quantity,
-        note: [`${language === 'ar' ? line.nameAr : line.nameEn}`, modifierText(component.modifiers)].filter(Boolean).join(' — '),
-        baseAr: component.nameAr,
-        baseEn: component.nameEn,
-        mods: (component.modifiers ?? []).map((m) => ({ ar: m.nameAr, en: m.nameEn })),
-        mealAr: line.nameAr,
-        mealEn: line.nameEn,
-      }));
-    }
-    const item = catalog.find((candidate) => candidate.id === line.itemId);
-    if (!item?.requiresPreparation) return [];
-    return [{
-      productId: line.itemId,
-      nameAr: line.nameAr,
-      nameEn: withMods(line.nameEn, line.modifiers),
-      quantity: line.quantity,
-      note: modifierText(line.modifiers),
-      baseAr: line.nameAr,
-      baseEn: line.nameEn,
-      mods: (line.modifiers ?? []).map((m) => ({ ar: m.nameAr, en: m.nameEn })),
-    }];
-  });
-}
-
 /** Was the POS opened from Sales → Edit order (then the saved draft is not loaded over it)? */
 function editingFromSales(): boolean {
   try { return Boolean((window.history.state?.usr as { editSaleId?: string } | undefined)?.editSaleId); } catch { return false; }
@@ -123,6 +89,7 @@ export default function PosPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
   const toast = useToast();
+  const food = useFoodService();
   const navigate = useNavigate();
 
   const { role, activeBranch, user, can } = useSession();
@@ -370,6 +337,7 @@ export default function PosPage() {
       { value: '', label: t('pos.allItems') },
       { value: 'products', label: t('pos.productsOnly') },
       { value: 'services', label: t('pos.servicesOnly') },
+      ...(items.some((item) => isCombo(item)) ? [{ value: 'bundles', label: t('pos.bundlesOnly') }] : []),
       ...categories
         .filter((category) => used.has(category.id))
         .map((category) => ({
@@ -387,8 +355,10 @@ export default function PosPage() {
     return items.filter((item) => {
       if (!itemMatches(item, search)) return false;
       if (filter === '') return true;
-      if (filter === 'products') return item.kind === 'product';
-      if (filter === 'services') return item.kind === 'service';
+      /* K-05: Products and Services show their own kind; bundles (service-only or mixed) have their own scope. */
+      if (filter === 'products') return item.kind === 'product' && !isCombo(item);
+      if (filter === 'services') return item.kind === 'service' && !isCombo(item);
+      if (filter === 'bundles') return isCombo(item);
       return item.categoryId === filter;
     }).sort((a, b) => order(a.categoryId) - order(b.categoryId));
   }, [items, search, filter, categories]);
@@ -581,7 +551,8 @@ export default function PosPage() {
     const prepItems = kitchenItemsFor(cart.lines, items, language);
     /* Settings & Tax → Orders & kitchen decides where each order type goes:
        the kitchen screen, straight to collection as ready, or nowhere. */
-    const route: KitchenRoute = settings?.kitchenRouting?.[orderType] ?? 'kitchen';
+    /* R2-02: a business without a kitchen (salon, retail…) never routes to one, whatever an old setting or item says. */
+    const route: KitchenRoute = kitchenRouteFor(food, settings?.kitchenRouting, orderType);
 
     if (prepItems.length > 0 && route !== 'none') {
       /* Not awaited: the cashier sees the done screen at once; the ticket reaches the kitchen in the background. */

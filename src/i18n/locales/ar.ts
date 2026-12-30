@@ -407,6 +407,7 @@ export const ar: Dictionary = {
       all: 'الكل',
       products: 'المنتجات',
       services: 'الخدمات',
+      bundles: 'الباقات',
       categories: 'التصنيفات',
     },
     columns: {
@@ -561,6 +562,7 @@ export const ar: Dictionary = {
     allItems: 'الكل',
     productsOnly: 'المنتجات',
     servicesOnly: 'الخدمات',
+    bundlesOnly: 'الباقات',
     cart: {
       title: 'الفاتورة الحالية',
       empty: 'السلة فارغة',
@@ -571,6 +573,8 @@ export const ar: Dictionary = {
       walkIn: 'عميل عابر',
       discount: 'الخصم',
       subtotal: 'المجموع قبل الضريبة',
+      itemsInclVat: 'الأصناف (شامل الضريبة)',
+      netExclVat: 'الصافي (بدون الضريبة)',
       tax: 'ضريبة القيمة المضافة ({rate})',
       total: 'الإجمالي',
       charge: 'تحصيل',
@@ -1929,6 +1933,7 @@ export const ar: Dictionary = {
     readOnly: 'يمكن تعديل القائمة لمن يملك صلاحية تغيير الإعدادات فقط.',
   },
   reconcile: {
+    exportPreview: 'تنزيل المعاينة (CSV)',
     verified: 'تم التحقق بعد الترحيل: لكل فاتورة من {n} قيدها الخاص، دون تكرار، والمدين = الدائن. حُفظت نسخة احتياطية من الدفتر أولًا.',
     notClean: 'ما زال للمراجعة: {pending} ربطًا و{dup} قيدًا مكررًا. حُفظت نسخة احتياطية من الدفتر أولًا.',
     review: 'لا يوجد ما يُرحّل، لكن {count} مستندات تحتاج مراجعة: غير مطابقة واحداً لواحد في الدفتر.',
@@ -4181,6 +4186,8 @@ export const ar: Dictionary = {
     collected: 'تم الاستلام',
   },
   orderTimeline: {
+    failed: { drawer_open: 'لم يُفتح درج النقد', print: 'فشلت الطباعة' },
+    deviceHelp: 'عملية البيع نفسها مكتملة. تأكد أن الطابعة/الدرج متصل ويعمل (الإعدادات ← الطابعات ← اختبار)، ثم أعد الطباعة أو افتح الدرج مجددًا.',
     tabTrail: 'سجل التدقيق',
     title: 'المسار الزمني للطلب',
     description: 'كل خطوة في الطلب مع وقتها والمدة التي استغرقتها.',
@@ -5061,7 +5068,140 @@ export const ar: Dictionary = {
     phone: 'أدخل رقم جوال صحيحًا (من 9 إلى 15 رقمًا، مثل ‎+966 5x xxx xxxx).',
     vat: 'الرقم الضريبي 15 رقمًا يبدأ وينتهي بالرقم 3.',
   },
+  /** Business vocabulary outside food service (salon, retail, laundry…): the I18nProvider reads these instead of
+   *  the same key at the top level, so meal/kitchen words never reach a business without a kitchen. */
+  nonFood: {
+    rs: {
+      fields: { pendingOrders: 'طلبات مفتوحة' },
+      close: {
+        pendingTitle: '{n} طلب لا يزال مفتوحًا',
+        openKitchen: 'افتح لوحة الطلبات',
+      },
+      reasons: { pending: { kitchen_will_finish: 'سيتم إنهاؤها' } },
+    },
+    settings: { tabs: { orders: 'الطلبات' } },
+    posCombo: {
+      ribbonMeal: 'باقة — اضغط للاختيار',
+      addMeal: 'أضف الباقة',
+      makeItAMeal: 'ترقية إلى باقة؟',
+    },
+    catalog: {
+      filters: {
+        combos: 'الباقات',
+      },
+      form: {
+        requiresPreparationHint: 'يظهر هذا الصنف على شاشة التجهيز عند بيعه.',
+      },
+    },
+    catalogImport: {
+      flag: {
+        combo: 'قد تكون باقة',
+      },
+      comboHint: 'يبدو أنها باقة. تُحفظ كصنف عادي ويمكنك تحويلها إلى باقة لاحقًا.',
+    },
+    checkout: {
+      done: {
+        kitchenSent: 'تم تسجيل الطلب',
+      },
+    },
+    orderTrack: {
+      stage: {
+        received: 'قيد التنفيذ',
+      },
+    },
+    itemWizard: {
+      steps: {
+        meal: 'الباقة',
+      },
+      type: {
+        product: {
+          example: 'مثل: شامبو 500 مل، واكس للشعر',
+        },
+        combo: {
+          title: 'باقة / حزمة',
+          example: 'مثل: قص شعر + تهذيب لحية',
+        },
+      },
+      details: {
+        mealPrice: 'سعر الباقة',
+      },
+      combo: {
+        mealPrice: 'سعر الباقة',
+        partName: 'جزء من الباقة',
+        question: 'أضف كل جزء من الباقة وما يأتي معه وما يمكن للعميل استبداله به.',
+        noSaving: 'سعر الباقة يساوي أو يزيد على شراء العناصر منفصلة. اخفض سعر الباقة.',
+        needPart: 'أضف جزءًا واحدًا على الأقل إلى الباقة.',
+      },
+      options: {
+        kinds: {
+          remove: {
+            hint: 'استبعاد شيء',
+          },
+          extra: {
+            hint: 'إضافة المزيد من شيء',
+          },
+        },
+        comboQuestion: 'خيارات الباقة نفسها (اختياري). خيارات كل عنصر تعمل داخل الباقة.',
+      },
+      review: {
+        kitchen: 'شاشة التجهيز',
+      },
+    },
+    orderTimeline: {
+      kinds: {
+        kitchen_sent: 'أُرسل للتجهيز',
+        kitchen_cancelled: 'أُلغي التجهيز',
+        print_kitchen: 'طُبعت قسيمة التجهيز',
+      },
+    },
+    combo2: {
+      addFirst: 'أضف أول عنصر في الباقة',
+      newTitle: 'أضف عنصرًا إلى الباقة',
+      partName: 'أي جزء من الباقة؟',
+      saveHint: 'يحفظ هذا العنصر داخل الباقة.',
+      addToMeal: 'أضف إلى الباقة',
+      extrasHint: 'اختر ما تضيفه الإضافة وسعرها.',
+    },
+    combo3: {
+      partNameHint: 'اسم هذا الجزء من الباقة كما يظهر في الإيصال.',
+      mainChosen: '{qty} × {item} ضمن الباقة',
+      reviewHint: 'هكذا ستظهر الباقة. اضغط خطوة بالأعلى لتغيير أي شيء.',
+    },
+    bundle: {
+      kindCombo: 'باقة',
+    },
+    posEdit: {
+      kitchenStarted: 'بدأ العمل على هذا الطلب لذا لا يمكن تعديله. ألغه بدلًا من ذلك.',
+    },
+    cancelOrder: {
+      kitchenWarning: 'بدأ العمل على هذا الطلب بالفعل.',
+      editLocked: 'التعديل مغلق لأن العمل بدأ. ما زال يمكنك الإلغاء.',
+    },
+    printDialog: {
+      kinds: {
+        kitchen: {
+          title: 'قسيمة التجهيز',
+          hint: 'نص كبير دون أسعار، مع كل تعديل.',
+        },
+      },
+    },
+    printers: {
+      doc: {
+        kitchen: 'قسيمة التجهيز',
+      },
+    },
+    quickLinks: {
+      kitchen: 'لوحة التجهيز',
+    },
+  },
   bundle: {
+    sharesTitle: 'سعر كل جزء',
+    sharesHint: 'نصيب كل جزء من سعر الباقة — للإيصالات والتقارير والعمولة. يُقسَّم حسب أسعار الأجزاء نفسها ما لم تكتب مبلغًا ثابتًا.',
+    part: 'الجزء',
+    standalone: 'منفردًا',
+    share: 'في الباقة',
+    sharesTotal: 'الإجمالي',
+    sharesMismatch: 'مجموع الأجزاء {total} لكن سعر الباقة {price}. غيّر المبلغ الثابت أو امسحه.',
     kindCombo: 'وجبة كومبو',
     kindBundle: 'باقة',
     kindMixed: 'باقة · منتجات + خدمات',

@@ -53,7 +53,7 @@ function lineDetails(line: SaleLine, language: 'ar' | 'en'): string {
   if (line.components?.length) {
     parts.push(
       ...line.components.map(
-        (c) => `${c.quantity > 1 ? `${c.quantity}× ` : ''}${name(c)}${c.modifiers?.length ? ` (${c.modifiers.map(name).join(', ')})` : ''}`,
+        (c) => `${c.quantity > 1 ? `${c.quantity}× ` : ''}${name(c)}${c.modifiers?.length ? ` (${c.modifiers.map(name).join(', ')})` : ''}${c.allocatedH != null ? ` — ${(c.allocatedH * line.quantity / 100).toFixed(2)}` : ''}`,
       ),
     );
   }

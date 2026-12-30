@@ -147,6 +147,10 @@ export function ComboSheet({ combo, catalog, onClose, onAdd }: ComboSheetProps) 
                 <span className="text-sm font-semibold text-ink-900">{name(slot)}</span>
                 {slot.quantity > 1 && <span className="numeric text-xs text-ink-500">×{slot.quantity}</span>}
                 <span className="ms-auto truncate text-xs text-ink-500">{chosen ? name(chosen) : ''}</span>
+                {/* K-02: each part's share of the bundle price, as it goes on the invoice. */}
+                {components[index]?.allocatedH != null && (
+                  <span className="numeric shrink-0 text-xs font-semibold text-ink-700" data-testid={`bundle-part-price-${index}`}>{money(components[index]!.allocatedH!)}</span>
+                )}
               </div>
 
               {options.length > 1 && (

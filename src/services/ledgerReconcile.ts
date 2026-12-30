@@ -122,8 +122,13 @@ export async function planLedgerReconcile(): Promise<ReconcileItem[]> {
   const { own, moves, strays } = matchEntries(s);
   const posted = new Set(own.keys());
   for (const { entry, sale } of moves) {
+    /* R2-05: the evidence for every proposed link — immutable ids, source type, both times, the gap and the tenders —
+       so the owner (and QA) can check each row before anything is posted. */
+    const gapS = Math.round(Math.abs(new Date(entry.postedAt).getTime() - new Date(sale.soldAt).getTime()) / 1000);
+    const tenders = (sale.payments ?? []).map((p) => `${p.method} ${(p.amountH / 100).toFixed(2)}`).join(' + ');
     items.push({ kind: 'relink', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, entryId: entry.id,
-      detail: `${entry.reference} was linked to ${entry.sourceReference}; its amounts and time are those of invoice ${sale.invoiceNumber}` });
+      detail: `${entry.reference} (${entry.kind}, entry id ${entry.id}) now names ${entry.sourceReference}${entry.sourceId ? ` / id ${entry.sourceId}` : ' (no id)'} → invoice ${sale.invoiceNumber} / id ${sale.id}. `
+        + `Posted ${entry.postedAt.slice(0, 19)}Z, sold ${sale.soldAt.slice(0, 19)}Z (${gapS}s apart); amount ${(entryTotalH(entry) / 100).toFixed(2)} = invoice ${(sale.totalH / 100).toFixed(2)}; tenders ${tenders || '—'}.` });
   }
   for (const entry of strays) {
     items.push({ kind: 'missing', document: entry.sourceReference, amountH: entryTotalH(entry), date: entry.postedAt,

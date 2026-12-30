@@ -24,7 +24,7 @@ import type { PrintGroup } from '@/types/printing';
 import { OptionGroupsEditor, fromDraft, groupProblems, toDraft, type GroupDraft } from './OptionGroupsEditor';
 import { RecipeEditor, recipeFromDraft, recipeToDraft, type RecipeDraft } from './RecipeEditor';
 import type { Ingredient } from '@/types/ingredients';
-import { ComboContentsEditor, ComboReview, slotsFromDraft, slotsToDraft, type SlotDraft } from './ComboContentsEditor';
+import { ComboContentsEditor, ComboReview, sharesOf, slotsFromDraft, slotsToDraft, type SlotDraft } from './ComboContentsEditor';
 import { isFoodService, useFoodService, useIngredientsOn } from '@/services/menuConfigService';
 import { bundleT } from './bundleWords';
 
@@ -99,11 +99,16 @@ function namePlaceholderAr(type: string, food: boolean): string {
 }
 
 /** A readable SKU from the category and name: "Classic Burger Meal" in Meals → MEA-CLASSIC-BURG. */
-function suggestSku(state: State, categories: Category[]): string {
-  const cat = categories.find((c) => c.id === state.categoryId)?.nameEn ?? (state.type === 'combo' ? 'Meal' : 'Item');
+export function suggestSku(state: State, categories: Category[], catalog: CatalogItem[] = [], selfId?: string): string {
+  const cat = categories.find((c) => c.id === state.categoryId)?.nameEn ?? (state.type === 'combo' ? 'Bundle' : 'Item');
   const words = state.nameEn.toUpperCase().replace(/[^A-Z0-9 ]/g, '').split(/\s+/).filter(Boolean);
   const stem = words.slice(0, 2).map((w) => w.slice(0, 7)).join('-') || 'NEW';
-  return `${cat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3)}-${stem}`;
+  const base = `${cat.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3)}-${stem}`;
+  /* R2-06 root cause: the code came from the first two words only, so "QA TEST DO NOT SELL …" twice made the same code
+     and the duplicate-SKU rule refused the save. Codes already in use get a number: BUN-QA-TEST-2, -3 … */
+  const taken = new Set(catalog.filter((i) => i.id !== selfId && 'sku' in i && i.sku).map((i) => String((i as { sku: string }).sku).trim().toUpperCase()));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n += 1) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
 function toInput(state: State, ingredients: Ingredient[], catalog: CatalogItem[]): CatalogItemInput {
@@ -325,7 +330,9 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
               ? t('itemWizard.combo.needPart')
               : state.slots.some((s) => !s.defaultItemId)
                 ? t('itemWizard.combo.needItem')
-                : null,
+                : sharesOf(state.slots, catalog, priceH).reduce((x, y) => x + y, 0) !== priceH
+                  ? t('bundle.sharesMismatch', { total: (sharesOf(state.slots, catalog, priceH).reduce((x, y) => x + y, 0) / 100).toFixed(2), price: (priceH / 100).toFixed(2) })
+                  : null,
           content: <ComboContentsEditor value={state.slots} onChange={(v) => set('slots', v)} catalog={catalog.filter((c) => c.id !== item?.id)} ingredients={ingredients} priceH={priceH} />,
         }
       : state.type === 'service'
@@ -358,7 +365,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
                   <FormField label={t('catalog.form.sku')} showOptional hint={t('itemWizard.stock.skuHint')}>
                     <div className="flex gap-2">
                       <Input value={state.sku} dir="ltr" onChange={(e) => set('sku', e.target.value)} placeholder="HOT-CAP" />
-                      <button type="button" onClick={() => set('sku', suggestSku(state, categories))}
+                      <button type="button" onClick={() => set('sku', suggestSku(state, categories, catalog, item?.id))}
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-ink-200 px-3 text-sm font-medium text-ink-700 hover:border-ink-900">
                         <RefreshCw className="h-3.5 w-3.5" /> {t('itemWizard.stock.generate')}
                       </button>
@@ -514,7 +521,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
     setServerError(null);
     try {
       /* Combos never ask for a code; give them a readable one so search and reports still work. */
-      const ready = state.type === 'combo' && !state.sku.trim() ? { ...state, sku: suggestSku(state, categories) } : state;
+      const ready = state.type === 'combo' && !state.sku.trim() ? { ...state, sku: suggestSku(state, categories, catalog, item?.id) } : state;
       const ok = await onSubmit(toInput(ready, ingredients, catalog));
       if (ok) onClose();
     } catch (error) {

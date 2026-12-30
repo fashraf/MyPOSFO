@@ -412,6 +412,7 @@ export function SaleDetail({
                             <p key={c.slotId} className="text-xs text-ink-500">
                               · {c.quantity > 1 ? `${c.quantity}× ` : ''}{nameOf(c)}
                               {c.modifiers?.length ? ` (${c.modifiers.map((m) => nameOf(m)).join(', ')})` : ''}
+                              {c.allocatedH != null && <span className="numeric float-end">{formatCurrency(c.allocatedH * line.quantity, { language })}</span>}
                             </p>
                           ))}
                           {returned > 0 && (
