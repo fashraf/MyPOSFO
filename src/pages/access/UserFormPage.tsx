@@ -22,6 +22,8 @@ import {
   ConfirmModal,
 } from '@/components/ui';
 import { MenuPreview } from '@/features/access/MenuPreview';
+import { visibleNavigation } from '@/config/navigation';
+import { useHiddenMenu } from '@/services/menuConfigService';
 import { PasswordSection, StaffFileSection, type StaffFileValue } from '@/features/access/StaffFile';
 import { useToast } from '@/contexts/ToastContext';
 import { CommissionBadge } from '@/features/finance/CommissionBadge';
@@ -130,6 +132,7 @@ function defaultExpiry(): string {
  */
 export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { t } = useTranslation();
+  const hiddenMenu = useHiddenMenu();
   const { language } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();
@@ -193,15 +196,12 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
         setLoadError(userResult.error.message);
       }
     } else if (roleResult.ok && branchResult.ok) {
-      /* NQA-17: a new user starts with the least access (the active staff role with the fewest permissions), never a manager. */
-      const firstInternal = roleResult.data
-        .filter((role) => !role.external && role.kind !== 'owner' && role.status === 'active')
-        .sort((a, b) => a.permissions.length - b.permissions.length)[0]
-        ?? roleResult.data.find((role) => !role.external);
+      /* R-03 (NQA-17): no role is picked for a new user — the owner chooses one on purpose. Nothing is granted
+         by default, and Save refuses until a role is chosen. */
       const firstBranch = branchResult.data[0];
       setForm((current) => ({
         ...current,
-        roleId: firstInternal?.id ?? roleResult.data[0]?.id ?? '',
+        roleId: '',
         branchIds: firstBranch ? [firstBranch.id] : [],
         defaultBranchId: firstBranch?.id ?? '',
       }));
@@ -611,7 +611,11 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 <Select
                   value={form.roleId}
                   onChange={(value) => changeRole(value)}
-                  options={roles.map((role) => ({
+                  placeholder={t('users.fields.chooseRole')}
+                  data-testid="user-role"
+                  /* R-03: only roles that open something in this business (no Kitchen / KDS in a salon); a role the
+                     user already has always stays in the list. */
+                  options={roles.filter((role) => role.id === form.roleId || role.kind === 'owner' || visibleNavigation(role.permissions, hiddenMenu).length > 0).map((role) => ({
                     value: role.id,
                     label: role.external
                       ? `${language === 'ar' ? role.nameAr : role.nameEn} — ${t('users.external.badge')}`

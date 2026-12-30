@@ -73,9 +73,12 @@ const fits = (e: JournalEntry, sale: Sale) =>
  * invoice number, and renaming it moved other sales' entries too (17 entries pointed at 8 sales). An entry counts for
  * the sale it names only when it fits that sale; otherwise it is matched to the sale it does fit.
  */
+const ambiguous = new Map<string, string[]>();
+
 function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entry: JournalEntry; sale: Sale }[]; strays: JournalEntry[] } {
   const own = new Map<string, JournalEntry>();
   const loose: JournalEntry[] = [];
+  ambiguous.clear();
   const byNumber = new Map(s.sales.map((x) => [x.invoiceNumber, x]));
   const saleEntries = s.entries.filter((e) => e.kind === 'sale' && !e.reversesEntryId)
     .sort((a, b) => a.postedAt.localeCompare(b.postedAt));
@@ -84,12 +87,25 @@ function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entr
     if (named && !own.has(named.invoiceNumber) && fits(e, named)) own.set(named.invoiceNumber, e);
     else loose.push(e);
   }
+  /* R-02: a loose entry is matched to the sale it fits most closely in time; repeated amounts (several SAR 25 sales)
+     are paired nearest-first, one sale per entry. If two sales fit equally well (within a minute of each other), the
+     link is not guessed: the entry is left for review. */
   const moves: { entry: JournalEntry; sale: Sale }[] = [];
   const strays: JournalEntry[] = [];
+  const gap = (e: JournalEntry, x: Sale) => Math.abs(new Date(e.postedAt).getTime() - new Date(x.soldAt).getTime());
+  const pairs = loose.flatMap((e) => s.sales.filter((x) => !own.has(x.invoiceNumber) && fits(e, x)).map((x) => ({ e, x, d: e.sourceId === x.id ? -1 : gap(e, x) })))
+    .sort((a, b) => a.d - b.d);
+  const placed = new Set<string>();
+  for (const { e, x, d } of pairs) {
+    if (placed.has(e.id) || own.has(x.invoiceNumber)) continue;
+    const rival = pairs.find((p) => p.e.id === e.id && p.x.id !== x.id && !own.has(p.x.invoiceNumber) && d >= 0 && Math.abs(p.d - d) < 60_000);
+    if (rival) { ambiguous.set(e.id, [x.invoiceNumber, rival.x.invoiceNumber]); continue; }
+    placed.add(e.id); own.set(x.invoiceNumber, e);
+    if (e.sourceReference !== x.invoiceNumber || e.sourceId !== x.id) moves.push({ entry: e, sale: x });
+  }
   for (const e of loose) {
-    const sale = s.sales.find((x) => !own.has(x.invoiceNumber) && fits(e, x));
-    if (sale) { own.set(sale.invoiceNumber, e); if (e.sourceReference !== sale.invoiceNumber || e.sourceId !== sale.id) moves.push({ entry: e, sale }); }
-    else if (byNumber.has(e.sourceReference)) strays.push(e);
+    if (placed.has(e.id)) continue;
+    if (byNumber.has(e.sourceReference) || ambiguous.has(e.id)) strays.push(e);
   }
   return { own, moves, strays };
 }
@@ -111,7 +127,9 @@ export async function planLedgerReconcile(): Promise<ReconcileItem[]> {
   }
   for (const entry of strays) {
     items.push({ kind: 'missing', document: entry.sourceReference, amountH: entryTotalH(entry), date: entry.postedAt,
-      detail: `${entry.reference} names invoice ${entry.sourceReference} but its amounts or time do not match it: review it (nothing is changed)` });
+      detail: ambiguous.has(entry.id)
+        ? `${entry.reference} fits invoices ${ambiguous.get(entry.id)!.join(' and ')} equally (same amount, same minute): review it by hand (nothing is changed)`
+        : `${entry.reference} names invoice ${entry.sourceReference} but its amounts or time do not match it: review it (nothing is changed)` });
   }
   for (const sale of s.sales) {
     if (posted.has(sale.invoiceNumber) || sale.status === 'voided') continue;
@@ -136,6 +154,23 @@ export async function planLedgerReconcile(): Promise<ReconcileItem[]> {
 }
 
 /** Post the corrections (re-checking each one first). Returns what was actually done. */
+/** R-02: a copy of the whole ledger, taken before a repair (the owner keeps it; nothing is changed without one). */
+export async function ledgerBackup(): Promise<string> {
+  const entries = await ledgerService.everything();
+  return JSON.stringify({ takenAt: new Date().toISOString(), count: entries.length, entries }, null, 2);
+}
+
+/** After a repair: the checks the QA acceptance asks for. */
+export async function verifyLedger(): Promise<{ pendingLinks: number; duplicates: number; balanced: boolean; distinctSaleSources: number }> {
+  const s = await state();
+  const { own, moves } = matchEntries(s);
+  const sale = s.entries.filter((e) => e.kind === 'sale' && !e.reversesEntryId);
+  const keys = sale.map((e) => e.sourceId ?? e.sourceReference);
+  const debit = s.entries.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.debitH, 0), 0);
+  const credit = s.entries.reduce((n, e) => n + e.lines.reduce((m, l) => m + l.creditH, 0), 0);
+  return { pendingLinks: moves.length, duplicates: keys.length - new Set(keys).size, balanced: debit === credit, distinctSaleSources: own.size };
+}
+
 export async function applyLedgerReconcile(actor: string): Promise<ReconcileItem[]> {
   const plan = await planLedgerReconcile();
   const done: ReconcileItem[] = [];
@@ -146,8 +181,7 @@ export async function applyLedgerReconcile(actor: string): Promise<ReconcileItem
       const sale = s.sales.find((x) => x.invoiceNumber === item.document);
       const move = sale && matchEntries(s).moves.find((m) => m.entry.id === item.entryId && m.sale.id === sale.id);
       if (!sale || !move) continue;
-      ledgerService.relink(move.entry.id, sale.invoiceNumber, sale.id, move.entry.sourceReference);
-      done.push(item);
+      if (ledgerService.relink(move.entry.id, sale.invoiceNumber, sale.id, move.entry.sourceReference, actor)) done.push(item);
     } else if (item.kind === 'void') {
       const sale = s.sales.find((x) => x.invoiceNumber === item.document);
       if (!sale || voidEntry(s, sale.invoiceNumber)) continue;

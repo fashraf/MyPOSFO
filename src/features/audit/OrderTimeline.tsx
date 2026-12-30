@@ -1,3 +1,5 @@
+import { useFoodService } from '@/services/menuConfigService';
+import type { TranslationKey } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Ban, ChefHat, CheckCircle2, Flame, HandPlatter, PencilLine, Printer, Receipt, ShoppingCart, type LucideIcon,
@@ -22,6 +24,7 @@ const STEP: Record<TimelineKind, { icon: LucideIcon; tone: string }> = {
   kitchen_cancelled: { icon: Ban, tone: 'bg-danger-600 text-white' },
   cancelled: { icon: Ban, tone: 'bg-danger-600 text-white' },
   edited: { icon: PencilLine, tone: 'bg-warning-600 text-white' },
+  drawer_open: { icon: Printer, tone: 'bg-ink-500 text-white' },
 };
 
 /** 75 → "1m 15s", 3700 → "1h 1m", 8 → "8s". */
@@ -36,6 +39,10 @@ export function duration(seconds: number): string {
 /** Order → print → kitchen → collected, left to right, with the time each step took. */
 export function OrderTimeline() {
   const { t } = useTranslation();
+  const food = useFoodService();
+  /* NQA-21: an order type is shown translated, and only where the business has order types (never "takeaway" in a salon). */
+  const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'drive_thru'];
+  const detailText = (d?: string | null) => (d && ORDER_TYPES.includes(d) ? (food ? t(`kitchen.orderType.${d}` as TranslationKey) : '') : d);
   const { language } = useI18n();
   const [orders, setOrders] = useState<Sale[]>([]);
   const [invoice, setInvoice] = useState<string | null>(null);
@@ -131,11 +138,12 @@ export function OrderTimeline() {
                     <span className={cn('grid h-10 w-10 place-items-center rounded-full shadow-xs', meta.tone)}>
                       <Icon aria-hidden className="h-5 w-5" />
                     </span>
-                    <span className="mt-2 text-xs font-semibold text-ink-900">{t(`orderTimeline.kinds.${step.kind}`)}</span>
+                    <span className="mt-2 text-xs font-semibold text-ink-900">{/* R-NQA-21: a step the screen does not know reads 'Recorded', never a raw key. */}
+                    {step.kind in STEP ? t(`orderTimeline.kinds.${step.kind}`) : t('orderTimeline.kinds.other')}</span>
                     <span className="numeric text-2xs text-ink-500" title={new Date(step.atUtc).toLocaleString()}>{time(step.atUtc)}</span>
                     {(step.actor || step.detail) && (
                       <span className="mt-0.5 line-clamp-2 text-2xs text-ink-400">
-                        {[step.actor, step.kind === 'edited' && step.detail ? `→ ${step.detail}` : step.detail].filter(Boolean).join(' · ')}
+                        {[step.actor, step.kind === 'edited' && step.detail ? `→ ${step.detail}` : detailText(step.detail)].filter(Boolean).join(' · ')}
                       </span>
                     )}
                   </div>

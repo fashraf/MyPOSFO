@@ -1,3 +1,4 @@
+import { useFoodService } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FileText, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -62,11 +63,14 @@ export default function BillsPage() {
     return language === 'ar' ? group.nameAr : group.nameEn;
   };
 
+  /* NQA-21: kitchen and station slips (BBQ, kitchen…) belong to food service; a salon sees its customer bills only. */
+  const food = useFoodService();
   const visible = useMemo(() => {
     const needle = debounced.trim().toLocaleLowerCase();
-    if (!needle) return templates;
-    return templates.filter((template) => template.name.toLocaleLowerCase().includes(needle));
-  }, [templates, debounced]);
+    const mine = food ? templates : templates.filter((template) => template.audience === 'customer');
+    if (!needle) return mine;
+    return mine.filter((template) => template.name.toLocaleLowerCase().includes(needle));
+  }, [templates, debounced, food]);
 
   async function remove() {
     if (!pendingDelete) return;

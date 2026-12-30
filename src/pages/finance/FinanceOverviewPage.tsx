@@ -1,3 +1,4 @@
+import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Banknote, CalendarClock, Receipt, TrendingUp, Wallet } from 'lucide-react';
@@ -54,13 +55,7 @@ const METHOD_COLOURS: Record<string, string> = {
 const DONUT_COLOURS = ['#18181B', '#71717A', '#A1A1AA', '#52525B', '#D4D4D8', '#52525B'];
 
 function monthsBack(count: number): string[] {
-  const months: string[] = [];
-  const cursor = new Date();
-  for (let index = 0; index < count; index += 1) {
-    months.unshift(cursor.toISOString().slice(0, 7));
-    cursor.setMonth(cursor.getMonth() - 1);
-  }
-  return months;
+  return recentMonthsOf(count).reverse();
 }
 
 /** Signed change ratio, or null when there is no baseline. */

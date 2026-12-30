@@ -176,6 +176,8 @@ export interface JournalEntry extends Timestamped {
   /** NQA-02: the document's own id (the sale or credit note id), which never changes and never repeats; the number in
       sourceReference is only for people. Missing on entries posted before 2026-12-30. */
   sourceId?: ID | null;
+  /** R-02: every repair of this entry's link (the audit trail of the reconciliation). */
+  relinks?: { from: string; to: string; at: string; actor: string }[];
   description: string;
   postedAt: string;
   lines: JournalLine[];

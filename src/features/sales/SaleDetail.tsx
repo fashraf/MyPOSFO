@@ -180,14 +180,15 @@ export function SaleDetail({
   const splitSum = refundSplit.reduce((sum, p) => sum + p.amountH, 0);
   const splitOver = refundSplit.find((p) => p.amountH > refundable[p.method]);
 
+  /* NQA-21: only food service has a kitchen. A haircut is never "waiting for the kitchen"; elsewhere the order shows
+     the kitchen steps only if it really has a ticket. R-01: every hook stays above the early return below (React #310). */
+  const food = useFoodService();
+
   if (!sale) return null;
 
   const isVoided = sale.status === 'voided';
   /* WEB-07: an order routed nowhere ("Do not send") never waits for the kitchen. */
   const route = sale.kitchenRoute ?? (ticket ? 'kitchen' : routing?.[sale.orderType ?? 'takeaway'] ?? 'kitchen');
-  /* NQA-21: only food service has a kitchen. A haircut is never "waiting for the kitchen"; elsewhere the order shows
-     the kitchen steps only if it really has a ticket. */
-  const food = useFoodService();
   const stage = stageOf(ticket, isVoided, food && route !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
   const kitchenStarted = Boolean(ticket && (ticket.status !== 'open' || ticket.items.some((i) => i.completedQuantity > 0)));
   const branch = branches.find((candidate) => candidate.id === sale.branchId);

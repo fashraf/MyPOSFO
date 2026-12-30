@@ -1,3 +1,4 @@
+import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Percent, Settings2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -29,13 +30,7 @@ import type { CommissionEntry } from '@/types/finance';
 import type { User } from '@/types/permissions';
 
 function recentPeriods(count = 12): string[] {
-  const periods: string[] = [];
-  const cursor = new Date();
-  for (let index = 0; index < count; index += 1) {
-    periods.push(cursor.toISOString().slice(0, 7));
-    cursor.setMonth(cursor.getMonth() - 1);
-  }
-  return periods;
+  return recentMonthsOf(count);
 }
 
 interface Row {
