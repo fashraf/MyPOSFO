@@ -352,16 +352,23 @@ export default function InventoryPage() {
             <TableBody>
               {visible.length === 0 ? (
                 <TableEmptyRow colSpan={6}>
-                  <EmptyState
-                    icon={<Layers />}
-                    title={t('inventory.empty.title')}
-                    description={t('inventory.empty.description')}
-                    action={
-                      <Button variant="outline" onClick={() => navigate(ROUTES.catalog)}>
-                        {t('inventory.empty.action')}
-                      </Button>
-                    }
-                  />
+                  {/* NQA-20: say why the list is empty — nothing tracked, nothing in this filter, or no search match. */}
+                  {items.length === 0 ? (
+                    <EmptyState
+                      icon={<Layers />}
+                      title={t('inventory.empty.title')}
+                      description={t('inventory.empty.description')}
+                      action={
+                        <Button variant="outline" onClick={() => navigate(ROUTES.catalog)}>
+                          {t('inventory.empty.action')}
+                        </Button>
+                      }
+                    />
+                  ) : search.trim() ? (
+                    <EmptyState icon={<Layers />} title={t('inventory.empty.noMatch')} description={t('inventory.empty.noMatchHint', { count: items.length })} />
+                  ) : (
+                    <EmptyState icon={<Layers />} title={t(`inventory.empty.none.${filter}`)} description={t('inventory.empty.filterHint', { count: items.length })} />
+                  )}
                 </TableEmptyRow>
               ) : (
                 visible.map((item) => {
@@ -657,10 +664,16 @@ export default function InventoryPage() {
                     afterQuantity < 0 ? 'text-danger-600' : 'text-ink-900',
                   )}
                 >
-                  {formatNumber(Math.max(0, afterQuantity), { language })}
+                  {formatNumber(afterQuantity, { language })}
                 </dd>
               </div>
             </dl>
+            {/* NQA-20: never clamp silently — say why Record is off. */}
+            {afterQuantity < 0 && (
+              <p className="mt-2 text-xs text-danger-700" data-testid="adjust-below-zero">
+                {t('inventory.adjustModal.belowZero', { have: selected.stockQuantity, remove: magnitude })}
+              </p>
+            )}
           </div>
         )}
       </Modal>

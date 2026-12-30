@@ -287,6 +287,7 @@ export default function CatalogPage() {
   const categoryOptions = useMemo(
     () => [
       { value: 'all', label: t('catalog.filters.allCategories') },
+      { value: 'none', label: t('catalog.filters.uncategorized') },
       ...categories.map((category) => ({
         value: category.id,
         label: language === 'ar' ? category.nameAr : category.nameEn,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Ban, Link2, PencilLine, Printer, RotateCcw } from 'lucide-react';
 import { OrderTracker } from './OrderTracker';
+import { useFoodService } from '@/services/menuConfigService';
 import { PrintDialog } from './PrintDialog';
 import { companyService, customerService, kitchenService, safeCall, settingsService } from '@/services';
 import { useSession } from '@/contexts/SessionContext';
@@ -184,7 +185,10 @@ export function SaleDetail({
   const isVoided = sale.status === 'voided';
   /* WEB-07: an order routed nowhere ("Do not send") never waits for the kitchen. */
   const route = sale.kitchenRoute ?? (ticket ? 'kitchen' : routing?.[sale.orderType ?? 'takeaway'] ?? 'kitchen');
-  const stage = stageOf(ticket, isVoided, route !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
+  /* NQA-21: only food service has a kitchen. A haircut is never "waiting for the kitchen"; elsewhere the order shows
+     the kitchen steps only if it really has a ticket. */
+  const food = useFoodService();
+  const stage = stageOf(ticket, isVoided, food && route !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
   const kitchenStarted = Boolean(ticket && (ticket.status !== 'open' || ticket.items.some((i) => i.completedQuantity > 0)));
   const branch = branches.find((candidate) => candidate.id === sale.branchId);
 
@@ -290,7 +294,7 @@ export function SaleDetail({
             </div>
           )}
 
-          <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} />
+          {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} />}
 
           {canEdit && !isVoided && kitchenStarted && (
             <p className="text-xs text-ink-500">{t('cancelOrder.editLocked')}</p>

@@ -454,6 +454,7 @@ export const en = {
       withOptions: 'Has options',
       withRecipe: 'Has a recipe',
       noRecipe: 'No recipe yet',
+      uncategorized: 'No category',
       allCategories: 'All categories',
       allStatuses: 'All statuses',
       allStock: 'All stock levels',
@@ -616,6 +617,7 @@ export const en = {
       completed: 'Sale {invoice} completed',
       failed: 'Could not complete the sale',
       cartCleared: 'Cart cleared',
+      ambiguousCode: '{count} items share the code {code}. Tap the right one below; fix the duplicate in Products & Services.',
       maxStock: 'No more stock available',
     },
     today: {
@@ -901,6 +903,10 @@ export const en = {
       healthy: 'In stock',
     },
     empty: {
+      noMatch: 'No tracked item matches your search',
+      noMatchHint: '{count} items are tracked. Try another name, SKU or barcode.',
+      none: { all: 'Nothing here', low: 'No item is running low', out: 'Nothing is out of stock', healthy: 'No item is above its warning level' },
+      filterHint: '{count} items are tracked; none fall under this filter.',
       title: 'Nothing tracked yet',
       description:
         'Only products with inventory tracking appear here. Turn it on when adding a product.',
@@ -922,6 +928,7 @@ export const en = {
       },
     },
     adjustModal: {
+      belowZero: 'You have {have}; removing {remove} would leave less than zero. Remove {have} at most, or count the stock first.',
       title: 'Adjust stock',
       description: 'Correct the count when the shelf and the system disagree.',
       direction: 'What happened',
@@ -3414,12 +3421,13 @@ export const en = {
       status: 'Status',
       paidOn: 'Paid',
     },
-    status: { draft: 'Draft', paid: 'Paid', due: 'Due', upcoming: 'Upcoming' },
+    status: { draft: 'Draft', paid: 'Paid', due: 'Due', upcoming: 'Upcoming', not_set: 'Not set up' },
     statusHelp: {
       draft: 'Built but not paid. Nothing has been posted.',
       paid: 'Posted to the ledger and the money has left.',
       due: 'This period has ended and payroll has not been run.',
       upcoming: 'The period is still running.',
+      not_set: 'Payroll was not in use yet. Build the first run when you start paying salaries here.',
     },
     empty: { title: 'No payroll runs', description: 'Build a run for a period to see what is owed.' },
     viewRun: 'Open',
@@ -5212,6 +5220,9 @@ export const en = {
     link: "Forgot password?",
   },
   branchesPage: {
+    staffCount: '{n} staff',
+    deviceCount: '{n} registered devices',
+    deviceWaiting: '{n} waiting to be registered',
     branchCreatedOwnersCanSelectIt2: "Branch created. Owners can select it now.",
     allowSellingBelowZeroStock2: "Allow selling below zero stock",
     couldNotSaveTheBranch2: "Could not save the branch",
@@ -5463,6 +5474,8 @@ export const en = {
     madeIn: 'Proudly made in KSA · Riyadh',
   },
   apiPerfPage: {
+    worstHint: 'One slowest call; read p95 for what most people feel.',
+    failureSplit: '{expected} expected (wrong password, validation, not allowed) · {unexpected} server errors · {pct}% of calls',
     detail: {
       heading: 'Request details',
       when: 'When',
@@ -5730,6 +5743,9 @@ export const en = {
       sentNot: 'Invoice {no} was not accepted',
       loadFailed: 'Could not load',
       loading: 'Loading…',
+      emptyGroup: { attention: 'No invoices need attention', waiting: 'No invoices are waiting to be sent', done: 'No invoices accepted yet in this view' },
+      emptyFilter: 'Nothing matches these filters',
+      emptyFilterBody: 'Change the filter or branch to see other invoices.',
       emptyTitle: 'Nothing here yet',
       emptyBody: 'Invoices appear here once a branch is connected to ZATCA.',
       colDoc: 'Document',

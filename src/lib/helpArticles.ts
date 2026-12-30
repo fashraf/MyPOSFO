@@ -17,6 +17,8 @@ export interface HelpArticle {
   stepsAr: string[];
   to?: string;
   permission?: PermissionKey;
+  /** NQA-21: true = food service only (kitchen, combo meals); false = everywhere else only; unset = everyone. */
+  food?: boolean;
 }
 
 export const HELP_ARTICLES: HelpArticle[] = [
@@ -88,12 +90,24 @@ export const HELP_ARTICLES: HelpArticle[] = [
     en: 'How do I create a combo meal?',
     ar: 'كيف أنشئ وجبة كومبو؟',
     keywords: 'combo meal bundle create set menu وجبة كومبو باقة إنشاء',
+    food: true,
     stepsEn: ['Open Products & Services → Add product → Combo meal.', 'Name the meal and set the meal price.', 'Tap Main, Side and Drink to add the parts. Choose what each comes with.', 'Add swaps (e.g. Pepsi → Fanta free, → Milkshake +6). The bar at the top shows how much the customer saves.'],
     stepsAr: ['افتح المنتجات والخدمات ← إضافة منتج ← وجبة كومبو.', 'سمِّ الوجبة وحدد سعرها.', 'اضغط الرئيسية والجانبي والمشروب لإضافة الأجزاء، واختر ما يأتي مع كل جزء.', 'أضف البدائل (مثل بيبسي ← فانتا مجانًا، ← ميلك شيك +٦). الشريط بالأعلى يوضح توفير العميل.'],
     to: '/catalog', permission: 'products.create',
   },
   {
+    id: 'add-bundle',
+    en: 'How do I create a package or bundle?',
+    ar: 'كيف أنشئ باقة؟',
+    keywords: 'bundle package combo set offer deal create باقة حزمة عرض إنشاء',
+    food: false,
+    stepsEn: ['Open Products & Services → Add product → Package / bundle.', 'Name the bundle and set the bundle price.', 'Add each part (a service, a product or an add-on) and choose what it comes with.', 'Optionally allow swaps. The bar at the top shows how much the customer saves; stock moves only for the tracked products inside.'],
+    stepsAr: ['افتح المنتجات والخدمات ← إضافة منتج ← باقة / حزمة.', 'سمِّ الباقة وحدد سعرها.', 'أضف كل جزء (خدمة أو منتج أو إضافة) واختر ما يأتي معه.', 'يمكنك السماح بالبدائل. الشريط بالأعلى يوضح توفير العميل، ويتحرك المخزون فقط للمنتجات المتتبَّعة داخلها.'],
+    to: '/catalog', permission: 'products.create',
+  },
+  {
     id: 'kitchen',
+    food: true,
     en: 'How does the kitchen screen work?',
     ar: 'كيف تعمل شاشة المطبخ؟',
     keywords: 'kitchen kds chef cook ready complete undo reopen screen مطبخ شاشة طباخ جاهز تحضير إنهاء',

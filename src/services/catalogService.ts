@@ -172,7 +172,12 @@ function validate(input: CatalogItemInput): void {
   }
 
   if (input.kind === 'product') {
-    /* SKU is optional: many restaurants never use one. */
+    /* SKU is optional, but a SKU names one item (NQA-22): a code another item uses is refused (unchanged codes on an
+       edit are left alone, see update). */
+    const sku = input.sku?.trim().toLowerCase();
+    if (sku && items.some((item) => isProduct(item) && item.sku.trim().toLowerCase() === sku)) {
+      errors.sku = ['Another item already uses this SKU. Give each item its own code.'];
+    }
 
     const barcode = input.barcode?.trim();
     if (barcode) {
@@ -240,7 +245,9 @@ const mockCatalogService = {
 
     let result = viewItems().filter((item) => {
       if (kind && kind !== 'all' && item.kind !== kind) return false;
-      if (categoryId && categoryId !== 'all' && item.categoryId !== categoryId) return false;
+      /* NQA-22: "none" lists items with no category, so they can be found and sorted. */
+      if (categoryId === 'none') { if (item.categoryId) return false; }
+      else if (categoryId && categoryId !== 'all' && item.categoryId !== categoryId) return false;
       if (status && status !== 'all' && item.status !== status) return false;
       if (stockLevel && stockLevel !== 'all' && stockLevelOf(item) !== stockLevel) return false;
       if (feature === 'combo' && !item.combo) return false;
@@ -281,7 +288,9 @@ const mockCatalogService = {
     if (!existing) throw notFound('Catalog item', id);
 
     /* Exclude self from the barcode uniqueness check. */
-    const others = items.filter((candidate) => candidate.id !== id);
+    /* An old duplicate SKU that is not being changed does not block the edit. */
+    const keepSku = isProduct(existing) && (input.sku ?? '').trim().toLowerCase() === existing.sku.trim().toLowerCase();
+    const others = items.filter((candidate) => candidate.id !== id && !(keepSku && isProduct(candidate) && candidate.sku.trim().toLowerCase() === existing.sku.trim().toLowerCase()));
     const previous = items;
     items = others;
     try {

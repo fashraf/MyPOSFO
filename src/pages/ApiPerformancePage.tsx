@@ -41,7 +41,7 @@ export default function ApiPerformancePage() {
   const [tab, setTab] = useState<Tab>('recent');
   const [loading, setLoading] = useState(true);
   const [endpoints, setEndpoints] = useState<EndpointPerformance[]>([]);
-  const [summary, setSummary] = useState<{ totalCalls: number; avgMs: number; worstMs: number; failures: number; criticalCalls: number } | null>(null);
+  const [summary, setSummary] = useState<{ totalCalls: number; avgMs: number; worstMs: number; failures: number; criticalCalls: number; p50Ms?: number; p95Ms?: number; p99Ms?: number; expectedFailures?: number; unexpectedFailures?: number } | null>(null);
   const [recent, setRecent] = useState<RequestRun[]>([]);
   const [slowQueries, setSlowQueries] = useState<Record<string, unknown>[]>([]);
   const [nPlusOne, setNPlusOne] = useState<Record<string, unknown>[]>([]);
@@ -100,9 +100,10 @@ export default function ApiPerformancePage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard label={t('apiPerfPage.callsRecorded')} value={(summary?.totalCalls ?? 0).toLocaleString()} icon={<Activity />} />
-        <KpiCard label={t('apiPerfPage.average')} value={`${Math.round(summary?.avgMs ?? 0)} ms`} icon={<Gauge />} />
-        <KpiCard label={t('apiPerfPage.worst')} value={`${summary?.worstMs ?? 0} ms`} icon={<AlertTriangle />} />
-        <KpiCard label={t('apiPerfPage.failures')} value={`${summary?.failures ?? 0}`} hint={`${failurePct}% of calls`} icon={<AlertTriangle />} />
+        <KpiCard label={t('apiPerfPage.average')} value={`${Math.round(summary?.avgMs ?? 0)} ms`} hint={summary?.p50Ms !== undefined ? `p50 ${summary.p50Ms} · p95 ${summary.p95Ms} · p99 ${summary.p99Ms} ms` : undefined} icon={<Gauge />} />
+        <KpiCard label={t('apiPerfPage.worst')} value={`${summary?.worstMs ?? 0} ms`} hint={t('apiPerfPage.worstHint')} icon={<AlertTriangle />} />
+        <KpiCard label={t('apiPerfPage.failures')} value={`${summary?.failures ?? 0}`}
+          hint={summary?.expectedFailures !== undefined ? t('apiPerfPage.failureSplit', { expected: summary.expectedFailures, unexpected: summary.unexpectedFailures ?? 0, pct: failurePct }) : `${failurePct}% of calls`} icon={<AlertTriangle />} />
       </div>
 
       <Tabs
@@ -162,6 +163,7 @@ export default function ApiPerformancePage() {
                 <th className="px-4 py-2.5 text-start">{t('apiPerfPage.endpoint')}</th>
                 <th className="px-4 py-2.5 text-end">{t('apiPerfPage.calls')}</th>
                 <th className="px-4 py-2.5 text-end">{t('apiPerfPage.average')}</th>
+                <th className="px-4 py-2.5 text-end">p95</th>
                 <th className="px-4 py-2.5 text-end">{t('apiPerfPage.worst')}</th>
                 <th className="px-4 py-2.5 text-end">{t('apiPerfPage.database')}</th>
                 <th className="px-4 py-2.5 text-end">{t('apiPerfPage.failures')}</th>
@@ -177,10 +179,16 @@ export default function ApiPerformancePage() {
                   </td>
                   <td className="px-4 py-2.5 text-end tabular-nums">{e.calls}</td>
                   <td className="px-4 py-2.5 text-end"><Ms value={e.avgMs} /></td>
+                  <td className="px-4 py-2.5 text-end tabular-nums text-ink-600">{e.p95Ms ?? '—'}{e.p95Ms !== undefined ? ' ms' : ''}</td>
                   <td className="px-4 py-2.5 text-end tabular-nums text-ink-600">{e.maxMs} ms</td>
                   <td className="px-4 py-2.5 text-end tabular-nums text-ink-600">{e.avgDatabaseMs} ms</td>
                   <td className="px-4 py-2.5 text-end tabular-nums">
-                    {e.failures ? <span className="text-danger-700">{e.failures} ({e.failurePercent}%)</span> : '—'}
+                    {e.failures ? (
+                      <span title={t('apiPerfPage.failureSplit', { expected: e.expectedFailures ?? 0, unexpected: e.unexpectedFailures ?? 0, pct: e.failurePercent })}
+                        className={(e.unexpectedFailures ?? e.failures) > 0 ? 'text-danger-700' : 'text-warning-700'}>
+                        {e.failures} ({e.failurePercent}%){e.expectedFailures !== undefined && ` · ${e.unexpectedFailures ?? 0} 5xx`}
+                      </span>
+                    ) : '—'}
                   </td>
                   <td className="px-4 py-2.5 text-xs text-ink-600" title={exactTime(e.lastCalledAtUtc, language)}>
                     {relativeTime(e.lastCalledAtUtc, language, now)}

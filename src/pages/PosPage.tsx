@@ -473,10 +473,15 @@ export default function PosPage() {
     const term = search.trim();
     if (!term) return;
 
-    const exact = items.find(
+    /* NQA-22: a code shared by two items is ambiguous — nothing is added; the matches stay on screen to pick from. */
+    const exact = items.filter(
       (item) => isProduct(item) && (item.barcode === term || item.sku === term),
     );
-    const target = exact ?? (visibleItems.length === 1 ? visibleItems[0] : null);
+    if (exact.length > 1) {
+      toast.warning(t('pos.toast.ambiguousCode', { code: term, count: exact.length }));
+      return;
+    }
+    const target = exact[0] ?? (visibleItems.length === 1 ? visibleItems[0] : null);
 
     if (target) {
       addItem(target);

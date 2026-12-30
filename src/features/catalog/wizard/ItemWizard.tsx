@@ -92,6 +92,12 @@ function namePlaceholder(type: string, food: boolean): string {
   return food ? 'Cappuccino' : 'Shampoo 500 ml';
 }
 
+function namePlaceholderAr(type: string, food: boolean): string {
+  if (type === 'combo') return food ? 'وجبة برجر كلاسيك' : 'قص شعر + زيت لحية';
+  if (type === 'service') return food ? 'تموين لعشرة أشخاص' : 'قص شعر';
+  return food ? 'كابتشينو' : 'شامبو 500 مل';
+}
+
 /** A readable SKU from the category and name: "Classic Burger Meal" in Meals → MEA-CLASSIC-BURG. */
 function suggestSku(state: State, categories: Category[]): string {
   const cat = categories.find((c) => c.id === state.categoryId)?.nameEn ?? (state.type === 'combo' ? 'Meal' : 'Item');
@@ -286,7 +292,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
               <Input value={state.nameEn} dir="ltr" autoFocus placeholder={namePlaceholder(state.type, food)} onChange={(e) => set('nameEn', e.target.value)} />
             </FormField>
             <FormField label={t('catalog.form.nameAr')} hint={t('itemWizard.details.arHint')}>
-              <Input value={state.nameAr} dir="rtl" placeholder={state.type === 'combo' ? 'وجبة برجر كلاسيك' : 'كابتشينو'} onChange={(e) => set('nameAr', e.target.value)} />
+              <Input value={state.nameAr} dir="rtl" placeholder={namePlaceholderAr(state.type, food)} onChange={(e) => set('nameAr', e.target.value)} />
             </FormField>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -485,7 +491,7 @@ export function ItemWizard({ open, onClose, item, defaultKind = 'product', categ
               <Input value={state.nameEn} dir="ltr" autoFocus placeholder={namePlaceholder('combo', food)} onChange={(e) => set('nameEn', e.target.value)} />
             </FormField>
             <FormField label={t('catalog.form.nameAr')} hint={t('itemWizard.details.arHint')}>
-              <Input value={state.nameAr} dir="rtl" placeholder="وجبة برجر كلاسيك" onChange={(e) => set('nameAr', e.target.value)} />
+              <Input value={state.nameAr} dir="rtl" placeholder={namePlaceholderAr('combo', food)} onChange={(e) => set('nameAr', e.target.value)} />
             </FormField>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
               <FormField label={t('itemWizard.details.mealPrice')} required>

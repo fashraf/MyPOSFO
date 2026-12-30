@@ -453,6 +453,7 @@ export const ar: Dictionary = {
       withOptions: 'به خيارات',
       withRecipe: 'له وصفة',
       noRecipe: 'بدون وصفة بعد',
+      uncategorized: 'بدون تصنيف',
       allCategories: 'كل التصنيفات',
       allStatuses: 'كل الحالات',
       allStock: 'كل مستويات المخزون',
@@ -615,6 +616,7 @@ export const ar: Dictionary = {
       completed: 'تمّت الفاتورة {invoice}',
       failed: 'تعذّر إتمام الفاتورة',
       cartCleared: 'تم تفريغ السلة',
+      ambiguousCode: '{count} أصناف تشترك في الرمز {code}. اختر الصحيح من القائمة، وصحّح التكرار في المنتجات والخدمات.',
       maxStock: 'لا يوجد مخزون إضافي',
     },
     today: {
@@ -898,6 +900,10 @@ export const ar: Dictionary = {
       healthy: 'متوفر',
     },
     empty: {
+      noMatch: 'لا يوجد صنف متتبَّع يطابق البحث',
+      noMatchHint: 'هناك {count} صنفًا متتبَّعًا. جرّب اسمًا أو رمزًا أو باركودًا آخر.',
+      none: { all: 'لا شيء هنا', low: 'لا يوجد صنف منخفض المخزون', out: 'لا يوجد صنف نفد مخزونه', healthy: 'لا يوجد صنف فوق حد التنبيه' },
+      filterHint: 'هناك {count} صنفًا متتبَّعًا، ولا ينطبق أي منها على هذا الفلتر.',
       title: 'لا يوجد تتبّع بعد',
       description: 'تظهر هنا المنتجات المفعّل لها تتبّع المخزون فقط. فعّله عند إضافة المنتج.',
       action: 'فتح الكتالوج',
@@ -918,6 +924,7 @@ export const ar: Dictionary = {
       },
     },
     adjustModal: {
+      belowZero: 'لديك {have}؛ إزالة {remove} تجعل المخزون أقل من صفر. أزل {have} كحد أقصى، أو عُدّ المخزون أولًا.',
       title: 'تسوية المخزون',
       description: 'صحّح العدد عندما يختلف الرف عن النظام.',
       direction: 'ماذا حدث',
@@ -3384,12 +3391,13 @@ export const ar: Dictionary = {
       status: 'الحالة',
       paidOn: 'تاريخ الصرف',
     },
-    status: { draft: 'مسودة', paid: 'مصروفة', due: 'مستحقة', upcoming: 'قادمة' },
+    status: { draft: 'مسودة', paid: 'مصروفة', due: 'مستحقة', upcoming: 'قادمة', not_set: 'غير مُعد' },
     statusHelp: {
       draft: 'أُنشئت ولم تُصرف. لم يُقيَّد شيء بعد.',
       paid: 'قُيّدت في دفتر الأستاذ وخرج المبلغ.',
       due: 'انتهت الفترة ولم تُصرف الرواتب.',
       upcoming: 'الفترة ما زالت جارية.',
+      not_set: 'لم يكن الرواتب مستخدمًا بعد. أنشئ أول مسير عندما تبدأ صرف الرواتب هنا.',
     },
     empty: { title: 'لا توجد دورات رواتب', description: 'أنشئ دورة لفترة لترى المستحق.' },
     viewRun: 'فتح',
@@ -5181,6 +5189,9 @@ export const ar: Dictionary = {
     link: "نسيت كلمة المرور؟",
   },
   branchesPage: {
+    staffCount: '{n} موظف',
+    deviceCount: '{n} جهاز مسجّل',
+    deviceWaiting: '{n} بانتظار التسجيل',
     branchCreatedOwnersCanSelectIt2: "تم إنشاء الفرع. يمكن للملاك اختياره الآن.",
     allowSellingBelowZeroStock2: "السماح بالبيع عند نفاد المخزون",
     couldNotSaveTheBranch2: "تعذّر حفظ الفرع",
@@ -5432,6 +5443,8 @@ export const ar: Dictionary = {
     madeIn: 'صُنع بفخر في السعودية · الرياض',
   },
   apiPerfPage: {
+    worstHint: 'أبطأ طلب واحد؛ راجع p95 لما يشعر به معظم المستخدمين.',
+    failureSplit: '{expected} متوقعة (كلمة مرور خاطئة، تحقق، غير مسموح) · {unexpected} أخطاء خادم · {pct}٪ من الطلبات',
     detail: {
       heading: 'تفاصيل الطلب',
       when: 'الوقت',
@@ -5699,6 +5712,9 @@ export const ar: Dictionary = {
       sentNot: 'لم تُقبل الفاتورة {no}',
       loadFailed: 'تعذر التحميل',
       loading: 'جارٍ التحميل…',
+      emptyGroup: { attention: 'لا توجد فواتير تحتاج انتباهًا', waiting: 'لا توجد فواتير بانتظار الإرسال', done: 'لا توجد فواتير مقبولة في هذا العرض' },
+      emptyFilter: 'لا شيء يطابق هذه الفلاتر',
+      emptyFilterBody: 'غيّر الفلتر أو الفرع لرؤية فواتير أخرى.',
       emptyTitle: 'لا شيء هنا بعد',
       emptyBody: 'تظهر الفواتير هنا بعد ربط فرع بهيئة الزكاة.',
       colDoc: 'المستند',
