@@ -203,7 +203,7 @@ export const commissionService = {
     saleId: string;
     invoiceNumber: string;
     userId: string;
-    lines: { itemId: string; nameAr: string; nameEn: string; grossH: number }[];
+    lines: { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId?: string }[];
   }): Promise<CommissionEntry[]> {
     const now = timestamp();
     const created: CommissionEntry[] = [];
@@ -229,11 +229,34 @@ export const commissionService = {
         rateAtSale: rule.value,
         earnedAt: now,
         payrollRunId: null,
+        ...(line.saleLineId ? { saleLineId: line.saleLineId } : {}),
         createdAt: now,
         updatedAt: now,
       });
     }
 
+    entries = [...created, ...entries];
+    return created;
+  },
+
+  /**
+   * R3-03: take commission back when a sale is cancelled or items are returned. Each earned entry gets a negative entry
+   * for the share given back (`share` = 0…1 of that entry), never more than is left, so running it twice (or a second
+   * partial return) cannot take back more than was earned. Paid or not, the reversal comes off the next payroll.
+   */
+  reverseForSale(input: { saleId: string; reason: string; share: (entry: CommissionEntry) => number }): CommissionEntry[] {
+    const now = timestamp();
+    const created: CommissionEntry[] = [];
+    for (const entry of entries.filter((e) => e.saleId === input.saleId && !e.reversesEntryId && e.amountH > 0)) {
+      const already = entries.filter((e) => e.reversesEntryId === entry.id).reduce((n, e) => n - e.amountH, 0);
+      const back = Math.min(entry.amountH - already, Math.round(entry.amountH * Math.max(0, Math.min(1, input.share(entry)))));
+      if (back <= 0) continue;
+      created.push({
+        ...entry, id: nextId('cme'), amountH: -back, lineGrossH: -Math.round(entry.lineGrossH * back / entry.amountH),
+        reversesEntryId: entry.id, earnedAt: now, payrollRunId: null, createdAt: now, updatedAt: now,
+        itemNameEn: `${entry.itemNameEn} (${input.reason})`, itemNameAr: `${entry.itemNameAr} (${input.reason})`,
+      });
+    }
     entries = [...created, ...entries];
     return created;
   },
@@ -461,6 +484,7 @@ export const payrollService = {
     await ledgerService.post({
       kind: 'payroll',
       sourceReference: run.reference,
+      sourceId: run.id,
       description: `Payroll ${input.period}`,
       postedAt: new Date(`${input.paidOn}T00:00:00.000Z`).toISOString(),
       actor: input.actor,

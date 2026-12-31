@@ -255,6 +255,7 @@ export const expenseService = {
     await ledgerService.post({
       kind: 'expense',
       sourceReference: expense.reference,
+      sourceId: expense.id,
       description: `${category.nameEn}${expense.note ? ` — ${expense.note}` : ''}`,
       postedAt: new Date(input.paidOn).toISOString(),
       actor: input.actor,
@@ -273,6 +274,7 @@ export const expenseService = {
         await ledgerService.post({
           kind: 'expense_recognition',
           sourceReference: expense.reference,
+          sourceId: expense.id,
           description: `${category.nameEn} — ${slice.period}`,
           postedAt: `${slice.period}-01T00:00:00.000Z`,
           actor: input.actor,

@@ -1,3 +1,4 @@
+import { useFoodService } from '@/services/menuConfigService';
 import { CheckCircle2, ChefHat, Eye, Plus, Printer, Receipt, X } from 'lucide-react';
 import { Button, CurrencyDisplay, Modal } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -71,6 +72,7 @@ export function OrderComplete({
   onReprint,
   billLater = false,
 }: OrderCompleteProps) {
+  const food = useFoodService();
   const { t } = useTranslation();
   const { language } = useI18n();
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -173,8 +175,8 @@ export function OrderComplete({
               )}
             </dl>
 
-            {/* Where the order went. */}
-            {(sentToKitchen || routedTo === 'none') && (
+            {/* Where the order went — only where there is a kitchen to send it to (R3-02: a salon saw "Not sent to the kitchen"). */}
+            {food && (sentToKitchen || routedTo === 'none') && (
               <div className="flex items-center gap-2 rounded-xl border border-info-200 bg-info-50 px-3 py-2.5 text-sm text-info-800">
                 <ChefHat className="h-4 w-4 shrink-0" />
                 {!sentToKitchen ? t('orders.done.none') : routedTo === 'collection' ? t('orders.done.collection') : t('checkout.done.kitchenSent')}

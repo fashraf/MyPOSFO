@@ -31,7 +31,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { useI18n, useTranslation, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
-import { HELP_ARTICLES, type HelpArticle } from '@/lib/helpArticles';
+import { helpFor, type HelpArticle } from '@/lib/helpArticles';
 import { alertsFor, flagOf, maskNumber } from '@/lib/staffDocs';
 import { ROUTES } from '@/routes/paths';
 import { catalogService, customerService, safeCall, salesService, userService } from '@/services';
@@ -269,9 +269,8 @@ export function SmartSearch({ open, onClose }: { open: boolean; onClose: () => v
       }
     }
 
-    for (const a of HELP_ARTICLES) {
+    for (const a of helpFor(food)) {
       if (a.permission && !can(a.permission)) continue;
-      if (a.food !== undefined && a.food !== food) continue;
       push({ id: `h-${a.id}`, category: 'help', icon: BookOpen, title: ar ? a.ar : a.en, article: a, run: () => setArticle(a) },
         `${a.en} ${a.ar} ${a.keywords}`, tokens.length ? -10 : 0);
     }

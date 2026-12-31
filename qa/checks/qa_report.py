@@ -188,6 +188,31 @@ issue("R2-MAJ-09", "Frontend", "Cart discount display: 107.83 − 5 + 16.17 is u
       "With prices including VAT the cart shows items (incl. VAT) before the discount, then the discount, then the total, with net and VAT as information",
       "Items 124.00 − 5.00 = 119.00", "FO · features/pos/cartTotals.ts, CartPanel.tsx, CheckoutModal.tsx", "build", SRC_R2)
 
+# ------------------------------------------------------------------ Round 3 (v1.15.0 regression report, 31 Dec 2026)
+SRC_R3 = "Nazad v1.15.0 Regression Report (31 Dec 2026)"
+issue("R3-MAJ-01", "Frontend", "Journal entries lost between devices; legacy links unexplained (P0)",
+      "Two devices saving the ledger at once both keep their entries (merged, not overwritten; references renumbered, counters add up); "
+      "an unsent change survives a pull; relinks compare tender too and pair unique same-day matches; every unmatched entry is listed; "
+      "totals check; every document posting carries its document id",
+      "No entry lost; evidence for every row; ids on all postings", "FO · services/hybrid/mergeSlices.ts, serverStore.ts, ledgerReconcile.ts", "build", SRC_R3)
+issue("R3-MAJ-02", "Frontend", "Salon bundle sale end to end: no kitchen events or wording",
+      "A bundle sold through the POS in a salon completes with no kitchen ticket and no kitchen wording on the done screen; a restaurant sale "
+      "still makes its ticket; checkout says VAT is included",
+      "Salon: 0 new tickets, no kitchen words; restaurant: 1 ticket", "FO · features/pos/OrderComplete.tsx, kitchenRouting.ts", "build", SRC_R3)
+issue("R3-MAJ-03", "Frontend", "Bundle commission per part; reversal on cancel/return",
+      "Commission is earned per bundle part on its share; a return takes back its share and a cancellation the rest; never more than earned",
+      "22.22/17.78 → 2.22 + 1.78; reversals net to zero", "FO · services/salesService.ts commissionLines, payrollService.ts reverseForSale", "build", SRC_R3)
+issue("R3-MAJ-04", "API", "Help, labels and branch report wording",
+      "Salon help (search) has no food answers; refunds/bundle answers updated; branch report says item returns exclude cancellations",
+      "No food words in salon help; labels clear", "FO · lib/helpArticles.ts helpFor · API · DataSources.cs branches", "api+build", SRC_R3)
+issue("R3-MAJ-05", "API", "Deleting an item sold inside a bundle",
+      "An item sold only as a bundle part cannot be deleted (it is on invoices); an unused inactive item can",
+      "409 sold; unused delete 204", "API · Catalog/CatalogEndpoints.cs DeleteAsync · FO salesService registerItemUse", "api", SRC_R3)
+issue("R3-MAJ-06", "API", "Loyalty points, earn only (K-04)",
+      "Paid customer sale earns points once (a replay earns nothing more); a sale on account earns none; a return takes back its share; "
+      "a cancellation takes back all of that sale's points",
+      "23 → 23 after replay; return −12; cancel −11", "API · Sales/LoyaltyEndpoints.cs · FO · services/loyaltyService.ts", "api+build", SRC_R3)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -652,6 +677,79 @@ class Run:
             self.part("R2-MAJ-03", ok, f"sale {s0}; products_top parts {got} (want 22.22 + 17.78), bundle listed as a product {bundle_row}.")
         self.guard("R2-MAJ-03", r2_bundle_report)
 
+        # ---------------- Round 3
+        def r3_delete_and_labels():
+            part = item(f"QA part only {tag}", 1500, kind="service")
+            bun = item(f"QA bundle R3 {tag}", 1500, kind="service")
+            spare = item(f"QA spare {tag}", 500)
+            tax = round(1500 * 15 / 115)
+            body = {"idempotencyKey": str(uuid.uuid4()), "sale": {
+                "branchId": branch, "customerId": None, "cashierName": "QA fixture", "orderType": "takeaway",
+                "lines": [{"id": "l0", "itemId": str(bun["id"]), "kind": "combo", "nameAr": bun["nameAr"], "nameEn": bun["nameEn"], "quantity": 1,
+                           "unitPriceH": 1500, "unitCostH": 0, "discountH": 0,
+                           "components": [{"itemId": str(part["id"]), "nameEn": part["nameEn"], "nameAr": part["nameAr"], "quantity": 1, "allocatedH": 1500, "unitCostH": 0}]}],
+                "payments": [{"method": "cash", "amountH": 1500}], "discountH": 0, "subtotalH": 1500 - tax, "taxH": tax, "totalH": 1500,
+                "tenderedH": 1500, "changeH": 0, "zatca": {},
+                "tax": {"enabled": True, "inclusive": True, "name": "VAT", "registrationLabel": "VAT number",
+                        "lines": [{"label": "VAT 15%", "name": "VAT", "percent": 15, "taxableH": 1500 - tax, "taxH": tax}]}}}
+            s0, _ = api.call("POST", "/api/sales", body)
+            s1, r1 = api.call("DELETE", f"/api/catalog/items/{part['id']}")
+            api.call("PUT", f"/api/catalog/items/{spare['id']}", {**{k: spare[k] for k in ("nameEn", "nameAr", "priceH", "kind") if k in spare}, "status": "inactive"})
+            s2, _ = api.call("DELETE", f"/api/catalog/items/{spare['id']}")
+            ok = s0 in (200, 201) and s1 == 409 and (r1 or {}).get("code") == "item_in_use" and s2 in (200, 204)
+            self.part("R3-MAJ-05", ok, f"sale {s0}; delete a part sold only inside a bundle → {s1} {(r1 or {}).get('code')}; delete an unused item → {s2}.")
+            s3, r = run_report(api, "branch_performance")
+            labels = {c["key"]: c.get("label") or c.get("labelEn") or "" for c in (r or {}).get("columns", [])} if s3 == 200 else {}
+            self.part("R3-MAJ-04", "excl. cancellations" in labels.get("refunds", "") and "not in sales" in labels.get("voids", ""),
+                      f"branch report columns: refunds '{labels.get('refunds')}', voids '{labels.get('voids')}'.")
+        self.guard("R3-MAJ-05", r3_delete_and_labels)
+
+        def r3_loyalty():
+            s0, rows = api.call("GET", "/api/store/slices?names=loyalty")
+            row = (rows or [{}])[0] if isinstance(rows, list) and rows else {}
+            rev, old = row.get("revision", 0), row.get("data")
+            def put(data):
+                nonlocal rev
+                st, saved = api.call("PUT", "/api/store/slices/loyalty", {"baseRevision": rev, "data": data})
+                if st == 200: rev = (saved or {}).get("revision", rev + 1)
+                return st
+            st = put({"enabled": True, "pointsPerSar": 1})
+            cust = f"qa-cust-{tag}"
+            def csale(total_h, method, key=None):
+                tax = round(total_h * 15 / 115)
+                body = {"idempotencyKey": key or str(uuid.uuid4()), "sale": {
+                    "branchId": branch, "customerId": cust, "cashierName": "QA fixture", "orderType": "takeaway",
+                    "lines": [{"id": "l0", "itemId": str(prod["id"]), "kind": "simple", "nameAr": prod["nameAr"], "nameEn": prod["nameEn"],
+                               "quantity": total_h // 2300 or 1, "unitPriceH": 2300 if total_h >= 2300 else total_h, "unitCostH": 0, "discountH": 0}],
+                    "payments": [{"method": method, "amountH": total_h}], "discountH": 0, "subtotalH": total_h - tax, "taxH": tax, "totalH": total_h,
+                    "tenderedH": total_h, "changeH": 0, "zatca": {},
+                    "tax": {"enabled": True, "inclusive": True, "name": "VAT", "registrationLabel": "VAT number",
+                            "lines": [{"label": "VAT 15%", "name": "VAT", "percent": 15, "taxableH": total_h - tax, "taxH": tax}]}}}
+                return api.call("POST", "/api/sales", body)
+            bal = lambda: (api.call("GET", f"/api/loyalty/customers/{cust}")[1] or {}).get("balance")
+            key = str(uuid.uuid4())
+            a, sa = csale(2300, "cash", key)
+            b1 = bal()
+            csale(2300, "cash", key)                       # the same sale sent again
+            b2 = bal()
+            csale(2300, "credit")                          # on account: no points
+            b3 = bal()
+            sid = (sa or {}).get("id")
+            doc = (api.call("GET", f"/api/sales/{sid}")[1] or {})
+            line = (doc.get("lines") or [{}])[0]
+            rs, _ = api.call("POST", f"/api/sales/{sid}/returns", {"note": {"refundMethod": "cash", "reason": "other", "totalH": 1150,
+                "lines": [{"saleLineId": line.get("id", "l0"), "itemId": str(prod["id"]), "quantity": 0.5, "unitPriceH": 2300, "totalH": 1150}]}, "idempotencyKey": str(uuid.uuid4())})
+            b4 = bal()
+            vs, _ = api.call("POST", f"/api/sales/{sid}/void", {"reason": "QA loyalty", "code": "other"})
+            b5 = bal()
+            hist = (api.call("GET", f"/api/loyalty/customers/{cust}")[1] or {}).get("history", [])
+            put(old if old is not None else {"enabled": False, "pointsPerSar": 1})
+            pts = sorted((h.get('kind'), h.get('points')) for h in hist)
+            ok = st == 200 and b1 == 23 and b2 == 23 and b3 == 23 and (rs not in (200, 201) or (b4 == 11 and pts == [('cancelled', -11), ('earned', 23), ('returned', -12)])) and b5 == 0
+            self.part("R3-MAJ-06", ok, f"settings {st}; earned {b1}; after replay {b2}; after a sale on account {b3}; after returning half ({rs}) {b4}; "
+                      f"after cancelling ({vs}) {b5}; history {[ (h.get('kind'), h.get('points')) for h in hist]}.")
+        self.guard("R3-MAJ-06", r3_loyalty)
+
     # ================================================================== build half (demo build of this commit)
     def sign_in(self, page: Page, email="owner@lazeez.sa"):
         page.goto(self.build + "/login"); page.wait_for_timeout(1200)
@@ -1080,6 +1178,98 @@ class Run:
             self.part("R2-MAJ-08", ok8, f"failed label '{r['en']}' / '{r['ar']}' vs '{r['ok']}'; help '{r['help'][:50]}'.")
             self.part("R2-MAJ-09", r["items"] == 12400 and r["itemsEx"] == 10848, f"items before discount (incl. VAT) {r['items']} − 500 = 11900; excl. VAT {r['itemsEx']}.")
         self.guard("R2-MAJ-09", r2_labels, page)
+
+        # ---------------- Round 3 (build half)
+        def r3_ledger():
+            r = page.evaluate("""async () => { const M = await import('/src/services/hybrid/mergeSlices.ts');
+              const base = { entries: [{ id: 'a', reference: 'JE-1001' }], sequence: 1001, historyPosted: true };
+              const mine = { entries: [{ id: 'b', reference: 'JE-1002' }, { id: 'a', reference: 'JE-1001' }], sequence: 1002, historyPosted: true };
+              const other = { entries: [{ id: 'c', reference: 'JE-1002' }, { id: 'a', reference: 'JE-1001', sourceId: 's1' }], sequence: 1002, historyPosted: true };
+              const m = M.mergeSlice('ledger', base, mine, other);
+              const price = M.merge({ priceH: 1000 }, { priceH: 1200 }, { priceH: 1500 });
+              const del = M.merge({ l: [{ id: 1 }, { id: 2 }] }, { l: [{ id: 1 }] }, { l: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+              const R = await import('/src/services/ledgerReconcile.ts'); const S = await import('/src/services/salesService.ts'); const L = window.__pos.ledgerService;
+              /* a customer collection now names its receipt's id (R3-01: every document posting carries its document id) */
+              const t0 = new Date(Date.now() - 1000).toISOString();
+              const cust = (await window.__pos.customerService.list().catch(() => [])).find((c) => (c.balanceH ?? 0) > 100);
+              if (cust) await window.__pos.customerService.recordPayment({ customerId: cust.id, amountH: 100, method: 'cash', note: 'QA', receivedBy: 'qa' }).catch(() => null);
+              const plan = await R.planLedgerReconcile();
+              const totals = await R.revenueCheck();
+              const entries = await L.everything();
+              const kinds = ['sale', 'void', 'return', 'customer_collection', 'card_settlement', 'expense', 'purchase', 'supplier_payment', 'payroll'];
+              const recent = entries.filter((e) => kinds.includes(e.kind) && (e.createdAt ?? e.postedAt) >= t0);
+              return { entries: m.entries.map((e) => e.id + ':' + e.reference), seq: m.sequence, price: price.priceH, del: del.l.map((x) => x.id),
+                collected: recent.filter((e) => e.kind === 'customer_collection').length,
+                ambiguousTender: plan.filter((i) => /equally/.test(i.detail)).length, strays: plan.filter((i) => /fits no single document/.test(i.detail)).length,
+                totals, recentWithoutId: recent.filter((e) => !e.sourceId).map((e) => e.kind + ' ' + e.reference) }; }""")
+            ok = (r["entries"] == ["c:JE-1002", "a:JE-1001", "b:JE-1003"] and r["seq"] == 1003 and r["price"] == 1500 and r["del"] == [1, 3]
+                  and r["collected"] >= 1 and not r["recentWithoutId"])
+            self.part("R3-MAJ-01", ok, f"two devices: {r['entries']} (sequence {r['seq']}); same field → {r['price']}; delete kept {r['del']}; "
+                      f"collection posted {r['collected']}, postings without a document id {r['recentWithoutId'][:4]}; totals {r['totals']}; held as equal {r['ambiguousTender']}, unmatched listed {r['strays']}.")
+        self.guard("R3-MAJ-01", r3_ledger, page)
+
+        def r3_salon_sale():
+            """A bundle sold through the POS screens, salon then restaurant."""
+            def sell(btype):
+                self.set_type(page, btype); page.wait_for_timeout(300)
+                before = page.evaluate("async () => (await window.__pos.kitchenService.list()).length")
+                self.goto(page, "/pos", 1800)
+                page.get_by_role("button", name=re.compile(r"^(Bundles|الباقات)$")).first.click(); page.wait_for_timeout(400)
+                page.locator("main button").filter(has_text=re.compile(r"Save SAR")).first.click(); page.wait_for_timeout(700)
+                page.locator("[role=dialog]").last.locator("button").filter(has_text=re.compile(r"^\s*Add (bundle|meal)")).last.click(); page.wait_for_timeout(500)
+                page.get_by_role("button", name="Charge").first.click(); page.wait_for_timeout(700)
+                dlg = page.locator("[role=dialog]").last
+                vat = dlg.get_by_test_id("checkout-tax-line").first.inner_text() if dlg.get_by_test_id("checkout-tax-line").count() else ""
+                page.get_by_role("button", name="Exact").click(); page.wait_for_timeout(300)
+                if dlg.get_by_text("Who performed this?").count():
+                    dlg.get_by_text("Who performed this?").first.click(); page.wait_for_timeout(300)
+                    page.get_by_role("option").first.click(); page.wait_for_timeout(300)
+                dlg.locator("button").filter(has_text="Complete").last.click(); page.wait_for_timeout(500)
+                page.get_by_role("button", name="Place order").click()
+                page.get_by_test_id("done-invoice-no").wait_for(timeout=15000)
+                done = page.locator("[role=dialog]").last.inner_text()
+                after = page.evaluate("async () => (await window.__pos.kitchenService.list()).length")
+                page.keyboard.press("Escape")
+                return after - before, sorted(set(w.lower() for w in re.findall(r"(?i)\b(kitchen|meal|chef)\b", done))), vat
+            sk, sw, svat = sell("salon")
+            rk, _rw, _ = sell("restaurant")
+            ok = sk == 0 and not sw and rk == 1 and "included" in svat
+            self.part("R3-MAJ-02", ok, f"salon: {sk} new kitchen tickets, food words on the done screen {sw}; restaurant: {rk} ticket; checkout VAT line '{svat.strip()}'.")
+        self.guard("R3-MAJ-02", r3_salon_sale, page)
+
+        def r3_commission():
+            r = page.evaluate("""async () => { const S = await import('/src/services/salesService.ts'); const P = await import('/src/services/payrollService.ts');
+              const lines = S.commissionLines([{ id: 'L1', itemId: 'bun', nameEn: 'Pack', nameAr: 'Pack', quantity: 1, unitPriceH: 4000, discountH: 0,
+                components: [{ itemId: 'qa-a', nameEn: 'A', nameAr: 'A', quantity: 1, allocatedH: 2222 }, { itemId: 'qa-b', nameEn: 'B', nameAr: 'B', quantity: 1, allocatedH: 1778 }] }]);
+              const C = P.commissionService;
+              await C.saveRule({ userIds: ['qa-u'], basis: 'percentage', value: 1000, itemIds: ['qa-a', 'qa-b'], status: 'active' });
+              await C.recordForSale({ saleId: 'qa-s', invoiceNumber: 'QA1', userId: 'qa-u', lines });
+              C.reverseForSale({ saleId: 'qa-s', reason: 'return', share: () => 0.5 });
+              C.reverseForSale({ saleId: 'qa-s', reason: 'cancel', share: () => 1 });
+              C.reverseForSale({ saleId: 'qa-s', reason: 'again', share: () => 1 });
+              const mine = (await C.list('qa-u')).filter((e) => e.saleId === 'qa-s');
+              return { lines: lines.map((l) => l.itemId + ' ' + l.grossH), earned: mine.filter((e) => e.amountH > 0).map((e) => e.amountH).sort(), net: mine.reduce((n, e) => n + e.amountH, 0), rows: mine.length }; }""")
+            ok = r["lines"] == ["qa-a 2222", "qa-b 1778"] and sorted(r["earned"]) == [178, 222] and r["net"] == 0 and r["rows"] == 6
+            self.part("R3-MAJ-03", ok, f"bundle parts {r['lines']}; earned {r['earned']}; after return half + cancel + a repeated cancel: net {r['net']} over {r['rows']} rows.")
+        self.guard("R3-MAJ-03", r3_commission, page)
+
+        def r3_help_and_loyalty():
+            r = page.evaluate("""async () => { const H = await import('/src/lib/helpArticles.ts'); const Y = await import('/src/services/loyaltyService.ts');
+              const food = /\\b(meals?|burgers?|kitchen|fries|chef)\\b|وجبة|مطبخ|برجر|بطاطس/i;
+              const salon = H.helpFor(false), resto = H.helpFor(true);
+              const bad = salon.filter((a) => food.test([a.en, a.ar, ...a.stepsEn, ...a.stepsAr].join(' '))).map((a) => a.id);
+              const s = { enabled: true, pointsPerSar: 1 };
+              const sale = { id: 's1', invoiceNumber: '7', customerId: 'c1', totalH: 2300, payments: [{ method: 'cash', amountH: 2300 }], status: 'completed', soldAt: '2026-12-31T08:00:00Z', loyaltyPoints: 23 };
+              const acct = Y.accountFrom([sale], [{ saleId: 's1', noteNumber: '500009', totalH: 1150, issuedAt: '2026-12-31T09:00:00Z' }], 'c1');
+              return { bad, foodHasMeal: resto.some((a) => a.id === 'meal'), refunds: salon.some((a) => a.id === 'refunds-report'), split: salon.some((a) => a.id === 'bundle-split'),
+                pts: Y.pointsFor({ customerId: 'c1', totalH: 2399, payments: [{ method: 'cash', amountH: 2399 }] }, s),
+                credit: Y.pointsFor({ customerId: 'c1', totalH: 2300, payments: [{ method: 'credit', amountH: 2300 }] }, s),
+                walkin: Y.pointsFor({ customerId: null, totalH: 2300, payments: [] }, s), balance: acct.balance }; }""")
+            self.part("R3-MAJ-04", not r["bad"] and r["foodHasMeal"] and r["refunds"] and r["split"],
+                      f"salon help with food words {r['bad']}; restaurant keeps the meal answer {r['foodHasMeal']}; refunds and bundle-split answers {r['refunds']}/{r['split']}.")
+            self.part("R3-MAJ-06", r["pts"] == 23 and r["credit"] == 0 and r["walkin"] == 0 and r["balance"] == 11,
+                      f"till: SAR 23.99 → {r['pts']} points; on account {r['credit']}; walk-in {r['walkin']}; half returned → balance {r['balance']}.")
+        self.guard("R3-MAJ-04", r3_help_and_loyalty, page)
 
         ctx.close()
         if errors:

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSession } from '@/contexts/SessionContext';
+import { LoyaltySettings } from '@/features/customers/LoyaltySettings';
 import { AlertTriangle, HandCoins, UserPlus, Users, Wallet } from 'lucide-react';
 import {
   Alert,
@@ -38,6 +40,7 @@ import type { Customer, StatementEntry } from '@/types/sales';
 type FilterValue = 'all' | 'owing' | 'settled' | 'overLimit';
 
 export default function CustomersPage() {
+  const { can } = useSession();
   const { t } = useTranslation();
   const { language } = useI18n();
   const toast = useToast();
@@ -185,9 +188,12 @@ export default function CustomersPage() {
         title={t('customers.title')}
         description={t('customers.description')}
         actions={
-          <Button leadingIcon={<UserPlus />} onClick={wizard.open}>
-            {t('customers.addCustomer')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {can('settings.edit') && <LoyaltySettings />}
+            <Button leadingIcon={<UserPlus />} onClick={wizard.open}>
+              {t('customers.addCustomer')}
+            </Button>
+          </div>
         }
       />
 

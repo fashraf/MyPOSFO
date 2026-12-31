@@ -91,6 +91,8 @@ export interface SalePayment {
 }
 
 export interface Sale extends Timestamped {
+  /** K-04: loyalty points this sale earned (fixed at sale time; taken back by a cancellation or a return). */
+  loyaltyPoints?: number;
   /** Taken with no connection: kept on this device and sent when the server answers (it then gets its real numbers). */
   pendingSync?: boolean;
   /** When the sale was taken offline (this device's clock). */

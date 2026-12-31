@@ -417,6 +417,7 @@ export const purchaseService = {
     await ledgerService.post({
       kind: 'purchase',
       sourceReference: purchase.reference,
+      sourceId: purchase.id,
       description: `Delivery from ${vendor.nameEn}`,
       actor: input.receivedBy,
       lines: [
@@ -571,6 +572,7 @@ export const vendorService = {
     await ledgerService.post({
       kind: 'supplier_payment',
       sourceReference: payment.reference,
+      sourceId: payment.id,
       description: 'Vendor payment',
       actor: input.paidBy,
       lines: [
