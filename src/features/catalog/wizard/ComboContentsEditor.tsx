@@ -197,7 +197,7 @@ function SharesTable({ value, onChange, catalog, priceH, money, ar }: {
                 <td className="py-1.5">{sl.quantity > 1 ? `${sl.quantity} × ` : ''}{item ? (ar ? item.nameAr : item.nameEn) : '—'}</td>
                 <td className="numeric text-end text-ink-500">{money((item?.priceH ?? 0) * sl.quantity)}</td>
                 <td className="w-32 py-1 text-end">
-                  <input inputMode="decimal" className="numeric h-8 w-28 rounded border border-ink-200 px-2 text-end" data-testid={`share-${i}`}
+                  <input inputMode="decimal" className="numeric h-8 w-28 rounded border border-ink-300 bg-surface px-2 text-end font-semibold text-ink-900 placeholder:font-normal placeholder:text-ink-500 focus:border-info-500 focus:outline-none" data-testid={`share-${i}`}
                     value={sl.allocated ?? ''} placeholder={(preview[i]! / 100).toFixed(2)}
                     onChange={(e) => onChange(value.map((x) => (x.id === sl.id ? { ...x, allocated: e.target.value.replace(/[^0-9.]/g, '') } : x)))} />
                 </td>

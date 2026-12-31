@@ -1,5 +1,6 @@
 import { api } from '@/services/apiClient';
 import { HttpError } from '@/services/http';
+import { mergeSlice } from './mergeSlices';
 import { captureSlice, onFlush, patchSlice, reseedSlice, restoreSlice } from '@/services/mock/db';
 
 /**
@@ -17,7 +18,7 @@ import { captureSlice, onFlush, patchSlice, reseedSlice, restoreSlice } from '@/
 /** Whole slices kept in the store. */
 const WHOLE = [
   'access', 'cash', 'company', 'devices', 'discounts', 'expenses', 'ingredients', 'inventory', 'ledger',
-  'notifications', 'payroll', 'periods', 'printGroups', 'printers', 'recurring', 'settings', 'tax', 'currencySymbol',
+  'loyalty', 'notifications', 'payroll', 'periods', 'printGroups', 'printers', 'recurring', 'settings', 'tax', 'currencySymbol',
 ] as const;
 
 /** Parts of the sales slice that are not in the server's sales tables (customers, credit notes, payments). */
@@ -67,13 +68,23 @@ function write(name: Name, data: unknown): void {
 }
 
 function apply(rows: StoredSlice[]): void {
+  let unsent = false;
   for (const row of rows) {
     const name = row.name as Name;
     if (!NAMES.includes(name)) continue;
     if ((revision.get(name) ?? 0) >= row.revision) continue;
     revision.set(name, row.revision);
-    if (row.data !== null && row.data !== undefined) write(name, row.data);
+    if (row.data === null || row.data === undefined) continue;
+    /* R3-01: a change made here and not sent yet (offline, or saved during the check) is merged, not overwritten. */
+    const current = read(name);
+    const base = lastJson.get(name);
+    if (base !== undefined && current !== undefined && JSON.stringify(current) !== base && !isCleared(row.data)) {
+      write(name, mergeSlice(name, JSON.parse(base), current, row.data));
+      lastJson.set(name, JSON.stringify(row.data));
+      unsent = true;
+    } else write(name, row.data);
   }
+  if (unsent) schedulePush();
 }
 
 async function pull(names?: Name[]): Promise<void> {
@@ -103,15 +114,39 @@ async function pushChanged(): Promise<void> {
       lastJson.set(name, json);
     } catch (error) {
       if (error instanceof HttpError && error.status === 409) {
-        /* Another device saved first: take its copy. */
-        await pull([name]);
-        conflictListener?.(name);
+        /* R3-01: another device saved first. Before, this device took its copy and lost its own change (a journal
+           entry posted here vanished). Now this device's change is merged onto the other copy and saved again. */
+        if (!(await mergeAndSave(name))) conflictListener?.(name);
       } else {
         /* Offline or server error: keep the change and try again on the next save or check. */
         return;
       }
     }
   }
+}
+
+/** Merge this device's change onto the server copy and save it; tries a few times if devices keep racing. */
+async function mergeAndSave(name: Name): Promise<boolean> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const [row] = await api.get<StoredSlice[]>('/api/store/slices', { query: { names: name } });
+    if (!row) return false;
+    const base = lastJson.has(name) ? JSON.parse(lastJson.get(name)!) : undefined;
+    const merged = mergeSlice(name, base, read(name), row.data);
+    write(name, merged);
+    revision.set(name, row.revision);
+    try {
+      const saved = await api.put<StoredSlice>(`/api/store/slices/${name}`, { baseRevision: row.revision, data: read(name) });
+      revision.set(name, saved.revision);
+      lastJson.set(name, JSON.stringify(read(name)));
+      return true;
+    } catch (error) {
+      /* Base for what comes next = the server copy this merge was built on, so the merged change is still "unsent". */
+      lastJson.set(name, JSON.stringify(row.data));
+      /* Offline or server error: the merged copy stays here and goes out with the next save or check. */
+      if (!(error instanceof HttpError && error.status === 409)) return true;
+    }
+  }
+  return false;
 }
 
 function schedulePush(): void {

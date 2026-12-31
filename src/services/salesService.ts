@@ -1,3 +1,4 @@
+import { allocateByWeight } from '@/lib/combo';
 import { activeTax } from '@/types/tax';
 import { USE_MOCKS } from '@/config/env';
 import { newestInvoiceFirst } from '@/lib/orderSort';
@@ -36,6 +37,7 @@ import { inventoryService } from './inventoryService';
 import { kitchenService } from './kitchenService';
 import { ingredientService } from './ingredientService';
 import { catalogService, registerItemUse } from './catalogService';
+import { pointsFor } from './loyaltyService';
 import { phoneOk } from '@/lib/validation';
 import { credit, debit, ledgerService } from './ledgerService';
 import { reverseLines, type JournalLine } from '@/types/finance';
@@ -100,7 +102,8 @@ export function salesSnapshot(): { sales: Sale[]; creditNotes: CreditNote[] } {
   return { sales, creditNotes };
 }
 
-registerItemUse((id) => (sales.some((s) => s.lines.some((l) => l.itemId === id)) ? 'sold' : null));
+/* R3-05: sold on its own or inside a bundle (a part of a sold bundle is on the invoice too). */
+registerItemUse((id) => (sales.some((s) => s.lines.some((l) => l.itemId === id || (l.components ?? []).some((c) => c.itemId === id))) ? 'sold' : null));
 
 registerSlice('sales', {
   capture: () => ({
@@ -374,6 +377,11 @@ const baseSalesService = {
       ...(input.replacesInvoice ? { replacesInvoice: input.replacesInvoice } : {}),
       ...(input.buyer ? { buyer: input.buyer } : {}),
     };
+    /* K-04: points earned on this sale, fixed now (the server works them out again in the sale's transaction). */
+    {
+      const points = pointsFor(sale);
+      if (points > 0) sale.loyaltyPoints = points;
+    }
 
     /* ZATCA: stamp the invoice into the chain before it is visible anywhere — only when the business charges tax
        and has Phase 2 on (WEB-06: no ICV, QR or "reported within 24 hours" for a business that is not registered). */
@@ -460,12 +468,7 @@ const baseSalesService = {
         saleId: sale.id,
         invoiceNumber: sale.invoiceNumber,
         userId: input.servedByUserId,
-        lines: sale.lines.map((line) => ({
-          itemId: line.itemId,
-          nameAr: line.nameAr,
-          nameEn: line.nameEn,
-          grossH: line.unitPriceH * line.quantity - line.discountH,
-        })),
+        lines: commissionLines(sale.lines),
       });
     }
 
@@ -715,6 +718,8 @@ const baseSalesService = {
     };
 
     sales = sales.map((candidate) => (candidate.id === id ? voided : candidate));
+    /* R3-03: commission earned on a cancelled sale is taken back. */
+    commissionService.reverseForSale({ saleId: sale.id, reason: `cancelled ${sale.invoiceNumber}`, share: () => 1 });
 
     /* WEB-01: the ledger gets a visible correcting entry (revenue, VAT, payment, COGS and inventory all reversed). */
     const reversed = await ledgerService.voidPosting('sale', sale.invoiceNumber, reason, actor);
@@ -1201,6 +1206,17 @@ const baseReturnsService = {
     };
 
     creditNotes = [note, ...creditNotes];
+    /* R3-03: commission on what came back is taken back, line by line (a bundle's parts with their line). */
+    commissionService.reverseForSale({
+      saleId: sale.id,
+      reason: `return ${note.noteNumber}`,
+      share: (entry) => {
+        const saleLine = entry.saleLineId ? sale.lines.find((l) => l.id === entry.saleLineId) : undefined;
+        if (!saleLine) return sale.totalH > 0 ? note.totalH / sale.totalH : 0;
+        const back = lines.filter((l) => l.saleLineId === saleLine.id).reduce((n, l) => n + l.quantity, 0);
+        return saleLine.quantity > 0 ? back / saleLine.quantity : 0;
+      },
+    });
 
     /* Returned goods go back on the shelf, and into the movement history — except damaged goods: they come back in
        and are written off straight away, so they never become sellable again (QA: invoice 69 / credit note 500001). */
@@ -1534,6 +1550,7 @@ export const customerService = {
     await ledgerService.post({
       kind: 'customer_collection',
       sourceReference: payment.receiptNumber,
+      sourceId: payment.id,
       description: `Collection from ${customer.nameEn}`,
       actor: input.receivedBy,
       lines: [
@@ -1703,5 +1720,22 @@ export const zatcaService = {
 };
 
 /** Hybrid mode: sales are committed and numbered by the server; see services/hybrid/serverCore.ts. */
+/**
+ * R3-03: what commission is earned on. A bundle earns per part — each part's own rule on its allocated share (the line
+ * discount spread the same way) — so a haircut in a package earns like a haircut, and nothing is counted twice.
+ */
+export function commissionLines(lines: SaleLine[]): { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId: string }[] {
+  return lines.flatMap((line) => {
+    const grossH = line.unitPriceH * line.quantity - line.discountH;
+    const parts = line.components ?? [];
+    if (parts.length > 0 && parts.every((c) => typeof c.allocatedH === 'number')) {
+      const weights = parts.map((c) => (c.allocatedH ?? 0) * (c.quantity ?? 1));
+      const shares = allocateByWeight(grossH, weights);
+      return parts.map((c, i) => ({ itemId: c.itemId, nameAr: c.nameAr, nameEn: c.nameEn, grossH: shares[i], saleLineId: line.id }));
+    }
+    return [{ itemId: line.itemId, nameAr: line.nameAr, nameEn: line.nameEn, grossH, saleLineId: line.id }];
+  });
+}
+
 export const salesService = SERVER_CORE ? hybridSales(baseSalesService) : baseSalesService;
 export const returnsService = SERVER_CORE ? hybridReturns(baseReturnsService) : baseReturnsService;

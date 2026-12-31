@@ -778,6 +778,10 @@ export interface CommissionEntry extends Timestamped {
   earnedAt: string;
   /** Set once paid out through payroll. */
   payrollRunId: ID | null;
+  /** R3-03: the sale line this was earned on (a bundle earns per part, each on the same line). */
+  saleLineId?: ID;
+  /** R3-03: a reversal (cancellation or return) of this entry; its amount is negative and is taken off the next payroll. */
+  reversesEntryId?: ID;
 }
 
 export interface PayrollLine {

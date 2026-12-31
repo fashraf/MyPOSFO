@@ -332,8 +332,9 @@ export function CheckoutModal({
 
               {totals.taxEnabled &&
                 (totals.taxLines.length > 0 ? totals.taxLines : [{ label: t('checkout.items.vat'), taxH: 0 }]).map((line) => (
-                  <div key={line.label} className="flex items-center gap-1.5">
-                    <dt className="text-ink-500">{line.label}</dt>
+                  <div key={line.label} className="flex items-center gap-1.5" data-testid="checkout-tax-line">
+                    {/* R3-04: say whether VAT is inside the price (information) or added to it, as the cart does. */}
+                    <dt className="text-ink-500">{line.label}<span className="ms-1 text-ink-400">{totals.pricesIncludeTax ? t('tax.included') : t('tax.added')}</span></dt>
                     <dd>
                       <CurrencyDisplay amount={line.taxH} className="text-ink-700" />
                     </dd>

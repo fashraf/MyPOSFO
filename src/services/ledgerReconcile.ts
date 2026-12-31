@@ -62,11 +62,27 @@ async function state(): Promise<State> {
   return { entries: await ledgerService.everything(), sales, notes: creditNotes };
 }
 
-/** An entry really is this sale's: same net and VAT, posted within 15 minutes of the sale (or linked by the sale's id). */
+/** What an entry says was received, by account (cash 1000, card 1150, credit 1400). */
+const takenBy = (e: JournalEntry) => ['1000', '1150', '1400'].map((code) => sumOf(e, code, 'debitH')).join('/');
+/** What the sale says was received, the same way (cash is capped at the total: change is not revenue). */
+const paidBy = (sale: Sale) => {
+  const by = (m: string) => (sale.payments ?? []).filter((p) => p.method === m).reduce((n, p) => n + p.amountH, 0);
+  /* Exactly as a sale posts: cash capped at the total (change is not revenue), card, customer credit. */
+  return [Math.min(by('cash'), sale.totalH), by('card'), by('credit')].join('/');
+};
+const sameMoney = (e: JournalEntry, sale: Sale) => sumOf(e, '4100', 'creditH') === sale.subtotalH && sumOf(e, '2100', 'creditH') === sale.taxH;
+/** R3-01: the tender must agree too (a SAR 25 card sale is never another SAR 25 cash sale's entry). Old entries without
+    tender lines (all in one account) are compared on amount only. */
+const sameTender = (e: JournalEntry, sale: Sale) => takenBy(e) === paidBy(sale) || ['1000', '1150', '1400'].filter((c) => sumOf(e, c, 'debitH') > 0).length === 0;
+
+/** An entry really is this sale's: same net, VAT and tender, posted within 15 minutes of the sale (or linked by the sale's id). */
 const fits = (e: JournalEntry, sale: Sale) =>
   (e.sourceId != null && e.sourceId === sale.id) ||
-  (sumOf(e, '4100', 'creditH') === sale.subtotalH && sumOf(e, '2100', 'creditH') === sale.taxH &&
+  (sameMoney(e, sale) && sameTender(e, sale) &&
     Math.abs(new Date(e.postedAt).getTime() - new Date(sale.soldAt).getTime()) <= 15 * 60_000);
+/** Second pass: same net, VAT and tender on the same day, and the only candidate both ways (no guessing between two). */
+const fitsDay = (e: JournalEntry, sale: Sale) =>
+  sameMoney(e, sale) && sameTender(e, sale) && Math.abs(new Date(e.postedAt).getTime() - new Date(sale.soldAt).getTime()) <= 24 * 3600_000;
 
 /**
  * NQA-02: which sale each sale entry really belongs to. Before 2026-12-30 a temporary till number could equal a real
@@ -74,11 +90,14 @@ const fits = (e: JournalEntry, sale: Sale) =>
  * the sale it names only when it fits that sale; otherwise it is matched to the sale it does fit.
  */
 const ambiguous = new Map<string, string[]>();
+/** Entries placed by the same-day pass (their evidence says so). */
+const sameDay = new Set<string>();
 
 function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entry: JournalEntry; sale: Sale }[]; strays: JournalEntry[] } {
   const own = new Map<string, JournalEntry>();
   const loose: JournalEntry[] = [];
   ambiguous.clear();
+  sameDay.clear();
   const byNumber = new Map(s.sales.map((x) => [x.invoiceNumber, x]));
   const saleEntries = s.entries.filter((e) => e.kind === 'sale' && !e.reversesEntryId)
     .sort((a, b) => a.postedAt.localeCompare(b.postedAt));
@@ -103,9 +122,22 @@ function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entr
     placed.add(e.id); own.set(x.invoiceNumber, e);
     if (e.sourceReference !== x.invoiceNumber || e.sourceId !== x.id) moves.push({ entry: e, sale: x });
   }
+  /* R3-01 second pass: an entry still unplaced whose money and tender match exactly one unmatched sale that day, and that
+     sale matches no other unplaced entry, is that sale's (evidence says so; the owner still confirms). */
+  const left = loose.filter((e) => !placed.has(e.id) && !ambiguous.has(e.id));
+  const open = s.sales.filter((x) => !own.has(x.invoiceNumber));
+  for (const e of left) {
+    const cands = open.filter((x) => !own.has(x.invoiceNumber) && fitsDay(e, x));
+    if (cands.length !== 1) continue;
+    const x = cands[0];
+    if (left.filter((o) => !placed.has(o.id) && fitsDay(o, x)).length !== 1) continue;
+    placed.add(e.id); own.set(x.invoiceNumber, e); sameDay.add(e.id);
+    if (e.sourceReference !== x.invoiceNumber || e.sourceId !== x.id) moves.push({ entry: e, sale: x });
+  }
+  /* Every sale entry that still belongs to no document is reported (before, one naming no invoice was silently left out). */
   for (const e of loose) {
-    if (placed.has(e.id)) continue;
-    if (byNumber.has(e.sourceReference) || ambiguous.has(e.id)) strays.push(e);
+    /* Monthly history summaries (HIST-…) are not documents: they are never matched and never listed. */
+    if (!placed.has(e.id) && !/^HIST-/.test(e.sourceReference ?? '')) strays.push(e);
   }
   return { own, moves, strays };
 }
@@ -128,17 +160,26 @@ export async function planLedgerReconcile(): Promise<ReconcileItem[]> {
     const tenders = (sale.payments ?? []).map((p) => `${p.method} ${(p.amountH / 100).toFixed(2)}`).join(' + ');
     items.push({ kind: 'relink', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, entryId: entry.id,
       detail: `${entry.reference} (${entry.kind}, entry id ${entry.id}) now names ${entry.sourceReference}${entry.sourceId ? ` / id ${entry.sourceId}` : ' (no id)'} → invoice ${sale.invoiceNumber} / id ${sale.id}. `
-        + `Posted ${entry.postedAt.slice(0, 19)}Z, sold ${sale.soldAt.slice(0, 19)}Z (${gapS}s apart); amount ${(entryTotalH(entry) / 100).toFixed(2)} = invoice ${(sale.totalH / 100).toFixed(2)}; tenders ${tenders || '—'}.` });
+        + `Posted ${entry.postedAt.slice(0, 19)}Z, sold ${sale.soldAt.slice(0, 19)}Z (${gapS}s apart); amount ${(entryTotalH(entry) / 100).toFixed(2)} = invoice ${(sale.totalH / 100).toFixed(2)}; tenders ${tenders || '—'}.`
+        + (sameDay.has(entry.id) ? ' Matched on the same day by net, VAT and tender: the only candidate both ways.' : '') });
   }
   for (const entry of strays) {
     items.push({ kind: 'missing', document: entry.sourceReference, amountH: entryTotalH(entry), date: entry.postedAt,
+      entryId: entry.id,
       detail: ambiguous.has(entry.id)
-        ? `${entry.reference} fits invoices ${ambiguous.get(entry.id)!.join(' and ')} equally (same amount, same minute): review it by hand (nothing is changed)`
-        : `${entry.reference} names invoice ${entry.sourceReference} but its amounts or time do not match it: review it (nothing is changed)` });
+        ? `${entry.reference} (entry id ${entry.id}) fits invoices ${ambiguous.get(entry.id)!.join(' and ')} equally (same amount, tender and minute): review it by hand (nothing is changed)`
+        : `${entry.reference} (entry id ${entry.id}, posted ${entry.postedAt.slice(0, 19)}Z, net ${(sumOf(entry, '4100', 'creditH') / 100).toFixed(2)}, VAT ${(sumOf(entry, '2100', 'creditH') / 100).toFixed(2)}, taken ${takenBy(entry)}) names ${entry.sourceReference || '—'} and fits no single document: its revenue is in the ledger; review it (nothing is changed)` });
   }
   for (const sale of s.sales) {
     if (posted.has(sale.invoiceNumber) || sale.status === 'voided') continue;
-    items.push({ kind: 'missing', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, detail: 'No entry of its own (may be in a summary entry): reported, not posted' });
+    /* R3-01: say where this document's revenue most likely is, so it can be checked rather than taken on trust. */
+    const near = strays.filter((e) => sameMoney(e, sale))
+      .sort((a, b) => Math.abs(new Date(a.postedAt).getTime() - new Date(sale.soldAt).getTime()) - Math.abs(new Date(b.postedAt).getTime() - new Date(sale.soldAt).getTime()))[0];
+    const hint = near
+      ? ` Closest unmatched entry with the same net and VAT: ${near.reference} (entry id ${near.id}, names ${near.sourceReference || '—'}, posted ${near.postedAt.slice(0, 19)}Z, taken ${takenBy(near)} vs paid ${paidBy(sale)}).`
+      : ' No unmatched entry has the same net and VAT.';
+    items.push({ kind: 'missing', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt,
+      detail: `Invoice ${sale.invoiceNumber} / id ${sale.id}, sold ${sale.soldAt.slice(0, 19)}Z, net ${(sale.subtotalH / 100).toFixed(2)}, VAT ${(sale.taxH / 100).toFixed(2)}, paid ${paidBy(sale)}: no entry of its own.${hint} Reported, not posted (posting could count its revenue twice).` });
   }
   for (const sale of s.sales) {
     if (sale.status === 'voided' && posted.has(sale.invoiceNumber) && !voidEntry(s, sale.invoiceNumber)) {
@@ -214,4 +255,22 @@ export async function applyLedgerReconcile(actor: string): Promise<ReconcileItem
     }
   }
   return done;
+}
+
+/**
+ * R3-01: totals first. Sales revenue (4100) and VAT (2100) in the ledger against the documents (active sales, minus
+ * returns): when these agree, "no entry of its own" means the entry is there under another name, not that money is missing.
+ */
+export async function revenueCheck(): Promise<{ documentsNetH: number; ledgerNetH: number; documentsVatH: number; ledgerVatH: number }> {
+  const s = await state();
+  const active = s.sales.filter((x) => x.status !== 'voided');
+  const documentsNetH = active.reduce((n, x) => n + x.subtotalH, 0) - s.notes.reduce((n, x) => n + x.subtotalH, 0);
+  const documentsVatH = active.reduce((n, x) => n + x.taxH, 0) - s.notes.reduce((n, x) => n + x.taxH, 0);
+  const kinds = new Set(['sale', 'void', 'return']);
+  /* Only the period the documents on this device cover (the app keeps the recent ones), and only entries that belong to
+     a document — monthly summaries of older history are not documents and are left out on both sides. */
+  const from = active.reduce((m, x) => (x.soldAt < m ? x.soldAt : m), new Date().toISOString());
+  const rel = s.entries.filter((e) => kinds.has(e.kind) && e.postedAt >= from && !/^HIST-/.test(e.sourceReference ?? ''));
+  const net = (code: string) => rel.reduce((n, e) => n + sumOf(e, code, 'creditH') - sumOf(e, code, 'debitH'), 0);
+  return { documentsNetH, ledgerNetH: net('4100'), documentsVatH, ledgerVatH: net('2100') };
 }

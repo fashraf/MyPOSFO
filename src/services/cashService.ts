@@ -400,6 +400,7 @@ export const settlementService = {
     await ledgerService.post({
       kind: 'card_settlement',
       sourceReference: settlement.reference,
+      sourceId: settlement.id,
       description: 'Card settlement',
       postedAt: new Date(input.settledOn).toISOString(),
       actor: input.actor,

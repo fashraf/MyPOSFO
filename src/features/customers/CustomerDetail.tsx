@@ -15,6 +15,7 @@ import {
   Tooltip,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { LoyaltyPanel } from './LoyaltyPanel';
 import { formatDate, formatPercent, fromMinorUnits, toMinorUnits } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
 import { availableCreditH, creditUtilisation } from '@/types/sales';
@@ -179,6 +180,8 @@ export function CustomerDetail({
               {t('customers.summary.overLimitHelp')}
             </Alert>
           )}
+
+          <LoyaltyPanel customerId={customer.id} />
 
           {/* Statement */}
           <section className="space-y-2">

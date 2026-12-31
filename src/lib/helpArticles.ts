@@ -19,6 +19,8 @@ export interface HelpArticle {
   permission?: PermissionKey;
   /** NQA-21: true = food service only (kitchen, combo meals); false = everywhere else only; unset = everyone. */
   food?: boolean;
+  /** R3-04: the wording outside food service, for an article everyone sees that mentions the kitchen. */
+  nonFood?: { stepsEn: string[]; stepsAr: string[] };
 }
 
 export const HELP_ARTICLES: HelpArticle[] = [
@@ -33,6 +35,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     id: 'meal',
+    food: true,
     en: 'How do I turn a burger into a meal (combo)?',
     ar: 'كيف أحوّل البرجر إلى وجبة؟',
     keywords: 'combo meal upsell fries drink swap upsize large وجبة كومبو بطاطس مشروب تبديل كبير',
@@ -47,6 +50,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: 'cancel void delete order refund mistake إلغاء حذف طلب استرجاع خطأ',
     stepsEn: ['Open Sales and tap the order.', 'Press Cancel order (red, bottom right).', 'Pick the reason from the list. Choose "Other" only if none fits, and write a note.', 'Press Yes, cancel order. Stock goes back and the kitchen ticket disappears.'],
     stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط إلغاء الطلب (باللون الأحمر أسفل اليمين).', 'اختر السبب من القائمة. اختر "أخرى" فقط إذا لم يناسب أي سبب واكتب ملاحظة.', 'اضغط نعم، ألغِ الطلب. يعود المخزون وتختفي تذكرة المطبخ.'],
+    nonFood: {
+      stepsEn: ['Open Sales and tap the order.', 'Press Cancel order (red, bottom right).', 'Pick the reason from the list. Choose "Other" only if none fits, and write a note.', 'Press Yes, cancel order. A cancellation credit note is issued, stock goes back and commission on it is taken back.'],
+      stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط إلغاء الطلب (باللون الأحمر أسفل اليمين).', 'اختر السبب من القائمة. اختر "أخرى" فقط إذا لم يناسب أي سبب واكتب ملاحظة.', 'اضغط نعم، ألغِ الطلب. يصدر إشعار دائن بالإلغاء ويعود المخزون وتُسترد العمولة عليه.'],
+    },
     to: '/sales', permission: 'sales.view',
   },
   {
@@ -56,6 +63,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: 'edit change modify order add remove item تعديل تغيير طلب إضافة حذف',
     stepsEn: ['Open Sales and tap the order.', 'Press Edit order. (Not possible once the kitchen has started — cancel it instead.)', 'The till opens with the order. Add or remove items.', 'The button tells you exactly what to do: "Collect SAR X more" or "Give back SAR X".'],
     stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط تعديل الطلب. (غير ممكن بعد أن يبدأ المطبخ — ألغِه بدلًا من ذلك.)', 'تفتح نقطة البيع بالطلب. أضف أو احذف الأصناف.', 'يخبرك الزر بما يجب فعله: "تحصيل X ريال إضافية" أو "إرجاع X ريال".'],
+    nonFood: {
+      stepsEn: ['Open Sales and tap the order.', 'Press Edit order.', 'The till opens with the order. Add or remove items.', 'The button tells you exactly what to do: "Collect SAR X more" or "Give back SAR X".'],
+      stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط تعديل الطلب.', 'تفتح نقطة البيع بالطلب. أضف أو احذف الأصناف.', 'يخبرك الزر بما يجب فعله: "تحصيل X ريال إضافية" أو "إرجاع X ريال".'],
+    },
     to: '/sales', permission: 'sales.view',
   },
   {
@@ -65,6 +76,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: 'print receipt reprint gift kitchen ticket invoice a4 طباعة فاتورة إيصال هدية تذكرة مطبخ',
     stepsEn: ['Open Sales and tap the order.', 'Press Print.', 'Choose: Customer receipt, Gift receipt (no prices), Kitchen ticket or A4 invoice. The preview shows exactly what will print.', 'Choose how many copies and press Print.'],
     stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط طباعة.', 'اختر: فاتورة العميل، إيصال هدية (بدون أسعار)، تذكرة المطبخ أو فاتورة A4. المعاينة تُظهر ما سيُطبع بالضبط.', 'اختر عدد النسخ واضغط طباعة.'],
+    nonFood: {
+      stepsEn: ['Open Sales and tap the order.', 'Press Print.', 'Choose: Customer receipt, Gift receipt (no prices) or A4 invoice. The preview shows exactly what will print.', 'Choose how many copies and press Print.'],
+      stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط طباعة.', 'اختر: فاتورة العميل، إيصال هدية (بدون أسعار) أو فاتورة A4. المعاينة تُظهر ما سيُطبع بالضبط.', 'اختر عدد النسخ واضغط طباعة.'],
+    },
     to: '/sales', permission: 'sales.view',
   },
   {
@@ -72,8 +87,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     en: 'How do I return items and refund?',
     ar: 'كيف أسترجع أصنافًا وأعيد المبلغ؟',
     keywords: 'return refund exchange credit note مرتجع استرجاع إشعار دائن',
-    stepsEn: ['Open Sales and tap the order.', 'Press Return items.', 'Choose the items and how many came back.', 'Confirm. A credit note is issued and stock is returned.'],
-    stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط إرجاع أصناف.', 'اختر الأصناف والكمية المرتجعة.', 'أكّد. يصدر إشعار دائن ويعود المخزون.'],
+    stepsEn: ['Open Sales and tap the order.', 'Press Return items.', 'Choose the items and how many came back.', 'Confirm. A credit note (500001 onwards) is issued, stock is returned and commission on those items is taken back.', 'Returns and cancellations are both listed in Reports → Refunds, with their type.'],
+    stepsAr: ['افتح المبيعات واضغط على الطلب.', 'اضغط إرجاع أصناف.', 'اختر الأصناف والكمية المرتجعة.', 'أكّد. يصدر إشعار دائن (من 500001) ويعود المخزون وتُسترد العمولة على هذه الأصناف.', 'المرتجعات والإلغاءات مدرجة معًا في التقارير ← المرتجعات مع نوع كل منها.'],
     to: '/sales', permission: 'sales.return',
   },
   {
@@ -106,6 +121,24 @@ export const HELP_ARTICLES: HelpArticle[] = [
     to: '/catalog', permission: 'products.create',
   },
   {
+    id: 'bundle-split',
+    en: "How is a bundle's price split between its parts?",
+    ar: 'كيف يُوزَّع سعر الباقة على مكوناتها؟',
+    keywords: 'bundle package split share allocation commission price per part باقة توزيع حصة عمولة سعر المكون',
+    stepsEn: ['Open Products & Services, open the bundle and go to its contents.', 'Under Price per part, leave Proportional (each part gets a share in line with its own price) or type a fixed amount for each part. Fixed amounts must add up to the bundle price.', 'Each sale keeps the shares it was sold with: receipts, reports and commission use them, and the bundle is never counted twice.', 'The tax invoice keeps one line for the bundle at the bundle price, as the customer bought it.'],
+    stepsAr: ['افتح المنتجات والخدمات وافتح الباقة ثم محتوياتها.', 'تحت سعر كل مكوّن اترك "نسبي" (كل مكوّن يأخذ حصة حسب سعره) أو اكتب مبلغًا ثابتًا لكل مكوّن. يجب أن يساوي مجموع المبالغ سعر الباقة.', 'تحتفظ كل عملية بيع بالحصص التي بيعت بها: الإيصالات والتقارير والعمولة تستخدمها، ولا تُحسب الباقة مرتين.', 'الفاتورة الضريبية تبقي الباقة سطرًا واحدًا بسعرها كما اشتراها العميل.'],
+    to: '/catalog', permission: 'products.view',
+  },
+  {
+    id: 'refunds-report',
+    en: 'Where do I see refunds and cancellations?',
+    ar: 'أين أرى المرتجعات والإلغاءات؟',
+    keywords: 'refunds cancellations credit note report returned money مرتجعات إلغاء إشعار دائن تقرير',
+    stepsEn: ['Open Reports → Refunds.', 'Each row is a credit note: Return (items brought back) or Cancellation (the whole invoice cancelled), with the invoice it belongs to and how the money went back.', 'Filter by Type to see one kind. A cancelled invoice is already out of sales totals, so the branch report does not take it off twice.'],
+    stepsAr: ['افتح التقارير ← المرتجعات.', 'كل صف إشعار دائن: مرتجع (أصناف أعيدت) أو إلغاء (إلغاء الفاتورة كاملة)، مع الفاتورة التابعة لها وطريقة إعادة المبلغ.', 'صفِّ حسب النوع لرؤية نوع واحد. الفاتورة الملغاة خارج إجمالي المبيعات أصلًا، لذلك لا يخصمها تقرير الفرع مرتين.'],
+    to: '/reports', permission: 'reports.view',
+  },
+  {
     id: 'kitchen',
     food: true,
     en: 'How does the kitchen screen work?',
@@ -117,6 +150,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     id: 'collection',
+    food: true,
     en: 'How do I hand over or dispatch a finished order?',
     ar: 'كيف أسلّم أو أرسل طلبًا جاهزًا؟',
     keywords: 'collection pickup dispatch delivery driver hand over ready استلام تسليم توصيل سائق إرسال',
@@ -169,3 +203,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     stepsAr: ['اضغط العربية / English في الشريط العلوي.', 'يتغير النظام بالكامل بما في ذلك الفواتير.'],
   },
 ];
+
+/** R3-04: the articles for this business, in its wording — the one place the search (and the sanity run) read them. */
+export function helpFor(food: boolean): HelpArticle[] {
+  return HELP_ARTICLES.filter((a) => a.food === undefined || a.food === food)
+    .map((a) => (!food && a.nonFood ? { ...a, stepsEn: a.nonFood.stepsEn, stepsAr: a.nonFood.stepsAr } : a));
+}

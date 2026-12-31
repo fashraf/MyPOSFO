@@ -5,7 +5,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { useTranslation } from '@/i18n';
 import type { TranslationKey } from '@/i18n';
 import { formatDate } from '@/lib/format';
-import { applyLedgerReconcile, ledgerBackup, planLedgerReconcile, verifyLedger, type ReconcileItem } from '@/services/ledgerReconcile';
+import { applyLedgerReconcile, ledgerBackup, planLedgerReconcile, revenueCheck, verifyLedger, type ReconcileItem } from '@/services/ledgerReconcile';
 
 /**
  * Ledger → "Check against documents" (WEB-01, history): lists every sale, cancellation and return the ledger does not
@@ -28,12 +28,13 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
   const toast = useToast();
   const [plan, setPlan] = useState<ReconcileItem[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [totals, setTotals] = useState<Awaited<ReturnType<typeof revenueCheck>> | null>(null);
   const actionable = (plan ?? []).filter((item) => item.kind !== 'missing');
   const missing = (plan ?? []).filter((item) => item.kind === 'missing');
 
   async function check() {
     setBusy(true);
-    try { setPlan(await planLedgerReconcile()); } finally { setBusy(false); }
+    try { const [p, r] = await Promise.all([planLedgerReconcile(), revenueCheck()]); setTotals(r); setPlan(p); } finally { setBusy(false); }
   }
   async function post() {
     setBusy(true);
@@ -73,8 +74,21 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
             <Button variant="outline" onClick={() => setPlan(null)}>{t('common.cancel')}</Button>
             <Button onClick={post} loading={busy} data-testid="ledger-reconcile-confirm">{t('reconcile.confirm', { count: actionable.length })}</Button>
           </>
-        ) : <Button onClick={() => setPlan(null)}>{t('common.close')}</Button>}
+        ) : (
+          <>
+            {missing.length > 0 && <Button variant="outline" onClick={() => downloadPlan(plan)} data-testid="ledger-reconcile-export">{t('reconcile.exportPreview')}</Button>}
+            <Button onClick={() => setPlan(null)}>{t('common.close')}</Button>
+          </>
+        )}
       >
+        {/* R3-01: totals first — whether the ledger's sales revenue and VAT agree with the documents. */}
+        {plan && totals && (
+          <p className={`mb-3 text-sm ${totals.ledgerNetH === totals.documentsNetH && totals.ledgerVatH === totals.documentsVatH ? 'text-success-700' : 'text-danger-700'}`} data-testid="ledger-reconcile-totals">
+            {t(totals.ledgerNetH === totals.documentsNetH && totals.ledgerVatH === totals.documentsVatH ? 'reconcile.totalsMatch' : 'reconcile.totalsDiffer', {
+              ledger: (totals.ledgerNetH / 100).toFixed(2), docs: (totals.documentsNetH / 100).toFixed(2),
+              ledgerVat: (totals.ledgerVatH / 100).toFixed(2), docsVat: (totals.documentsVatH / 100).toFixed(2) })}
+          </p>
+        )}
         {plan && actionable.length === 0 && missing.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-success-700" data-testid="ledger-reconcile-clean"><CheckCircle2 className="h-5 w-5" /> {t('reconcile.clean')}</p>
         ) : plan && actionable.length === 0 ? (
@@ -128,7 +142,23 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
                 ))}
               </TableBody>
             </Table>
-            {missing.length > 0 && <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>}
+            {missing.length > 0 && (
+              <div className="space-y-1" data-testid="ledger-reconcile-review">
+                <p className="text-xs text-ink-500">{t('reconcile.missingNote', { count: missing.length })}</p>
+                <Table>
+                  <TableBody>
+                    {missing.map((item, i) => (
+                      <TableRow key={`m-${item.document}-${i}`}>
+                        <TableCell className="numeric">{item.document}</TableCell>
+                        <TableCell>{formatDate(item.date, { language })}</TableCell>
+                        <TableCell numeric><CurrencyDisplay amount={item.amountH} /></TableCell>
+                        <TableCell className="text-xs text-ink-500">{item.detail}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </div>
         ) : null}
       </Modal>
