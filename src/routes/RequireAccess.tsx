@@ -22,7 +22,7 @@ export function RequireAccess() {
   const location = useLocation();
   const { permissions, loading, user } = useSession();
 
-  if (loading && !user) return <LoadingState className="py-24" />;
+  if (loading && (!user || permissions.length === 0)) return <LoadingState className="py-24" />;
 
   const needed = accessFor(location.pathname);
   if (!needed || needed.some((key) => permissions.includes(key))) return <Outlet />;
@@ -53,7 +53,7 @@ export function HomeRedirect() {
      everyone to their profile page. */
   const [waited, setWaited] = useState(false);
   useEffect(() => { const h = window.setTimeout(() => setWaited(true), 3000); return () => window.clearTimeout(h); }, []);
-  if (loading && !user) return <LoadingState className="py-24" />;
+  if (loading && (!user || permissions.length === 0)) return <LoadingState className="py-24" />;
   if (session && permissions.length === 0 && !waited) return <LoadingState className="py-24" />;
 
   const landing = session?.landingPath;

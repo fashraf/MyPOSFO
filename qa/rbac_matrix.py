@@ -630,12 +630,13 @@ def main():
         key = key_for(row, by_label)
         on = cid.endswith("-ON")
         base = PREREQ.get(key, [])
-        m.set_qa_role(base + ([key] if on else []) if (base or on) else [FILLER])
+        filler = "zatca.view" if key == FILLER else FILLER  # never the grant under test
+        m.set_qa_role(base + ([key] if on else []) if (base or on) else [filler])
         be, be_txt, persisted = m.probe(key, m.tokens["qa"], "qa")
         wh, wtxt = web_obs("qa", key, reload=True)
         res, why = verdict(on, be, wh, be_txt, backend_expected(key, set(base + ([key] if on else [])), False) if not on else None)
         row.update({
-            "Configured grant observed": f"{'ON' if on else 'OFF'} (role {QA_ROLE} = {', '.join(base + ([key] if on else [])) or FILLER})",
+            "Configured grant observed": f"{'ON' if on else 'OFF'} (role {QA_ROLE} = {', '.join(base + ([key] if on else [])) or filler})",
             "Case prerequisite": "prerequisite grant: " + (", ".join(base) if base else "none") + "; same sign-in, live role edit",
             "Build / device": f"{a.build} · web {a.web} · API {a.api}",
             "Branch / activity / plan": f"branch {m.branch} · business day {m.session_id} · isolated QA tenant",
