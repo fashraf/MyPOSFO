@@ -2161,6 +2161,7 @@ export const ar: Dictionary = {
       grocery: 'بقالة',
       restaurant: 'مطعم',
       cafe: 'مقهى',
+      bakery: 'مخبز',
       barber: 'حلاقة',
       salon: 'صالون',
       laundry: 'مغسلة',

@@ -2170,6 +2170,7 @@ export const en = {
       grocery: 'Grocery',
       restaurant: 'Restaurant',
       cafe: 'Café',
+      bakery: 'Bakery',
       barber: 'Barber',
       salon: 'Salon',
       laundry: 'Laundry',

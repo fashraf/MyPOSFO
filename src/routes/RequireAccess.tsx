@@ -28,7 +28,7 @@ export function RequireAccess() {
   if (!needed || needed.some((key) => permissions.includes(key))) return <Outlet />;
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+    <div data-testid="route-forbidden" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
       <span className="grid h-12 w-12 place-items-center rounded-full border border-ink-200 bg-surface text-ink-500">
         <ShieldOff aria-hidden className="h-5 w-5" />
       </span>

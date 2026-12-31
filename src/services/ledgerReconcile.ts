@@ -187,7 +187,7 @@ export function planFrom(s: State): ReconcileItem[] {
     items.push({ kind: 'missing', document: entry.sourceReference, amountH: entryTotalH(entry), date: entry.postedAt,
       entryId: entry.id,
       detail: ambiguous.has(entry.id)
-        ? `${entry.reference} (entry id ${entry.id}) fits invoice${ambiguous.get(entry.id)!.length > 1 ? 's' : ''} ${ambiguous.get(entry.id)!.join(' and ')} as well as another candidate (same amount, tender and closeness): left for review (nothing is changed)`
+        ? `${entry.reference} (entry id ${entry.id}) fits invoice${ambiguous.get(entry.id)!.length > 1 ? 's' : ''} ${ambiguous.get(entry.id)!.join(' and ')} equally well as another candidate (same amount, tender and closeness): left for review (nothing is changed)`
         : `${entry.reference} (entry id ${entry.id}, posted ${entry.postedAt.slice(0, 19)}Z, net ${(sumOf(entry, '4100', 'creditH') / 100).toFixed(2)}, VAT ${(sumOf(entry, '2100', 'creditH') / 100).toFixed(2)}, taken ${takenBy(entry)}) names ${entry.sourceReference || '—'} and fits no single document: its revenue is in the ledger; review it (nothing is changed)` });
   }
   for (const sale of s.sales) {

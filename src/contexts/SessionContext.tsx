@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { branchService, roleService, safeCall, userService } from '@/services';
+import { liveServerPermissions } from '@/services/userService';
 import { setActiveBranchForStock } from '@/services/apiCatalogService';
 import { useDataVersion } from '@/services/dataVersion';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -147,13 +148,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [session?.tenantId],
   );
 
+  /* RBAC-01: with a server behind the app, the server's live list is the truth; re-read on load, every minute and
+     when the window comes back, so a revoked permission disappears from the screens too. */
+  const [serverPermissions, setServerPermissions] = useState<PermissionKey[] | null>(null);
+  useEffect(() => {
+    if (!sessionKey) { setServerPermissions(null); return; }
+    let alive = true;
+    const read = () => void liveServerPermissions().then((list) => { if (alive && list) setServerPermissions(list); });
+    read();
+    const timer = window.setInterval(read, 60_000);
+    window.addEventListener('focus', read);
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', read); };
+  }, [sessionKey, branchVersion]);
+
   const permissions = useMemo(
     () =>
-      user && role
-        ? effectivePermissions(user, role).filter((key) => !disabledModules.includes(key.split('.')[0]))
+      /* The server's list stands on its own: a role made or changed on another device (or only on the server) may not be
+         in this browser's copy yet, and must not leave the person with an empty menu. */
+      user && (serverPermissions || role)
+        ? (serverPermissions ?? effectivePermissions(user, role!)).filter((key) => !disabledModules.includes(key.split('.')[0]))
         : [],
-    [user, role, disabledModules],
+    [user, role, disabledModules, serverPermissions],
   );
+
+  /* Dev/test only: the RBAC matrix (qa/rbac_matrix.py) reads exactly what every screen's can() reads. */
+  useEffect(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined')
+      (window as unknown as Record<string, unknown>).__posSession = { permissions, roleId: role?.id ?? null, userId: user?.id ?? null, loading };
+  }, [permissions, role, user, loading]);
 
   const value = useMemo<SessionContextValue>(
     () => ({

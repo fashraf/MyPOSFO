@@ -263,6 +263,23 @@ async function saveRoleOnServer(id: string, input: RoleInput): Promise<void> {
   });
 }
 
+/**
+ * RBAC-01: what the server will actually let this person do, read fresh (role edits and revocations apply at once on
+ * the server, so the screens must follow the same list, not a copy of the role saved in the browser).
+ * Null in mock mode or when the server cannot be reached — then the local role decides, as before.
+ */
+export async function liveServerPermissions(): Promise<PermissionKey[] | null> {
+  if (!SERVER_CORE) return null;
+  try {
+    const me = await api.get<{ roleId: string; permissions: string[] }>('/api/auth/me');
+    if (me.roleId === 'rol_owner') return [...ALL_PERMISSIONS];
+    const known = new Set<string>(ALL_PERMISSIONS);
+    return (me.permissions ?? []).filter((key): key is PermissionKey => known.has(key));
+  } catch {
+    return null;
+  }
+}
+
 export const roleService = {
   async list(): Promise<Role[]> {
     await delay(160);
@@ -562,9 +579,22 @@ export const userService = {
 
     if (!USE_MOCKS) {
       const all = await userService.list();
-      const found = all.find((candidate) => candidate.id === id) ?? all[0];
-      if (!found) throw new HttpError({ status: 401, code: 'not_signed_in', message: 'No user is signed in.' });
-      return found;
+      const found = all.find((candidate) => candidate.id === id);
+      if (found) return found;
+      /* Someone added on the server (Ayn, another device) who is not in this browser's copy yet: never fall back to
+         another person (the first in the list could be the owner); use the server's own record of who signed in. */
+      if (SERVER_CORE) {
+        const me = await api.get<{ userId: string; username: string; nameAr: string; nameEn: string; roleId: string; branchIds: string[] }>('/api/auth/me');
+        const now = timestamp();
+        return {
+          id: String(me.userId), firstName: me.nameEn, lastName: '', nameAr: me.nameAr || me.nameEn, nameEn: me.nameEn || me.nameAr,
+          username: me.username, email: me.username.includes('@') ? me.username : '', phone: '', address: '', employeeId: '',
+          avatarUrl: null, roleId: me.roleId, defaultBranchId: me.branchIds?.[0] ?? null, branchIds: me.branchIds ?? [],
+          status: 'active', extraPermissions: [], deniedPermissions: [], lastActiveAt: null, accessExpiresAt: null,
+          ticketReference: null, createdAt: now, updatedAt: now,
+        } as User;
+      }
+      throw new HttpError({ status: 401, code: 'not_signed_in', message: 'No user is signed in.' });
     }
 
     await delay(80);
