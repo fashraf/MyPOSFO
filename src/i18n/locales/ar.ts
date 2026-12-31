@@ -551,6 +551,17 @@ export const ar: Dictionary = {
     },
   },
   pos: {
+    priceOverride: {
+      title: 'تغيير السعر',
+      hint: 'لهذه العملية فقط وقبل الدفع. سعر الكتالوج لا يتغير.',
+      catalog: 'سعر الكتالوج:',
+      newPrice: 'السعر الجديد (ريال كما يظهر في نقطة البيع)',
+      reason: 'السبب (مطلوب)',
+      needReason: 'اكتب سبب السعر الجديد.',
+      badPrice: 'أدخل سعرًا يساوي 0 أو أكثر.',
+      reset: 'استخدم سعر الكتالوج',
+      was: 'كان {price}',
+    },
     usbReady: 'طابعة USB جاهزة: {{name}}. تُطبع الإيصالات عليها ويُفتح درج النقد من خلالها.',
     drawer: {
       open: 'فتح درج النقد',
@@ -1018,6 +1029,17 @@ export const ar: Dictionary = {
     settings: 'الإعدادات',
   },
   actions: {
+    open_drawer: 'فتح درج النقد',
+    credit: 'البيع الآجل والتحصيل',
+    approve: 'الموافقة على الخصومات',
+    pay: 'الدفع للموردين',
+    commission: 'عرض العمولات',
+    commission_rules: 'قواعد العمولة',
+    payroll: 'الرواتب',
+    discover: 'البحث عن الأجهزة',
+    assign_branches: 'تعيين الفروع',
+    override: 'صلاحيات فردية',
+    activate: 'تفعيل / إيقاف',
     open: 'فتح اليوم',
     close: 'إغلاق اليوم',
     reconcile: 'الجرد والمطابقة',
@@ -1463,6 +1485,10 @@ export const ar: Dictionary = {
       wrong_day: 'غير متاح اليوم',
     },
     approval: {
+      manager: 'المدير (اسم المستخدم أو البريد أو الجوال)',
+      passkey: "رمز دخول المدير أو كلمة مروره",
+      managerHint: 'يدخل المدير بياناته هنا. لا يمكنك الموافقة على خصمك بنفسك.',
+      needManager: "أدخل بيانات المدير ورمز دخوله.",
       required: 'يلزم تفويض',
       explain: 'هذا الخصم يحتاج موافقة مدير قبل إتمام الفاتورة.',
       request: 'طلب الموافقة',
@@ -5088,16 +5114,74 @@ export const ar: Dictionary = {
   /** Business vocabulary outside food service (salon, retail, laundry…): the I18nProvider reads these instead of
    *  the same key at the top level, so meal/kitchen words never reach a business without a kitchen. */
   nonFood: {
+    orders: {
+      billHelp: {
+        on_completion: "تُطبع الفاتورة عند وضع الطلب كمكتمل.",
+        on_payment: "تُطبع الفاتورة فور تسجيل الطلب ودفعه.",
+      },
+      noneForType: "نوع نشاطك يبيع عند الكاشير: لا توجد أنواع طلبات.",
+      title: "أنواع الطلبات",
+    },
+    help: {
+      pages: {
+        catalog: {
+          t2: "أضف خيارات (الحجم، الإضافات) لأي صنف.",
+          purpose: "كتالوجك: الأصناف والفئات والخيارات والباقات.",
+        },
+        pos: {
+          purpose: "استقبل الطلبات والمدفوعات.",
+        },
+      },
+      tour: {
+        steps: {
+          team: {
+            p1: "أدوار جاهزة: مالك، مدير، كاشير…",
+          },
+          stock: {
+            p1: "الأصناف والخيارات والباقات",
+            body: "أنشئ كتالوجك مرة واحدة. كل بيع يخصم منتجاته من مخزون الفرع الصحيح.",
+          },
+          kitchen: {
+            p1: "كل طلب بوقته والموظف",
+            body: "يُسجَّل كل طلب مدفوع فورًا، مع من قدّم الخدمة وطريقة الدفع.",
+            title: "الطلبات بتناغم",
+          },
+          sell: {
+            body: "نقطة البيع تستقبل الطلبات وتقسّم الفواتير وتقبل كل طرق الدفع.",
+          },
+          welcome: {
+            body: "أكثر من نقطة بيع: الطلبات والمواعيد والمخزون والفريق والمالية وزاتكا في مكان واحد. إليك جولة في دقيقة.",
+          },
+        },
+      },
+      groups: {
+        kitchen: "الطلبات والخدمات اللوجستية",
+      },
+    },
     rs: {
+      effects: {
+        close: {
+          pending: "يُغلق مع {n} طلب مفتوح، ويُسجَّل سبب التجاوز.",
+        },
+      },
       fields: { pendingOrders: 'طلبات مفتوحة' },
       close: {
+        block: {
+          pending: "{n} طلب ما زال مفتوحًا",
+        },
         pendingTitle: '{n} طلب لا يزال مفتوحًا',
         openKitchen: 'افتح لوحة الطلبات',
       },
       reasons: { pending: { kitchen_will_finish: 'سيتم إنهاؤها' } },
     },
-    settings: { tabs: { orders: 'الطلبات' } },
+    settings: {
+      changes: {
+        route_none: "لن تُرسل طلبات {type} إلى أي شاشة.",
+        route_collection: "ستنتظر طلبات {type} في الاستلام كجاهزة.",
+        route_kitchen: "ستذهب طلبات {type} إلى شاشة الطلبات.",
+      }, tabs: { orders: 'الطلبات' } },
     posCombo: {
+      addAlone: "أضف بدون باقة",
       ribbonMeal: 'باقة — اضغط للاختيار',
       addMeal: 'أضف الباقة',
       makeItAMeal: 'ترقية إلى باقة؟',
@@ -5107,10 +5191,13 @@ export const ar: Dictionary = {
         combos: 'الباقات',
       },
       form: {
+        printGroupHelp: "أين تُطبع تذكرة هذا الصنف — مثل محطة عمل أو التغليف. اتركه فارغًا ليظهر في فاتورة العميل فقط.",
         requiresPreparationHint: 'يظهر هذا الصنف على شاشة التجهيز عند بيعه.',
       },
     },
     catalogImport: {
+      customiseHint: "أضف صورًا أو خيارات أو إضافات لأي صنف:",
+      sendToKitchen: "المنتجات تُجهَّز عند الطلب (اعرضها على شاشة الطلبات)",
       flag: {
         combo: 'قد تكون باقة',
       },
@@ -5172,6 +5259,8 @@ export const ar: Dictionary = {
       },
     },
     combo2: {
+      needExtra: "اختر صنفًا لكل إضافة، أو احذف السطر الفارغ.",
+      subtitle: "اختر ما تأتي به الباقة، ثم ما يمكن للعميل تغييره.",
       addFirst: 'أضف أول عنصر في الباقة',
       newTitle: 'أضف عنصرًا إلى الباقة',
       partName: 'أي جزء من الباقة؟',

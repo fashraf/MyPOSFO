@@ -46,6 +46,8 @@ export interface SaleLine {
   components?: SaleLineComponent[];
   /** Tax rate for this line; the default rate when absent. */
   taxRateId?: string | null;
+  /** POS-01: the price was changed at the till (before payment): the catalog price, the reason and who changed it. */
+  priceOverride?: { originalH: number; reason: string; by: string; at: string };
 }
 
 /** One item inside a combo line. Quantities are per one combo. */
@@ -91,6 +93,10 @@ export interface SalePayment {
 }
 
 export interface Sale extends Timestamped {
+  /** DIS-01: the discount rule used, and the manager approval (when the rule needed one). */
+  discountId?: string | null;
+  discountApprovalToken?: string | null;
+  discountApproval?: { approverId: string | null; approverName: string | null; amountH: number; at: string } | null;
   /** K-04: loyalty points this sale earned (fixed at sale time; taken back by a cancellation or a return). */
   loyaltyPoints?: number;
   /** Taken with no connection: kept on this device and sent when the server answers (it then gets its real numbers). */

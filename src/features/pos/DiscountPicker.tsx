@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   CurrencyDisplay,
+  Input,
   Modal,
   Textarea,
   Tooltip,
@@ -21,7 +22,8 @@ export interface DiscountPickerProps {
   selectedId: string | null;
   onSelect: (discountId: string | null) => void;
   approval: DiscountApproval;
-  onRequestApproval: (reason: string) => void;
+  /** DIS-01: the manager signs off with their own passkey (or password); resolves true when approved. */
+  onRequestApproval: (reason: string, identifier: string, secret: string) => Promise<boolean>;
   amountH: number;
   capped: boolean;
   disabled?: boolean;
@@ -54,6 +56,9 @@ export function DiscountPicker({
   const [requesting, setRequesting] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [manager, setManager] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
@@ -65,14 +70,22 @@ export function DiscountPicker({
       ? `${storedToPercent(entry.discount.value)}%`
       : null;
 
-  function submitApproval() {
+  async function submitApproval() {
     if (!reason.trim()) {
       setReasonError(t('posDiscount.approval.needReason'));
       return;
     }
-    onRequestApproval(reason);
+    if (!manager.trim() || !secret.trim()) {
+      setReasonError(t('posDiscount.approval.needManager'));
+      return;
+    }
+    setBusy(true);
+    const ok = await onRequestApproval(reason, manager, secret).finally(() => setBusy(false));
+    setSecret('');
+    if (!ok) return;
     setRequesting(false);
     setReason('');
+    setManager('');
     setReasonError(null);
   }
 
@@ -268,7 +281,7 @@ export function DiscountPicker({
             <Button variant="outline" onClick={() => setRequesting(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={submitApproval}>{t('posDiscount.approval.request')}</Button>
+            <Button onClick={() => void submitApproval()} loading={busy} data-testid="approval-submit">{t('posDiscount.approval.request')}</Button>
           </>
         }
       >
@@ -297,6 +310,18 @@ export function DiscountPicker({
             />
             {reasonError && <p className="text-xs text-danger-600">{reasonError}</p>}
           </div>
+          {/* The manager signs off here with their own details: the cashier cannot approve themselves. */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-ink-700" htmlFor="approval-manager">{t('posDiscount.approval.manager')}</label>
+              <Input id="approval-manager" value={manager} autoComplete="off" onChange={(e) => { setManager(e.target.value); setReasonError(null); }} data-testid="approval-manager" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-ink-700" htmlFor="approval-secret">{t('posDiscount.approval.passkey')}</label>
+              <Input id="approval-secret" type="password" value={secret} autoComplete="off" onChange={(e) => { setSecret(e.target.value); setReasonError(null); }} data-testid="approval-secret" />
+            </div>
+          </div>
+          <p className="text-xs text-ink-500">{t('posDiscount.approval.managerHint')}</p>
         </div>
       </Modal>
     </div>

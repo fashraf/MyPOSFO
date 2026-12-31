@@ -237,6 +237,10 @@ export type ApprovalState = 'not_required' | 'pending' | 'approved' | 'rejected'
 export interface DiscountApproval {
   state: ApprovalState;
   approverName: string | null;
+  /** DIS-01: the server's proof that a manager approved this rule and amount (sent with the sale). */
+  token?: string | null;
+  /** The amount the manager approved; a larger discount needs approving again. */
+  amountH?: number;
   reason: string;
   requestedAt: string | null;
   decidedAt: string | null;

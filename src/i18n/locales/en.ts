@@ -552,6 +552,17 @@ export const en = {
     },
   },
   pos: {
+    priceOverride: {
+      title: 'Change price',
+      hint: 'For this sale only, before payment. The catalog price does not change.',
+      catalog: 'Catalog price:',
+      newPrice: 'New price (SAR, as shown on the till)',
+      reason: 'Reason (required)',
+      needReason: 'Give a reason for the new price.',
+      badPrice: 'Enter a price of 0 or more.',
+      reset: 'Use catalog price',
+      was: 'was {price}',
+    },
     usbReady: 'USB printer ready: {{name}}. Receipts print on it and the cash drawer opens through it.',
     drawer: {
       open: 'Open cash drawer',
@@ -1022,6 +1033,17 @@ export const en = {
     settings: 'Settings',
   },
   actions: {
+    open_drawer: 'Open cash drawer',
+    credit: 'Sell on account & collect',
+    approve: 'Approve discounts',
+    pay: 'Pay vendors',
+    commission: 'View commission',
+    commission_rules: 'Commission rules',
+    payroll: 'Payroll',
+    discover: 'Find devices',
+    assign_branches: 'Assign branches',
+    override: 'Per-person grants',
+    activate: 'Activate / deactivate',
     open: 'Open the day',
     close: 'Close the day',
     reconcile: 'Count & reconcile',
@@ -1471,6 +1493,10 @@ export const en = {
       wrong_day: 'Not available today',
     },
     approval: {
+      manager: 'Manager (username, email or mobile)',
+      passkey: "Manager's passkey or password",
+      managerHint: 'The manager enters their own details here. You cannot approve your own discount.',
+      needManager: "Enter the manager's details and passkey.",
       required: 'Authorization required',
       explain: 'This discount needs manager approval before the sale can complete.',
       request: 'Request approval',
@@ -5119,16 +5145,74 @@ export const en = {
   /** Business vocabulary outside food service (salon, retail, laundry…): the I18nProvider reads these instead of
    *  the same key at the top level, so meal/kitchen words never reach a business without a kitchen. */
   nonFood: {
+    orders: {
+      billHelp: {
+        on_completion: "the bill prints when the order is marked done.",
+        on_payment: "the bill prints as soon as the order is placed and paid.",
+      },
+      noneForType: "Your kind of business sells at the counter: there are no order types.",
+      title: "Order types",
+    },
+    help: {
+      pages: {
+        catalog: {
+          t2: "Add options (size, extras) to any item.",
+          purpose: "Your catalogue: items, categories, options and bundles.",
+        },
+        pos: {
+          purpose: "Take orders and payments.",
+        },
+      },
+      tour: {
+        steps: {
+          team: {
+            p1: "Ready roles: owner, manager, cashier…",
+          },
+          stock: {
+            p1: "Items, options and bundles",
+            body: "Build your catalogue once. Each sale takes its products out of stock in the right branch.",
+          },
+          kitchen: {
+            p1: "Each order with its time and staff",
+            body: "Every paid order is recorded at once, with who served it and how it was paid.",
+            title: "Orders, in step",
+          },
+          sell: {
+            body: "The Point of Sale takes orders, splits bills and accepts every payment type.",
+          },
+          welcome: {
+            body: "More than a POS: orders, appointments, stock, team, finance and ZATCA in one place. Here is a one-minute tour.",
+          },
+        },
+      },
+      groups: {
+        kitchen: "Orders & logistics",
+      },
+    },
     rs: {
+      effects: {
+        close: {
+          pending: "{n} open order(s) are closed over, with your override reason on record.",
+        },
+      },
       fields: { pendingOrders: 'Still open' },
       close: {
+        block: {
+          pending: "{n} order(s) are still open",
+        },
         pendingTitle: '{n} order(s) are still open',
         openKitchen: 'Open the orders board',
       },
       reasons: { pending: { kitchen_will_finish: 'They will be finished' } },
     },
-    settings: { tabs: { orders: 'Orders' } },
+    settings: {
+      changes: {
+        route_none: "{type} orders will not be sent to any screen.",
+        route_collection: "{type} orders will wait on Collection as ready.",
+        route_kitchen: "{type} orders will go to the order screen.",
+      }, tabs: { orders: 'Orders' } },
     posCombo: {
+      addAlone: "Add without a bundle",
       ribbonMeal: 'Bundle — tap to choose',
       addMeal: 'Add bundle',
       makeItAMeal: 'Upgrade to a bundle?',
@@ -5138,10 +5222,13 @@ export const en = {
         combos: 'Bundles',
       },
       form: {
+        printGroupHelp: "Where this item's ticket prints — e.g. a work station or packing. Leave empty and it appears on the customer bill only.",
         requiresPreparationHint: 'Shows this item on the preparation screen when sold.',
       },
     },
     catalogImport: {
+      customiseHint: "Add photos, options or extras to any item:",
+      sendToKitchen: "Products are prepared to order (show them on the order screen)",
       flag: {
         combo: 'Maybe a bundle',
       },
@@ -5203,6 +5290,8 @@ export const en = {
       },
     },
     combo2: {
+      needExtra: "choose an item for every extra, or remove the empty line.",
+      subtitle: "Choose what the bundle comes with, then what the customer can change.",
       addFirst: 'Add the first item of the bundle',
       newTitle: 'Add an item to the bundle',
       partName: 'Which part of the bundle?',

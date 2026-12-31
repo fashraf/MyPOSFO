@@ -11,7 +11,7 @@ import type {
   User,
   UserInput,
 } from '@/types/permissions';
-import { EXTERNAL_FORBIDDEN } from '@/types/permissions';
+import { ALL_PERMISSIONS, EXTERNAL_FORBIDDEN } from '@/types/permissions';
 import { HttpError } from './http';
 import { seedFor } from './mock/seed';
 import { currentTenantId, registerSlice } from './mock/db';
@@ -229,9 +229,45 @@ function toBranch(row: Record<string, unknown>): Branch {
   } as Branch;
 }
 
+/* ---------------------------------------------------------------- RBAC-01: roles on the server
+ * Hybrid: the server's roles are the truth — they are what every permission check uses. The Roles page reads them
+ * (so the screen shows exactly what is enforced) and saves to them first; only then is the copy here updated. Before,
+ * a role edited here never reached the server once a user had been saved with it. */
+interface ServerRole { id: string; nameAr: string; nameEn: string; descriptionEn?: string | null; builtIn: boolean; external: boolean; owner: boolean; permissions: string[] }
+async function serverRoles(): Promise<ServerRole[] | null> {
+  if (!SERVER_CORE) return null;
+  const r = await api.get<{ roles: ServerRole[] }>('/api/access/roles');
+  return r.roles;
+}
+function mergeServerRoles(list: ServerRole[]): void {
+  const now = timestamp();
+  const known = new Set(ALL_PERMISSIONS as string[]);
+  /* Roles made here that the server has not seen yet stay listed (they reach it when saved or first given to someone). */
+  const localOnly = roles.filter((r) => !list.some((sr) => sr.id === r.id));
+  roles = [...localOnly, ...list.map((sr) => {
+    const local = roles.find((r) => r.id === sr.id);
+    const kind = sr.owner ? 'owner' : local?.kind ?? (sr.builtIn ? 'manager' : 'custom');
+    return {
+      ...(local ?? { status: 'active' as const, createdAt: now }),
+      id: sr.id, kind, nameAr: sr.nameAr, nameEn: sr.nameEn, description: local?.description ?? sr.descriptionEn ?? '',
+      permissions: (sr.owner ? ALL_PERMISSIONS : sr.permissions.filter((k) => known.has(k))) as PermissionKey[],
+      builtIn: sr.builtIn, external: sr.external, updatedAt: local?.updatedAt ?? now,
+    } as Role;
+  })];
+}
+async function saveRoleOnServer(id: string, input: RoleInput): Promise<void> {
+  if (!SERVER_CORE) return;
+  await api.put(`/api/access/roles/${encodeURIComponent(id)}`, {
+    nameAr: input.nameAr.trim(), nameEn: input.nameEn.trim(), descriptionEn: input.description.trim(), descriptionAr: input.description.trim(),
+    permissions: input.permissions,
+  });
+}
+
 export const roleService = {
   async list(): Promise<Role[]> {
     await delay(160);
+    const fromServer = await serverRoles().catch(() => null);
+    if (fromServer) mergeServerRoles(fromServer);
     return compareBy(roles, 'nameEn', 'asc');
   },
 
@@ -259,8 +295,10 @@ export const roleService = {
     rejectForbiddenExternal(input.permissions, input.external);
 
     const now = timestamp();
+    const newId = nextId('rol');
+    await saveRoleOnServer(newId, input);
     const created: Role = {
-      id: nextId('rol'),
+      id: newId,
       kind: 'custom',
       nameAr: input.nameAr.trim(),
       nameEn: input.nameEn.trim(),
@@ -300,6 +338,7 @@ export const roleService = {
     }
 
     rejectForbiddenExternal(input.permissions, existing.external);
+    await saveRoleOnServer(id, input);
 
     const updated: Role = {
       ...existing,
@@ -339,6 +378,7 @@ export const roleService = {
       });
     }
 
+    if (SERVER_CORE) await api.delete(`/api/access/roles/${encodeURIComponent(id)}`);
     roles = roles.filter((role) => role.id !== id);
   },
 
