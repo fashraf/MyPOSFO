@@ -1,4 +1,6 @@
 import { itemsBeforeDiscountH } from './cartTotals';
+import { useSession } from '@/contexts/SessionContext';
+import { PriceOverrideButton } from './PriceOverride';
 import { Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { Button, CurrencyDisplay } from '@/components/ui';
 import { DiscountPicker } from './DiscountPicker';
@@ -18,7 +20,7 @@ export interface CartPanelProps {
   selectedDiscountId: string | null;
   onSelectDiscount: (discountId: string | null) => void;
   discountApproval: DiscountApproval;
-  onRequestApproval: (reason: string) => void;
+  onRequestApproval: (reason: string, identifier: string, secret: string) => Promise<boolean>;
   discountCapped: boolean;
   /** True when an approval is outstanding, so checkout must wait. */
   checkoutBlocked: boolean;
@@ -40,6 +42,9 @@ export function CartPanel({
 }: CartPanelProps) {
   const { t } = useTranslation();
   const { language } = useI18n();
+  const { can, user } = useSession();
+  const canOverride = can('pos.override_price');
+  const actor = user?.nameEn ?? user?.username ?? '';
 
   const nameOf = <T extends { nameAr: string; nameEn: string }>(record: T) =>
     language === 'ar' ? record.nameAr : record.nameEn;
@@ -113,8 +118,17 @@ export function CartPanel({
                       ))}
                     </ul>
                   )}
-                  <p className="numeric text-2xs leading-tight text-ink-400">
+                  <p className="numeric flex items-center text-2xs leading-tight text-ink-400">
                     {formatCurrency(line.unitPriceH, { language })}
+                    {line.priceOverride && (
+                      <span className="ms-1 text-warning-700" data-testid={`price-overridden-${line.itemId}`}>
+                        ({t('pos.priceOverride.was', { price: formatCurrency(line.priceOverride.originalH, { language }) })})
+                      </span>
+                    )}
+                    {/* POS-01: only with "Override price"; hidden otherwise (the server refuses it anyway). */}
+                    {canOverride && !line.components?.length && (
+                      <PriceOverrideButton line={line} onSave={(price, reason) => cart.setPrice(line.id, price, reason, actor)} />
+                    )}
                   </p>
                 </div>
 

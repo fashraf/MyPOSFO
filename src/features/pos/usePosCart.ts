@@ -31,6 +31,8 @@ export type CartAction =
   | { type: 'decrement'; lineId: string }
   | { type: 'remove'; lineId: string }
   | { type: 'setLineDiscount'; lineId: string; discountH: number }
+  /* POS-01: the line's price changed at the till (before payment); null puts the catalog price back. */
+  | { type: 'setPrice'; lineId: string; unitPriceH: number | null; reason: string; by: string }
   | { type: 'setDiscount'; discountH: number; discountId: string | null }
   | { type: 'setCustomer'; customerId: string | null }
   | { type: 'clear' };
@@ -146,6 +148,22 @@ function reducer(state: CartState, action: CartAction): CartState {
         ),
       };
 
+    case 'setPrice':
+      return {
+        ...state,
+        lines: state.lines.map((line) => {
+          if (line.id !== action.lineId) return line;
+          const originalH = line.priceOverride?.originalH ?? line.unitPriceH;
+          if (action.unitPriceH === null || action.unitPriceH === originalH) {
+            const { priceOverride: _drop, ...rest } = line;
+            void _drop;
+            return { ...rest, unitPriceH: originalH };
+          }
+          return { ...line, unitPriceH: Math.max(0, Math.round(action.unitPriceH)),
+            priceOverride: { originalH, reason: action.reason.trim(), by: action.by, at: new Date().toISOString() } };
+        }),
+      };
+
     case 'setDiscount':
       return {
         ...state,
@@ -255,6 +273,10 @@ export function usePosCart(options: { draftKey?: string; stock?: CartStockGuard 
     },
     [roomFor],
   );
+  const setPrice = useCallback(
+    (lineId: string, unitPriceH: number | null, reason: string, by: string) => dispatch({ type: 'setPrice', lineId, unitPriceH, reason, by }),
+    [],
+  );
   const setDiscount = useCallback(
     (discountH: number, discountId: string | null) =>
       dispatch({ type: 'setDiscount', discountH, discountId }),
@@ -284,6 +306,7 @@ export function usePosCart(options: { draftKey?: string; stock?: CartStockGuard 
     decrement,
     remove,
     setQuantity,
+    setPrice,
     setDiscount,
     setCustomer,
     clear,

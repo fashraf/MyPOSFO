@@ -112,7 +112,20 @@ export type PermissionKey =
   | 'restaurant.session.view_history'
   | 'restaurant.session.view_reports'
   | 'restaurant.cash_movement.create'
-  | 'restaurant.cash_movement.view';
+  | 'restaurant.cash_movement.view'
+  /* RBAC-01: enforced by the server but, before, not grantable on the Roles page. */
+  | 'pos.open_drawer'
+  | 'customers.credit'
+  | 'discounts.approve'
+  | 'vendors.pay'
+  | 'finance.commission'
+  | 'finance.commission_rules'
+  | 'finance.payroll'
+  | 'devices.discover'
+  | 'users.assign_branches'
+  | 'users.override'
+  | 'users.delete'
+  | 'catalog.activate';
 
 /** Data a permission exposes. Used to keep external accounts away from it. */
 export type Sensitivity = 'financial' | 'personal' | null;
@@ -157,7 +170,18 @@ export type PermissionAction =
   | 'custom_manage'
   | 'schedule'
   | 'history'
-  | 'audit';
+  | 'audit'
+  | 'open_drawer'
+  | 'credit'
+  | 'approve'
+  | 'pay'
+  | 'commission'
+  | 'commission_rules'
+  | 'payroll'
+  | 'discover'
+  | 'assign_branches'
+  | 'override'
+  | 'activate';
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -176,6 +200,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'pos.override_price', module: 'pos', action: 'override_price', sensitivity: 'financial' },
   { key: 'pos.void_sale', module: 'pos', action: 'void_sale', sensitivity: 'financial' },
   { key: 'pos.return_sale', module: 'pos', action: 'return_sale', sensitivity: 'financial' },
+  { key: 'pos.open_drawer', module: 'pos', action: 'open_drawer', sensitivity: 'financial' },
 
   { key: 'sales.view', module: 'sales', action: 'view', sensitivity: 'financial' },
   { key: 'sales.view_details', module: 'sales', action: 'view_details', sensitivity: 'financial' },
@@ -187,6 +212,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'products.create', module: 'products', action: 'create', sensitivity: null },
   { key: 'products.edit', module: 'products', action: 'edit', sensitivity: null },
   { key: 'products.delete', module: 'products', action: 'delete', sensitivity: null },
+  { key: 'catalog.activate', module: 'products', action: 'activate', sensitivity: null },
 
   { key: 'inventory.view', module: 'inventory', action: 'view', sensitivity: null },
   { key: 'inventory.adjust', module: 'inventory', action: 'adjust', sensitivity: null },
@@ -202,11 +228,13 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'vendors.create', module: 'vendors', action: 'create', sensitivity: null },
   { key: 'vendors.edit', module: 'vendors', action: 'edit', sensitivity: null },
   { key: 'vendors.delete', module: 'vendors', action: 'delete', sensitivity: null },
+  { key: 'vendors.pay', module: 'vendors', action: 'pay', sensitivity: 'financial' },
 
   { key: 'customers.view', module: 'customers', action: 'view', sensitivity: 'personal' },
   { key: 'customers.create', module: 'customers', action: 'create', sensitivity: 'personal' },
   { key: 'customers.edit', module: 'customers', action: 'edit', sensitivity: 'personal' },
   { key: 'customers.delete', module: 'customers', action: 'delete', sensitivity: 'personal' },
+  { key: 'customers.credit', module: 'customers', action: 'credit', sensitivity: 'financial' },
 
   { key: 'branches.view', module: 'branches', action: 'view', sensitivity: null },
   { key: 'branches.create', module: 'branches', action: 'create', sensitivity: null },
@@ -216,11 +244,15 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'discounts.create', module: 'discounts', action: 'create', sensitivity: 'financial' },
   { key: 'discounts.edit', module: 'discounts', action: 'edit', sensitivity: 'financial' },
   { key: 'discounts.delete', module: 'discounts', action: 'delete', sensitivity: 'financial' },
+  { key: 'discounts.approve', module: 'discounts', action: 'approve', sensitivity: 'financial' },
 
   { key: 'users.view', module: 'users', action: 'view', sensitivity: null },
   { key: 'users.create', module: 'users', action: 'create', sensitivity: null },
   { key: 'users.edit', module: 'users', action: 'edit', sensitivity: null },
   { key: 'users.disable', module: 'users', action: 'disable', sensitivity: null },
+  { key: 'users.delete', module: 'users', action: 'delete', sensitivity: null },
+  { key: 'users.assign_branches', module: 'users', action: 'assign_branches', sensitivity: null },
+  { key: 'users.override', module: 'users', action: 'override', sensitivity: null },
 
   { key: 'roles.view', module: 'roles', action: 'view', sensitivity: null },
   { key: 'roles.create', module: 'roles', action: 'create', sensitivity: null },
@@ -237,6 +269,9 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'finance.expenses', module: 'finance', action: 'expenses', sensitivity: 'financial' },
   { key: 'finance.ledger', module: 'finance', action: 'ledger', sensitivity: 'financial' },
   { key: 'finance.reverse', module: 'finance', action: 'reverse', sensitivity: 'financial' },
+  { key: 'finance.commission', module: 'finance', action: 'commission', sensitivity: 'financial' },
+  { key: 'finance.commission_rules', module: 'finance', action: 'commission_rules', sensitivity: 'financial' },
+  { key: 'finance.payroll', module: 'finance', action: 'payroll', sensitivity: 'financial' },
 
   { key: 'reports.view', module: 'reports', action: 'view', sensitivity: 'financial' },
   { key: 'reports.export', module: 'reports', action: 'export', sensitivity: 'financial' },
@@ -251,6 +286,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'devices.view', module: 'devices', action: 'view', sensitivity: null },
   { key: 'devices.manage', module: 'devices', action: 'manage', sensitivity: null },
   { key: 'devices.command', module: 'devices', action: 'command', sensitivity: null },
+  { key: 'devices.discover', module: 'devices', action: 'discover', sensitivity: null },
   { key: 'audit.view', module: 'audit', action: 'view', sensitivity: 'personal' },
   { key: 'audit.performance', module: 'audit', action: 'performance', sensitivity: null },
   { key: 'settings.view', module: 'settings', action: 'view', sensitivity: null },
@@ -307,6 +343,9 @@ export const MODULE_ORDER: PermissionModule[] = [
   'shifts',
   'restaurant',
   'zatca',
+  /* RBAC-01: these two were granted and counted but never shown, so the editor showed 76 of 81. */
+  'devices',
+  'audit',
   'settings',
 ];
 

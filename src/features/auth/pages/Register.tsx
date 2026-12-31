@@ -28,6 +28,7 @@ const BUSINESS_TYPES = [
   'grocery',
   'restaurant',
   'cafe',
+  'bakery',
   'barber',
   'salon',
   'laundry',

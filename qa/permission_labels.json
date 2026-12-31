@@ -1,0 +1,653 @@
+[
+{
+"key": "dashboard.view",
+"module": "dashboard",
+"action": "view",
+"moduleLabel": "Dashboard",
+"actionLabel": "View"
+},
+{
+"key": "pos.view",
+"module": "pos",
+"action": "view",
+"moduleLabel": "Point of Sale",
+"actionLabel": "View"
+},
+{
+"key": "pos.create_sale",
+"module": "pos",
+"action": "create_sale",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Create sale"
+},
+{
+"key": "pos.apply_discount",
+"module": "pos",
+"action": "apply_discount",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Apply discount"
+},
+{
+"key": "pos.override_price",
+"module": "pos",
+"action": "override_price",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Override price"
+},
+{
+"key": "pos.void_sale",
+"module": "pos",
+"action": "void_sale",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Void sale"
+},
+{
+"key": "pos.return_sale",
+"module": "pos",
+"action": "return_sale",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Return sale"
+},
+{
+"key": "pos.open_drawer",
+"module": "pos",
+"action": "open_drawer",
+"moduleLabel": "Point of Sale",
+"actionLabel": "Open cash drawer"
+},
+{
+"key": "sales.view",
+"module": "sales",
+"action": "view",
+"moduleLabel": "Sales",
+"actionLabel": "View"
+},
+{
+"key": "sales.view_details",
+"module": "sales",
+"action": "view_details",
+"moduleLabel": "Sales",
+"actionLabel": "View details"
+},
+{
+"key": "sales.return",
+"module": "sales",
+"action": "return",
+"moduleLabel": "Sales",
+"actionLabel": "Return"
+},
+{
+"key": "sales.void",
+"module": "sales",
+"action": "void",
+"moduleLabel": "Sales",
+"actionLabel": "Void"
+},
+{
+"key": "sales.reprint",
+"module": "sales",
+"action": "reprint",
+"moduleLabel": "Sales",
+"actionLabel": "Reprint receipt"
+},
+{
+"key": "products.view",
+"module": "products",
+"action": "view",
+"moduleLabel": "Products & Services",
+"actionLabel": "View"
+},
+{
+"key": "products.create",
+"module": "products",
+"action": "create",
+"moduleLabel": "Products & Services",
+"actionLabel": "Create"
+},
+{
+"key": "products.edit",
+"module": "products",
+"action": "edit",
+"moduleLabel": "Products & Services",
+"actionLabel": "Edit"
+},
+{
+"key": "products.delete",
+"module": "products",
+"action": "delete",
+"moduleLabel": "Products & Services",
+"actionLabel": "Delete"
+},
+{
+"key": "catalog.activate",
+"module": "products",
+"action": "activate",
+"moduleLabel": "Products & Services",
+"actionLabel": "Activate / deactivate"
+},
+{
+"key": "inventory.view",
+"module": "inventory",
+"action": "view",
+"moduleLabel": "Inventory",
+"actionLabel": "View"
+},
+{
+"key": "inventory.adjust",
+"module": "inventory",
+"action": "adjust",
+"moduleLabel": "Inventory",
+"actionLabel": "Adjust stock"
+},
+{
+"key": "inventory.stocktake",
+"module": "inventory",
+"action": "stocktake",
+"moduleLabel": "Inventory",
+"actionLabel": "Stocktake"
+},
+{
+"key": "inventory.purchase_entry",
+"module": "inventory",
+"action": "purchase_entry",
+"moduleLabel": "Inventory",
+"actionLabel": "Receive stock"
+},
+{
+"key": "vendors.view",
+"module": "vendors",
+"action": "view",
+"moduleLabel": "Vendors",
+"actionLabel": "View"
+},
+{
+"key": "vendors.create",
+"module": "vendors",
+"action": "create",
+"moduleLabel": "Vendors",
+"actionLabel": "Create"
+},
+{
+"key": "vendors.edit",
+"module": "vendors",
+"action": "edit",
+"moduleLabel": "Vendors",
+"actionLabel": "Edit"
+},
+{
+"key": "vendors.delete",
+"module": "vendors",
+"action": "delete",
+"moduleLabel": "Vendors",
+"actionLabel": "Delete"
+},
+{
+"key": "vendors.pay",
+"module": "vendors",
+"action": "pay",
+"moduleLabel": "Vendors",
+"actionLabel": "Pay vendors"
+},
+{
+"key": "customers.view",
+"module": "customers",
+"action": "view",
+"moduleLabel": "Customers",
+"actionLabel": "View"
+},
+{
+"key": "customers.create",
+"module": "customers",
+"action": "create",
+"moduleLabel": "Customers",
+"actionLabel": "Create"
+},
+{
+"key": "customers.edit",
+"module": "customers",
+"action": "edit",
+"moduleLabel": "Customers",
+"actionLabel": "Edit"
+},
+{
+"key": "customers.delete",
+"module": "customers",
+"action": "delete",
+"moduleLabel": "Customers",
+"actionLabel": "Delete"
+},
+{
+"key": "customers.credit",
+"module": "customers",
+"action": "credit",
+"moduleLabel": "Customers",
+"actionLabel": "Sell on account & collect"
+},
+{
+"key": "branches.view",
+"module": "branches",
+"action": "view",
+"moduleLabel": "Branches",
+"actionLabel": "View"
+},
+{
+"key": "branches.create",
+"module": "branches",
+"action": "create",
+"moduleLabel": "Branches",
+"actionLabel": "Create"
+},
+{
+"key": "branches.edit",
+"module": "branches",
+"action": "edit",
+"moduleLabel": "Branches",
+"actionLabel": "Edit"
+},
+{
+"key": "discounts.view",
+"module": "discounts",
+"action": "view",
+"moduleLabel": "Discounts",
+"actionLabel": "View"
+},
+{
+"key": "discounts.create",
+"module": "discounts",
+"action": "create",
+"moduleLabel": "Discounts",
+"actionLabel": "Create"
+},
+{
+"key": "discounts.edit",
+"module": "discounts",
+"action": "edit",
+"moduleLabel": "Discounts",
+"actionLabel": "Edit"
+},
+{
+"key": "discounts.delete",
+"module": "discounts",
+"action": "delete",
+"moduleLabel": "Discounts",
+"actionLabel": "Delete"
+},
+{
+"key": "discounts.approve",
+"module": "discounts",
+"action": "approve",
+"moduleLabel": "Discounts",
+"actionLabel": "Approve discounts"
+},
+{
+"key": "users.view",
+"module": "users",
+"action": "view",
+"moduleLabel": "Users",
+"actionLabel": "View"
+},
+{
+"key": "users.create",
+"module": "users",
+"action": "create",
+"moduleLabel": "Users",
+"actionLabel": "Create"
+},
+{
+"key": "users.edit",
+"module": "users",
+"action": "edit",
+"moduleLabel": "Users",
+"actionLabel": "Edit"
+},
+{
+"key": "users.disable",
+"module": "users",
+"action": "disable",
+"moduleLabel": "Users",
+"actionLabel": "Disable"
+},
+{
+"key": "users.delete",
+"module": "users",
+"action": "delete",
+"moduleLabel": "Users",
+"actionLabel": "Delete"
+},
+{
+"key": "users.assign_branches",
+"module": "users",
+"action": "assign_branches",
+"moduleLabel": "Users",
+"actionLabel": "Assign branches"
+},
+{
+"key": "users.override",
+"module": "users",
+"action": "override",
+"moduleLabel": "Users",
+"actionLabel": "Per-person grants"
+},
+{
+"key": "roles.view",
+"module": "roles",
+"action": "view",
+"moduleLabel": "Roles",
+"actionLabel": "View"
+},
+{
+"key": "roles.create",
+"module": "roles",
+"action": "create",
+"moduleLabel": "Roles",
+"actionLabel": "Create"
+},
+{
+"key": "roles.edit",
+"module": "roles",
+"action": "edit",
+"moduleLabel": "Roles",
+"actionLabel": "Edit"
+},
+{
+"key": "roles.delete",
+"module": "roles",
+"action": "delete",
+"moduleLabel": "Roles",
+"actionLabel": "Delete"
+},
+{
+"key": "company.view",
+"module": "company",
+"action": "view",
+"moduleLabel": "Company Profile",
+"actionLabel": "View"
+},
+{
+"key": "company.edit",
+"module": "company",
+"action": "edit",
+"moduleLabel": "Company Profile",
+"actionLabel": "Edit"
+},
+{
+"key": "bill_builder.view",
+"module": "bill_builder",
+"action": "view",
+"moduleLabel": "Bill Builder",
+"actionLabel": "View"
+},
+{
+"key": "bill_builder.edit",
+"module": "bill_builder",
+"action": "edit",
+"moduleLabel": "Bill Builder",
+"actionLabel": "Edit"
+},
+{
+"key": "finance.view",
+"module": "finance",
+"action": "view",
+"moduleLabel": "Finance",
+"actionLabel": "View"
+},
+{
+"key": "finance.expenses",
+"module": "finance",
+"action": "expenses",
+"moduleLabel": "Finance",
+"actionLabel": "Record expenses"
+},
+{
+"key": "finance.ledger",
+"module": "finance",
+"action": "ledger",
+"moduleLabel": "Finance",
+"actionLabel": "View ledger"
+},
+{
+"key": "finance.reverse",
+"module": "finance",
+"action": "reverse",
+"moduleLabel": "Finance",
+"actionLabel": "Reverse entries"
+},
+{
+"key": "finance.commission",
+"module": "finance",
+"action": "commission",
+"moduleLabel": "Finance",
+"actionLabel": "View commission"
+},
+{
+"key": "finance.commission_rules",
+"module": "finance",
+"action": "commission_rules",
+"moduleLabel": "Finance",
+"actionLabel": "Commission rules"
+},
+{
+"key": "finance.payroll",
+"module": "finance",
+"action": "payroll",
+"moduleLabel": "Finance",
+"actionLabel": "Payroll"
+},
+{
+"key": "reports.view",
+"module": "reports",
+"action": "view",
+"moduleLabel": "Reports",
+"actionLabel": "View"
+},
+{
+"key": "reports.export",
+"module": "reports",
+"action": "export",
+"moduleLabel": "Reports",
+"actionLabel": "Export"
+},
+{
+"key": "reports.custom_create",
+"module": "reports",
+"action": "custom_create",
+"moduleLabel": "Reports",
+"actionLabel": "Build reports"
+},
+{
+"key": "reports.custom_manage",
+"module": "reports",
+"action": "custom_manage",
+"moduleLabel": "Reports",
+"actionLabel": "Manage all reports"
+},
+{
+"key": "reports.schedule",
+"module": "reports",
+"action": "schedule",
+"moduleLabel": "Reports",
+"actionLabel": "Schedule reports"
+},
+{
+"key": "reports.history",
+"module": "reports",
+"action": "history",
+"moduleLabel": "Reports",
+"actionLabel": "Report history"
+},
+{
+"key": "reports.audit",
+"module": "reports",
+"action": "audit",
+"moduleLabel": "Reports",
+"actionLabel": "Report audit"
+},
+{
+"key": "devices.view",
+"module": "devices",
+"action": "view",
+"moduleLabel": "Devices",
+"actionLabel": "View"
+},
+{
+"key": "devices.manage",
+"module": "devices",
+"action": "manage",
+"moduleLabel": "Devices",
+"actionLabel": "Manage"
+},
+{
+"key": "devices.command",
+"module": "devices",
+"action": "command",
+"moduleLabel": "Devices",
+"actionLabel": "Send commands"
+},
+{
+"key": "devices.discover",
+"module": "devices",
+"action": "discover",
+"moduleLabel": "Devices",
+"actionLabel": "Find devices"
+},
+{
+"key": "audit.view",
+"module": "audit",
+"action": "view",
+"moduleLabel": "Audit",
+"actionLabel": "View"
+},
+{
+"key": "audit.performance",
+"module": "audit",
+"action": "performance",
+"moduleLabel": "Audit",
+"actionLabel": "Performance"
+},
+{
+"key": "settings.view",
+"module": "settings",
+"action": "view",
+"moduleLabel": "Settings",
+"actionLabel": "View"
+},
+{
+"key": "settings.edit",
+"module": "settings",
+"action": "edit",
+"moduleLabel": "Settings",
+"actionLabel": "Edit"
+},
+{
+"key": "kitchen.view",
+"module": "kitchen",
+"action": "view",
+"moduleLabel": "Kitchen display",
+"actionLabel": "View"
+},
+{
+"key": "kitchen.bump",
+"module": "kitchen",
+"action": "bump",
+"moduleLabel": "Kitchen display",
+"actionLabel": "Bump orders"
+},
+{
+"key": "shifts.view",
+"module": "shifts",
+"action": "view",
+"moduleLabel": "Cash shifts",
+"actionLabel": "View"
+},
+{
+"key": "shifts.manage",
+"module": "shifts",
+"action": "manage",
+"moduleLabel": "Cash shifts",
+"actionLabel": "Manage"
+},
+{
+"key": "zatca.view",
+"module": "zatca",
+"action": "view",
+"moduleLabel": "ZATCA e-invoicing",
+"actionLabel": "View"
+},
+{
+"key": "zatca.manage",
+"module": "zatca",
+"action": "manage",
+"moduleLabel": "ZATCA e-invoicing",
+"actionLabel": "Manage"
+},
+{
+"key": "restaurant.session.view",
+"module": "restaurant",
+"action": "view",
+"moduleLabel": "Business days",
+"actionLabel": "View"
+},
+{
+"key": "restaurant.session.open",
+"module": "restaurant",
+"action": "open",
+"moduleLabel": "Business days",
+"actionLabel": "Open the day"
+},
+{
+"key": "restaurant.session.close",
+"module": "restaurant",
+"action": "close",
+"moduleLabel": "Business days",
+"actionLabel": "Close the day"
+},
+{
+"key": "restaurant.session.reconcile",
+"module": "restaurant",
+"action": "reconcile",
+"moduleLabel": "Business days",
+"actionLabel": "Count & reconcile"
+},
+{
+"key": "restaurant.session.approve_discrepancy",
+"module": "restaurant",
+"action": "approve_discrepancy",
+"moduleLabel": "Business days",
+"actionLabel": "Approve differences"
+},
+{
+"key": "restaurant.session.reopen",
+"module": "restaurant",
+"action": "reopen",
+"moduleLabel": "Business days",
+"actionLabel": "Reopen session"
+},
+{
+"key": "restaurant.session.view_history",
+"module": "restaurant",
+"action": "view_history",
+"moduleLabel": "Business days",
+"actionLabel": "Session history"
+},
+{
+"key": "restaurant.session.view_reports",
+"module": "restaurant",
+"action": "view_reports",
+"moduleLabel": "Business days",
+"actionLabel": "Session reports"
+},
+{
+"key": "restaurant.cash_movement.create",
+"module": "restaurant",
+"action": "movement_create",
+"moduleLabel": "Business days",
+"actionLabel": "Record cash movements"
+},
+{
+"key": "restaurant.cash_movement.view",
+"module": "restaurant",
+"action": "movement_view",
+"moduleLabel": "Business days",
+"actionLabel": "View cash movements"
+}
+]

@@ -57,7 +57,7 @@ issue("REP-MAJ-08", "Major", "Frontend", "The app stops at start with a script e
 issue("REP-MAJ-09", "Major", "Device", "Updating the app fails: ‘signatures do not match’",
       "Device retest: install the new APK over the previous one (no uninstall); a saved test order is still there",
       "SUNMI V2 with 2.3.3 and one order saved offline: install 2.3.4+ over it, open.", "Android updates in place; the order is still there (then syncs).",
-      "MyPOSFO · .github/workflows/android-app.yml (one release key, secrets ANDROID_KEYSTORE…)", "device", f"{RT}, page 3")
+      "myposapp · .github/workflows/build.yml (one upload key, secrets ANDROID_KEYSTORE_BASE64…)", "device", f"{RT}, page 3")
 issue("REP-MAJ-10", "Major", "Device", "A fresh till cannot reach sign-in",
       "Device retest: factory-reset SUNMI V2, install the APK with no network after the install: the till opens from the copy inside the APK",
       "Reset V2, update WebView (see the provisioning guide), install the APK, open with Wi-Fi off, then on.", "Sign-in form offline; sign-in works once online.",

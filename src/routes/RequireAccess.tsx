@@ -22,13 +22,13 @@ export function RequireAccess() {
   const location = useLocation();
   const { permissions, loading, user } = useSession();
 
-  if (loading && !user) return <LoadingState className="py-24" />;
+  if (loading && (!user || permissions.length === 0)) return <LoadingState className="py-24" />;
 
   const needed = accessFor(location.pathname);
   if (!needed || needed.some((key) => permissions.includes(key))) return <Outlet />;
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+    <div data-testid="route-forbidden" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
       <span className="grid h-12 w-12 place-items-center rounded-full border border-ink-200 bg-surface text-ink-500">
         <ShieldOff aria-hidden className="h-5 w-5" />
       </span>
@@ -53,7 +53,7 @@ export function HomeRedirect() {
      everyone to their profile page. */
   const [waited, setWaited] = useState(false);
   useEffect(() => { const h = window.setTimeout(() => setWaited(true), 3000); return () => window.clearTimeout(h); }, []);
-  if (loading && !user) return <LoadingState className="py-24" />;
+  if (loading && (!user || permissions.length === 0)) return <LoadingState className="py-24" />;
   if (session && permissions.length === 0 && !waited) return <LoadingState className="py-24" />;
 
   const landing = session?.landingPath;

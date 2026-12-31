@@ -2,7 +2,7 @@ import { industryFor, type IndustryId } from '@/features/help/industries';
 
 /** The kinds of business offered at sign-up (labels: auth.businessTypes.*). */
 export const BUSINESS_TYPES = [
-  'retail', 'grocery', 'restaurant', 'cafe', 'barber', 'salon', 'laundry', 'repair', 'professional', 'education', 'wholesale', 'other',
+  'retail', 'grocery', 'restaurant', 'cafe', 'bakery', 'barber', 'salon', 'laundry', 'repair', 'professional', 'education', 'wholesale', 'other',
 ] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 

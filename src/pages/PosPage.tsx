@@ -1,4 +1,5 @@
 import { useFoodService } from '@/services/menuConfigService';
+import { approvalService } from '@/services/approvalService';
 import { kitchenItemsFor, kitchenRouteFor } from '@/features/pos/kitchenRouting';
 import { useCheckoutRules } from '@/services/menuConfigService';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -478,12 +479,15 @@ export default function PosPage() {
       servedByUserId: result.servedByUserId,
       servedByName: result.servedByName ?? null,
       discountH: cart.discountH,
+      discountId: cart.discountId,
+      discountApprovalToken: approval.state === 'approved' ? approval.token ?? null : null,
       tenderedH: result.tenderedH,
       cashierName: sellerName,
       branchId: activeBranch?.id ?? null,
       idempotencyKey: idempotencyKey.current,
       orderType,
-      kitchenRoute: (settings?.kitchenRouting?.[orderType] ?? 'kitchen') as 'kitchen' | 'collection' | 'none',
+      /* R4: the same routing rule as the kitchen ticket (a salon has no kitchen: the invoice says none). */
+      kitchenRoute: kitchenRouteFor(food, settings?.kitchenRouting, orderType) as 'kitchen' | 'collection' | 'none',
       /* A VAT-registered customer: the invoice becomes a standard tax invoice (ZATCA clears it). */
       ...(selectedCustomer?.vatNumber
         ? {
@@ -615,31 +619,26 @@ export default function PosPage() {
   }
 
   /**
-   * Mocked approval. The real backend will enforce this — the frontend must not
-   * be the thing deciding whether a manager said yes.
+   * DIS-01: a manager approves on this till with their own passkey (or password). The server checks them (holds
+   * "Approve discounts", works here, is not the cashier) and returns a token the sale must carry; the sale is refused
+   * without it. (This replaced a simulated approval that said yes after a second, for anyone.)
    */
-  function requestApproval(reason: string) {
-    setApproval({
-      state: 'pending',
-      approverName: null,
-      reason,
-      requestedAt: new Date().toISOString(),
-      decidedAt: null,
-    });
-
-    window.setTimeout(() => {
-      setApproval((current) =>
-        current.state === 'pending'
-          ? {
-              ...current,
-              state: 'approved',
-              approverName: 'Sara Abdullah',
-              decidedAt: new Date().toISOString(),
-            }
-          : current,
-      );
-      toast.success(t('posDiscount.approval.approvedBy', { name: 'Sara Abdullah' }));
-    }, 1200);
+  async function requestApproval(reason: string, identifier: string, secret: string): Promise<boolean> {
+    const pick = discounts.find((entry) => entry.discount.id === cart.discountId);
+    if (!pick || !cart.discountId) return false;
+    setApproval({ state: 'pending', approverName: null, reason, requestedAt: new Date().toISOString(), decidedAt: null });
+    try {
+      const ok = await approvalService.approveDiscount({
+        identifier, secret, discountId: cart.discountId, amountH: cart.discountH, branchId: activeBranch?.id ?? null, reason,
+      });
+      setApproval({ state: 'approved', approverName: ok.approverName, reason, requestedAt: new Date().toISOString(), decidedAt: new Date().toISOString(), token: ok.token, amountH: cart.discountH });
+      toast.success(t('posDiscount.approval.approvedBy', { name: ok.approverName }));
+      return true;
+    } catch (error) {
+      setApproval({ ...NO_APPROVAL, state: 'pending', reason });
+      toast.error((error as Error).message || t('posDiscount.approval.rejected'));
+      return false;
+    }
   }
 
   /** Item id -> print group, so the split can be computed without the catalog. */

@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { branchService, roleService, safeCall, userService } from '@/services';
+import { liveServerPermissions } from '@/services/userService';
+import { SERVER_CORE } from '@/config/env';
 import { setActiveBranchForStock } from '@/services/apiCatalogService';
 import { useDataVersion } from '@/services/dataVersion';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -147,13 +149,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [session?.tenantId],
   );
 
+  /* RBAC-01: with a server behind the app, the server's live list is the truth; re-read on load, every minute and
+     when the window comes back, so a revoked permission disappears from the screens too. */
+  const [serverPermissions, setServerPermissions] = useState<PermissionKey[] | null>(null);
+  /* Until the server has answered once, show nothing that needs a permission (no flash of the browser's older copy);
+     no answer (offline till) → the local role decides, as before. */
+  const [serverAsked, setServerAsked] = useState(!SERVER_CORE);
+  useEffect(() => {
+    if (!sessionKey) { setServerPermissions(null); return; }
+    let alive = true;
+    const read = () => void liveServerPermissions().then((list) => {
+      if (!alive) return;
+      if (list) setServerPermissions(list);
+      setServerAsked(true);
+    });
+    read();
+    const timer = window.setInterval(read, 60_000);
+    window.addEventListener('focus', read);
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('focus', read); };
+  }, [sessionKey, branchVersion]);
+
   const permissions = useMemo(
     () =>
-      user && role
-        ? effectivePermissions(user, role).filter((key) => !disabledModules.includes(key.split('.')[0]))
+      /* The server's list stands on its own: a role made or changed on another device (or only on the server) may not be
+         in this browser's copy yet, and must not leave the person with an empty menu. */
+      user && serverAsked && (serverPermissions || role)
+        ? (serverPermissions ?? effectivePermissions(user, role!)).filter((key) => !disabledModules.includes(key.split('.')[0]))
         : [],
-    [user, role, disabledModules],
+    [user, role, disabledModules, serverPermissions, serverAsked],
   );
+
+  /* Dev/test only: the RBAC matrix (qa/rbac_matrix.py) reads exactly what every screen's can() reads. */
+  useEffect(() => {
+    if (import.meta.env.DEV && typeof window !== 'undefined')
+      (window as unknown as Record<string, unknown>).__posSession = { permissions, roleId: role?.id ?? null, userId: user?.id ?? null, loading: loading || !serverAsked };
+  }, [permissions, role, user, loading, serverAsked]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
@@ -171,10 +201,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       permissions,
       can: (key) => hasPermission(permissions, key),
       canAny: (keys) => hasAny(permissions, keys),
-      loading,
+      loading: loading || !serverAsked,
       refresh: load,
     }),
-    [user, role, branches, activeBranchId, viewingAllBranches, permissions, loading, load],
+    [user, role, branches, activeBranchId, viewingAllBranches, permissions, loading, serverAsked, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

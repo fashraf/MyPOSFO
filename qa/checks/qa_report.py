@@ -213,6 +213,44 @@ issue("R3-MAJ-06", "API", "Loyalty points, earn only (K-04)",
       "a cancellation takes back all of that sale's points",
       "23 → 23 after replay; return −12; cancel −11", "API · Sales/LoyaltyEndpoints.cs · FO · services/loyaltyService.ts", "api+build", SRC_R3)
 
+# ------------------------------------------------------------------ Round 4 (v1.16.0 regression + Role/Permission QA, 31 Dec 2026)
+SRC_R4 = "Nazad v1.16.0 Regression Report + Role, Permission and Open Issues QA (31 Dec 2026)"
+issue("R4-MAJ-01", "API", "Permissions enforced live on the server (RBAC-01, P0)",
+      "A role edit or revocation applies at once to a signed-in person (same token); the role editor lists every grant the server checks "
+      "(no hidden ids: catalog 96 = 93 shown + 3 server names, no role holds a hidden name); nobody can give out more than they hold or "
+      "change their own role; synced-store modules refuse writers without the module's grants (revision unchanged) and money modules are not "
+      "readable without a money grant; kitchen tickets need kitchen or till rights; a suspended account is refused at once; sales details "
+      "are withheld without 'View details'; a cash difference needs 'Approve differences'",
+      "403 after revoke on the same sign-in; escalation 403; store write 403; 401 when suspended", "API · Auth/LivePermissions.cs, Features/Access/RoleEndpoints.cs, Features/Store/SliceAccess.cs", "api", SRC_R4)
+issue("R4-MAJ-02", "API", "Discount roles, limits and manager approval (DIS-01)",
+      "Fixed 5 on 129 = 124; 10% on 25 = 22.50; 10% on 129 capped at 10 = 119; above the approval limit (8) a sale is refused without a "
+      "manager's approval, the cashier cannot approve their own, a manager's approval goes through and is recorded; over the maximum refused; "
+      "a role without 'Apply discount' is refused",
+      "124 / 22.50 / 119; approval_required; self_approval 403; approved sale 200 with approver", "API · Features/Sales/SaleGuards.cs · FO · DiscountPicker.tsx, approvalService.ts", "api", SRC_R4)
+issue("R4-MAJ-03", "API", "Price override: permission, reason and audit (POS-01)",
+      "25 → 20 with a reason is recorded as 17.39 + 2.61 VAT and keeps the catalog price; without 'Override price' refused (403); without a "
+      "reason refused (422)",
+      "403 / 422 / 200 with 17.39 + 2.61", "API · SaleGuards.cs · FO · features/pos/PriceOverride.tsx, usePosCart.ts", "api", SRC_R4)
+issue("R4-MAJ-04", "API", "Wrong passwords are slowed down (SEC-MOD-05)",
+      "Five wrong passwords on one account, then the sixth attempt is refused with 429 and Retry-After, even behind the proxy",
+      "429 by the 6th try", "API · Auth/SignInThrottle.cs", "api", SRC_R4)
+issue("R4-MAJ-05", "Frontend", "Ledger relink plan for the QA scenario (FIN-01, P0)",
+      "Exactly JE-1001..1009 relinked to invoices 1..9 (metadata only), JE-1012 left alone, no false SAR 25 gap, nothing held as ambiguous; "
+      "a second dry run finds nothing; debits = credits and account totals unchanged; a genuinely ambiguous same-second pair is held",
+      "9 relinks; second run 0; balanced", "FO · services/ledgerReconcile.ts planFrom / revenueFrom", "build", SRC_R4)
+issue("R4-MAJ-06", "Frontend", "No food wording anywhere in a salon, both languages (POS-02)",
+      "Every dictionary string a salon can show (whole dictionary, not only traced pages) is free of meal/kitchen/recipe words in English "
+      "and Arabic, except food-only modules a salon never opens; the stand-alone service button reads 'Add without a bundle'",
+      "0 strings outside the food-only list", "FO · i18n/locales/en.ts, ar.ts (nonFood)", "build", SRC_R4)
+issue("R4-MAJ-07", "Frontend", "Role editor shows every permission the server checks (RBAC-01)",
+      "The front end's permission list equals the server catalog minus its 3 server-side names; every module is in the editor's order",
+      "93 = 96 − 3; no module missing", "FO · types/permissions.ts PERMISSIONS, MODULE_ORDER", "api+build", SRC_R4)
+
+issue("R4-MAJ-08", "API", "Two tills selling the last unit at the same moment (QA-05)",
+      "With one unit left, two sales sent at the same time: exactly one is recorded, the other is refused (insufficient_stock); stock ends at 0, "
+      "never below",
+      "1 × 200 + 1 × 422; stock 0", "API · Features/Sales/SalesEndpoints.cs stock check inside the transaction", "api", SRC_R4)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -750,6 +788,164 @@ class Run:
                       f"after cancelling ({vs}) {b5}; history {[ (h.get('kind'), h.get('points')) for h in hist]}.")
         self.guard("R3-MAJ-06", r3_loyalty)
 
+        # ---------------- Round 4
+        r4pw = "R4@Check" + tag + "x"
+
+        def person(key, role_id, perms=None):
+            """A throw-away person on a throw-away role (or a built-in one); returns (Api signed in, user id, email)."""
+            if perms is not None:
+                st, rr = api.call("PUT", f"/api/access/roles/{role_id}", {"nameEn": f"QA R4 {key} {tag}", "nameAr": f"اختبار {key}", "permissions": perms})
+                if st != 200:
+                    raise AssertionError(f"role {role_id}: {st} {rr}")
+            mail = f"qa.r4.{key}.{tag}@alnoor.sa"
+            body = {"previousEmail": mail, "email": mail, "username": f"qa_r4_{key}_{tag}", "nameEn": f"QA R4 {key}", "nameAr": f"اختبار {key}",
+                    "roleId": role_id, "status": "active", "password": r4pw, "branchIds": [branch]}
+            st, rr = api.call("POST", "/api/users", body)
+            if st not in (200, 201):
+                raise AssertionError(f"user {key}: {st} {rr}")
+            who = Api(self.api_url)
+            if not who.sign_in(mail, r4pw, code):
+                raise AssertionError(f"{mail} cannot sign in")
+            _s, me2 = who.call("GET", "/api/auth/me")
+            return who, str((me2 or {}).get("userId")), mail, body
+
+        def slice_doc(name, caller=None):
+            st, r = (caller or api).call("GET", f"/api/store/slices?names={name}")
+            d = next((x for x in (r if isinstance(r, list) else []) if x.get("name") == name), None)
+            return d
+
+        def r4_rbac():
+            rid, other = f"rol_qa_r4_{tag}", f"rol_qa_r4b_{tag}"
+            u, uid, mail, body = person("rbac", rid, ["sales.view", "roles.edit"])
+            api.call("PUT", f"/api/access/roles/{other}", {"nameEn": f"QA R4 other {tag}", "nameAr": "آخر", "permissions": ["sales.view"]})
+            a1, _ = u.call("GET", "/api/sales?pageSize=1")
+            esc, er = u.call("PUT", f"/api/access/roles/{other}", {"nameEn": f"QA R4 other {tag}", "nameAr": "آخر", "permissions": ["sales.view", "finance.ledger"]})
+            own, _ = u.call("PUT", f"/api/access/roles/{rid}", {"nameEn": f"QA R4 rbac {tag}", "nameAr": "x", "permissions": ["sales.view", "roles.edit", "users.create"]})
+            ledger_seen = slice_doc("ledger", u) is not None
+            kt, _ = u.call("GET", "/api/kitchen/tickets")
+            # details withheld without "View details"
+            _s, lst = u.call("GET", "/api/sales?pageSize=1")
+            first = ((lst or {}).get("items") or [{}])[0] if isinstance(lst, dict) else {}
+            hidden = bool(first.get("detailsHidden")) and "lines" not in first if first else True
+            # live revocation: same sign-in
+            api.call("PUT", f"/api/access/roles/{rid}", {"nameEn": f"QA R4 rbac {tag}", "nameAr": "x", "permissions": ["dashboard.view"]})
+            a2, _ = u.call("GET", "/api/sales?pageSize=1")
+            _s, me2 = u.call("GET", "/api/auth/me")
+            mine = sorted((me2 or {}).get("permissions") or [])
+            # store: now without any access-module grant → write refused, revision unchanged
+            acc = slice_doc("access") or {"revision": 0, "data": None}
+            w, _ = u.call("PUT", "/api/store/slices/access", {"baseRevision": acc["revision"], "data": acc.get("data")})
+            acc2 = slice_doc("access") or {"revision": 0}
+            # catalog: every checked grant is listed; no role holds a hidden server name
+            _s, cat = api.call("GET", "/api/access/roles")
+            catalog = (cat or {}).get("catalog") or []
+            hidden_names = {"sales.refund", "kitchen.update", "inventory.restock"}
+            holders = [r["id"] for r in (cat or {}).get("roles", []) if r["id"] != "rol_owner" and hidden_names & set(r.get("permissions") or [])]
+            self.r4_server_catalog = [c["key"] for c in catalog]
+            # suspended → refused at once
+            api.call("PUT", f"/api/users/{uid}", {**body, "status": "suspended", "password": None})
+            a3, _ = u.call("GET", "/api/auth/me")
+            ok = (a1 == 200 and esc == 403 and own == 403 and w == 403 and acc2.get("revision") == acc.get("revision") and not ledger_seen
+                  and kt == 403 and hidden and a2 == 403 and mine == ["dashboard.view"] and len(catalog) >= 96 and not holders and a3 == 401)
+            self.part("R4-MAJ-01", ok, f"sales {a1} → after revoke on the same sign-in {a2}, /me now {mine}; give more than I hold {esc} {(er or {}).get('code')}; "
+                      f"edit my own role {own}; store 'access' write {w} (revision {acc.get('revision')}→{acc2.get('revision')}); ledger readable {ledger_seen}; "
+                      f"kitchen tickets {kt}; sale details withheld {hidden}; catalog {len(catalog)}; roles holding hidden names {holders}; suspended → {a3}.")
+        self.guard("R4-MAJ-01", r4_rbac)
+
+        def sale_body(lines_, discount=0, discount_id=None, approval=None):
+            gross = sum(l["unitPriceH"] * l["quantity"] for l in lines_)
+            total = gross - discount
+            tax = round(total * 15 / 115)
+            sale = {"branchId": branch, "customerId": None, "cashierName": "QA R4", "orderType": "takeaway", "lines": lines_,
+                    "payments": [{"method": "cash", "amountH": total}], "discountH": discount, "subtotalH": total - tax, "taxH": tax, "totalH": total,
+                    "tenderedH": total, "changeH": 0, "zatca": {},
+                    "tax": {"enabled": True, "inclusive": True, "name": "VAT", "registrationLabel": "VAT number",
+                            "lines": [{"label": "VAT 15%", "name": "VAT", "percent": 15, "taxableH": total - tax, "taxH": tax}]}}
+            if discount_id:
+                sale["discountId"] = discount_id
+            if approval:
+                sale["discountApprovalToken"] = approval
+            return {"idempotencyKey": str(uuid.uuid4()), "sale": sale}
+
+        def ln(it, price=None, override=None):
+            l = {"id": "l" + uuid.uuid4().hex[:6], "itemId": str(it["id"]), "kind": "simple", "nameAr": it["nameAr"], "nameEn": it["nameEn"], "quantity": 1,
+                 "unitPriceH": price if price is not None else it["priceH"], "unitCostH": 0, "discountH": 0}
+            if override:
+                l["priceOverride"] = {"originalH": it["priceH"], "reason": override, "by": "QA", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ")}
+            return l
+
+        def r4_discounts():
+            i129, i25 = item(f"QA R4 129 {tag}", 12900), item(f"QA R4 25 {tag}", 2500)
+            d = slice_doc("discounts") or {"revision": 0, "data": {"discounts": []}}
+            data = d.get("data") or {}
+            rules = [x for x in (data.get("discounts") or []) if not str(x.get("id", "")).startswith("qa-r4-")]
+            base = {"status": "active", "applicability": "all", "minOrderH": 0, "activeDays": [], "branchIds": [], "allowedRoleIds": [], "nameAr": "خصم اختبار"}
+            fixed, pct = f"qa-r4-fixed-{tag}", f"qa-r4-pct-{tag}"
+            rules += [{**base, "id": fixed, "nameEn": "QA fixed 5", "type": "fixed", "value": 500, "maxAmountH": 0, "requiresApprovalAboveH": 0},
+                      {**base, "id": pct, "nameEn": "QA 10% max 10", "type": "percentage", "value": 1000, "maxAmountH": 1000, "requiresApprovalAboveH": 800}]
+            st, _ = api.call("PUT", "/api/store/slices/discounts", {"baseRevision": d.get("revision", 0), "data": {**data, "discounts": rules}})
+            cashier, cid_, cmail, _b = person("cashier", "rol_cashier")
+            manager, mid_, mmail, _b2 = person("manager", "rol_manager")
+            nod, _x, _y, _z = person("nodisc", f"rol_qa_r4n_{tag}", ["pos.view", "pos.create_sale"])
+            s1, r1 = cashier.call("POST", "/api/sales", sale_body([ln(i129)], 500, fixed))
+            s2, r2 = cashier.call("POST", "/api/sales", sale_body([ln(i25)], 250, pct))
+            s3, r3 = cashier.call("POST", "/api/sales", sale_body([ln(i129)], 1000, pct))          # 10 > 8: needs approval
+            s4, _ = cashier.call("POST", "/api/sales", sale_body([ln(i129)], 1290, pct))           # over the cap of 10
+            s5, r5 = cashier.call("POST", "/api/approvals/discount", {"identifier": cmail, "password": r4pw, "discountId": pct, "amountH": 1000, "branchId": branch, "reason": "QA"})
+            s6, r6 = cashier.call("POST", "/api/approvals/discount", {"identifier": mmail, "password": r4pw, "discountId": pct, "amountH": 1000, "branchId": branch, "reason": "QA"})
+            tok = (r6 or {}).get("token")
+            s7, r7 = cashier.call("POST", "/api/sales", sale_body([ln(i129)], 1000, pct, tok))
+            s8, _ = nod.call("POST", "/api/sales", sale_body([ln(i129)], 500, fixed))
+            appr = (r7 or {}).get("discountApproval") or {}
+            ok = (st == 200 and s1 == 200 and (r1 or {}).get("totalH") == 12400 and s2 == 200 and (r2 or {}).get("totalH") == 2250
+                  and s3 == 403 and (r3 or {}).get("code") == "approval_required" and s4 == 422 and s5 == 403 and (r5 or {}).get("code") == "self_approval"
+                  and s6 == 200 and s7 == 200 and (r7 or {}).get("totalH") == 11900 and appr.get("approverId") == mid_ and s8 == 403)
+            self.part("R4-MAJ-02", ok, f"rules saved {st}; fixed 5 on 129 → {s1} total {(r1 or {}).get('totalH')}; 10% on 25 → {s2} {(r2 or {}).get('totalH')}; "
+                      f"10 on 129 without approval → {s3} {(r3 or {}).get('code')}; 12.90 over the cap → {s4}; self-approval {s5} {(r5 or {}).get('code')}; "
+                      f"manager approval {s6}; approved sale {s7} total {(r7 or {}).get('totalH')} approver {appr.get('approverName')}; role without the grant {s8}.")
+        self.guard("R4-MAJ-02", r4_discounts)
+
+        def r4_override():
+            it = item(f"QA R4 override {tag}", 2500)
+            time.sleep(0)  # catalog price written now: declared overrides are always checked
+            cashier, *_ = person("ovr_no", "rol_cashier")
+            allowed, *_ = person("ovr_yes", f"rol_qa_r4o_{tag}", ["pos.view", "pos.create_sale", "pos.override_price"])
+            s1, r1 = cashier.call("POST", "/api/sales", sale_body([ln(it, 2000, "QA damaged box")]))
+            s2, r2 = allowed.call("POST", "/api/sales", sale_body([ln(it, 2000, " ")]))
+            s3, r3 = allowed.call("POST", "/api/sales", sale_body([ln(it, 2000, "QA damaged box")]))
+            line = ((r3 or {}).get("lines") or [{}])[0]
+            ok = (s1 == 403 and (r1 or {}).get("code") == "price_override_not_allowed" and s2 == 422 and (r2 or {}).get("code") == "price_override_reason"
+                  and s3 == 200 and (r3 or {}).get("totalH") == 2000 and (r3 or {}).get("taxH") == 261 and (r3 or {}).get("subtotalH") == 1739
+                  and (line.get("priceOverride") or {}).get("originalH") == 2500)
+            self.part("R4-MAJ-03", ok, f"cashier without the grant {s1} {(r1 or {}).get('code')}; blank reason {s2} {(r2 or {}).get('code')}; "
+                      f"with grant + reason {s3}: {(r3 or {}).get('subtotalH')} + {(r3 or {}).get('taxH')} = {(r3 or {}).get('totalH')}, catalog price kept {(line.get('priceOverride') or {}).get('originalH')}.")
+        self.guard("R4-MAJ-03", r4_override)
+
+        def r4_throttle():
+            _u, _id, mail, _b = person("throttle", "rol_kitchen")
+            codes = []
+            for _ in range(6):
+                st, _r = Api(self.api_url).call("POST", "/api/auth/login", {"identifier": mail, "password": "wrong-" + tag})
+                codes.append(st)
+            self.part("R4-MAJ-04", codes[:5].count(401) >= 4 and codes[5] == 429, f"six wrong passwords → {codes}")
+        self.guard("R4-MAJ-04", r4_throttle)
+
+        def r4_last_unit():
+            import threading
+            it = item(f"QA R4 last unit {tag}", 1150, cost=500, sku=f"QA-L-{tag}", track=True, stock=1)
+            out = []
+            def go():
+                out.append(api.call("POST", "/api/sales", sale_body([ln(it)])))
+            ts = [threading.Thread(target=go) for _ in range(2)]
+            [t.start() for t in ts]; [t.join() for t in ts]
+            codes = sorted(st for st, _ in out)
+            refused = [(r or {}).get("code") for st, r in out if st != 200]
+            _s, cur = api.call("GET", f"/api/catalog/items/{it['id']}")
+            left = (cur or {}).get("stockQuantity")
+            self.part("R4-MAJ-08", codes == [200, 422] and refused == ["insufficient_stock"] and left in (0, 0.0),
+                      f"two sales at once on 1 unit → {codes} {refused}; stock now {left}.")
+        self.guard("R4-MAJ-08", r4_last_unit)
+
     # ================================================================== build half (demo build of this commit)
     def sign_in(self, page: Page, email="owner@lazeez.sa"):
         page.goto(self.build + "/login"); page.wait_for_timeout(1200)
@@ -1270,6 +1466,49 @@ class Run:
             self.part("R3-MAJ-06", r["pts"] == 23 and r["credit"] == 0 and r["walkin"] == 0 and r["balance"] == 11,
                       f"till: SAR 23.99 → {r['pts']} points; on account {r['credit']}; walk-in {r['walkin']}; half returned → balance {r['balance']}.")
         self.guard("R3-MAJ-04", r3_help_and_loyalty, page)
+
+        # ---------------- Round 4
+        def r4_ledger():
+            r = page.evaluate((Path(__file__).parent / "r4" / "fin01.js").read_text())
+            want = [f"JE-{1000 + n}→{n}" for n in range(1, 10)]
+            t = r["totals"] or {}
+            ok = (sorted(r["relinks"]) == sorted(want) and not r["review"] and r["second"] == 0 and r["balanced"] and r["accountsSame"]
+                  and r["keep1012"] and r["ambiguousHeld"] and not t.get("gapH"))
+            self.part("R4-MAJ-05", ok, f"relinks {r['relinks']}; held {r['review'][:3]}; totals {t}; second dry run {r['second']}; balanced {r['balanced']}; "
+                      f"accounts unchanged {r['accountsSame']}; JE-1012 kept {r['keep1012']}; same-second pair held {r['ambiguousHeld']}.")
+        self.guard("R4-MAJ-05", r4_ledger, page)
+
+        def r4_salon_words():
+            r = page.evaluate("""async () => { const P = await import('/src/i18n/I18nProvider.tsx');
+              const food = /\\b(meals?|burgers?|kitchen|fries|chef|dine-in|take-?away|barista|recipes?|ingredients?)\\b|وجبة|وجبات|مطبخ|المطبخ|برجر|بطاطس|وصفة|مكونات/i;
+              /* modules a salon never opens (its menu hides them) and sign-in/demo pages that describe every business type */
+              const allow = /^(apiPerfPage|auth|login|demo|help\\.industries|help\\.pages\\.(kitchen|ingredients)|ingredients|nav\\.(kitchen|ingredients)|modules\\.kitchen|kitchen|kds|collect|orders\\.(cardRoute|done|route|routeHelp|routeHint)|catalog\\.filters\\.(withRecipe|noRecipe)|itemWizard\\.(recipe|steps\\.recipe|options\\.(recipeAmount|ingredient|needRecipe|pickIngredient|addIngredient)))/;
+              const bad = []; const parity = [];
+              const en = (await import('/src/i18n/locales/en.ts')).en, ar = (await import('/src/i18n/locales/ar.ts')).ar;
+              for (const [lang, d] of [['en', en], ['ar', ar]]) {
+                const walk = (o, p) => { for (const [k, v] of Object.entries(o)) { const key = p ? p + '.' + k : k; if (key.startsWith('nonFood')) continue;
+                  if (v && typeof v === 'object') walk(v, key); else if (typeof v === 'string') { const s = P.resolveFor(d, key, false); if (food.test(s) && !allow.test(key)) bad.push(lang + ':' + key + '=' + s.slice(0, 50)); } } };
+                walk(d, '');
+              }
+              const flat = (o, p = '', out = []) => { for (const [k, v] of Object.entries(o)) { const key = p ? p + '.' + k : k; if (v && typeof v === 'object') flat(v, key, out); else out.push(key); } return out; };
+              const ae = new Set(flat(ar.nonFood ?? {})); for (const k of flat(en.nonFood ?? {})) if (!ae.has(k)) parity.push(k);
+              return { bad, parity, alone: { en: P.resolveFor(en, 'posCombo.addAlone', false), ar: P.resolveFor(ar, 'posCombo.addAlone', false) } }; }""")
+            ok = not r["bad"] and not r["parity"] and "وجبة" not in r["alone"]["ar"] and "meal" not in r["alone"]["en"].lower()
+            self.part("R4-MAJ-06", ok, f"salon strings with food words {len(r['bad'])} {r['bad'][:5]}; EN/AR salon wording gaps {r['parity'][:5]}; "
+                      f"stand-alone button '{r['alone']['en']}' / '{r['alone']['ar']}'.")
+        self.guard("R4-MAJ-06", r4_salon_words, page)
+
+        def r4_catalog():
+            r = page.evaluate("""async () => { const P = await import('/src/types/permissions.ts');
+              const mods = [...new Set(P.PERMISSIONS.map((p) => p.module))];
+              return { keys: P.ALL_PERMISSIONS, missing: mods.filter((m) => !P.MODULE_ORDER.includes(m)) }; }""")
+            server = set(getattr(self, "r4_server_catalog", []) or [])
+            hidden = {"sales.refund", "kitchen.update", "inventory.restock"}
+            fo = set(r["keys"])
+            diff = sorted((server - hidden) ^ fo) if server else ["(no server catalog: API half did not run)"]
+            self.part("R4-MAJ-07", not diff and not r["missing"], f"front end {len(fo)} permissions, server {len(server)} (− {len(hidden)} server names); "
+                      f"differences {diff[:6]}; modules missing from the editor {r['missing']}.")
+        self.guard("R4-MAJ-07", r4_catalog, page)
 
         ctx.close()
         if errors:

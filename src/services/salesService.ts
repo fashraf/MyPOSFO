@@ -151,6 +151,9 @@ export interface CommitSaleInput {
   payments: SalePayment[];
   customerId: string | null;
   discountH: number;
+  /** DIS-01: the discount rule chosen, and the manager's approval token when the rule needs one. */
+  discountId?: string | null;
+  discountApprovalToken?: string | null;
   /** Set by an edit: the invoice this order replaces. */
   replacesInvoice?: string;
   /** A VAT-registered customer: printed on a standard tax invoice and sent to ZATCA. */
@@ -376,6 +379,8 @@ const baseSalesService = {
       ...(input.kitchenRoute ? { kitchenRoute: input.kitchenRoute } : {}),
       ...(input.replacesInvoice ? { replacesInvoice: input.replacesInvoice } : {}),
       ...(input.buyer ? { buyer: input.buyer } : {}),
+      ...(totals.discountH > 0 && input.discountId ? { discountId: input.discountId } : {}),
+      ...(totals.discountH > 0 && input.discountApprovalToken ? { discountApprovalToken: input.discountApprovalToken } : {}),
     };
     /* K-04: points earned on this sale, fixed now (the server works them out again in the sale's transaction). */
     {
