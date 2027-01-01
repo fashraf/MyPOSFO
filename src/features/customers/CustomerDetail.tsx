@@ -25,6 +25,7 @@ const ENTRY_ICONS: Record<StatementEntryKind, typeof ArrowUpRight> = {
   credit_sale: ArrowUpRight,
   payment: ArrowDownLeft,
   credit_note: RotateCcw,
+  cancellation: RotateCcw,
 };
 
 /** Utilisation drives the bar colour: green, amber near the ceiling, red past it. */
@@ -131,6 +132,8 @@ export function CustomerDetail({
                     overLimit ? 'text-danger-600' : 'text-ink-900',
                   )}
                 />
+                {/* OPS-P0-07: a negative balance is money the business owes the customer, not a debt. */}
+                {customer.balanceH < 0 && <p className="mt-0.5 text-xs text-success-700" data-testid="customer-in-credit">{t('customers.detail.inCredit')}</p>}
               </div>
 
               <span

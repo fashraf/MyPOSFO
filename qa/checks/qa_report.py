@@ -118,7 +118,7 @@ issue("NREP-MAJ-03", "API", "Payments and invoices mixed up in collections",
       "Payments by method counts 18 payments for 17 invoices; daily payments have subtotals", "+18 payments, +17 invoices",
       "API · DataSources.cs Payments, GenericReports.cs payments_*", "api", SRC_R)
 issue("NREP-MAJ-04", "API", "Sales without a server person vanish from staff reports",
-      "Employees report has an Unassigned row and its total equals the sales total", "Unassigned present; totals equal",
+      "Service report has an Unassigned row for services nobody was named on; its total is the service part of sales (HR-P1-07: products are not services)", "Unassigned present; 0 < service total ≤ all sales",
       "API · DataSources.cs Employees", "api", SRC_R)
 issue("NREP-MAJ-05", "API", "Cash closing for an open day shows blanks",
       "An open business day is listed as 'Open (not counted yet)' with live expected cash", "status text; expected filled",
@@ -256,6 +256,52 @@ issue("R5-MAJ-01", "Frontend", "Typing in a POS dialog keeps the field focused (
       "field keeps focus after every key and ends with exactly what was typed",
       "focus kept after every key; '17.5' and 'damaged box'", "FO · components/ui/Modal.tsx, Drawer.tsx (focus the panel once, on open)", "build",
       "Cashier video, Android POS, 1 Jan 2027")
+
+# ------------------------------------------------------------------ Round 6 (Workforce/HR + sector operations, 2 Jan 2027)
+SRC_R6 = "Nazad Workforce & HR Developer Report + Sector Operational Cycles QA (1 Jan 2027)"
+issue("R6-MAJ-01", "Frontend", "Commission: fixed per item × quantity; taken back after a return (HR-P0-01)",
+      "Fixed SAR 5 per item on a quantity of 2 earns 10; after the server renumbers the sale, a full return takes it back (net 0)",
+      "10 earned; net 0 after return", "FO · types/finance.ts commissionForH · payrollService.ts relabelSale · hybrid/wrappers.ts", "build", SRC_R6)
+issue("R6-MAJ-02", "Frontend", "Commission switch and rule deactivate/delete (HR-P0-02)",
+      "With commission switched off a sale earns nothing; a rule with earnings is deactivated (kept for history), an unused rule is deleted",
+      "0 entries when off; deactivated / deleted", "FO · payrollService.ts setEnabled, removeRule · CommissionRulesPage.tsx", "build", SRC_R6)
+issue("R6-MAJ-03", "Frontend", "One business type id for any spelling (HR-P0-03 / OPS-P0-03)",
+      "'Barber shop' → barber (Served by required), 'صالون نسائي' → salon, 'Dry cleaning' → laundry (customer required), unknown → other",
+      "barber / salon / laundry / other", "FO · features/help/industries.tsx canonicalBusinessType · API · Access/BusinessTypes.cs", "build", SRC_R6)
+issue("R6-MAJ-04", "API", "Employee number typed on the form is kept; duplicates and letters refused (HR-P0-05)",
+      "A person created with employee number N reads back N; another person with N is refused (409 employee_no_taken); letters 422",
+      "N kept; 409; 422", "API · Access/UserAccountEndpoints.cs · FO · userService.ts", "api", SRC_R6)
+issue("R6-MAJ-05", "Frontend", "Payroll has no placeholder salary and keeps its draft (HR-P0-06)",
+      "A person without saved pay gets base 0 and a 'no pay set' flag (never SAR 4,000); a saved draft is still there when the page is opened again",
+      "base 0, flagged; draft kept", "FO · payrollService.ts draft/saveDraft · PayrollPage.tsx", "build", SRC_R6)
+issue("R6-MAJ-06", "API", "Service report counts services by who did each line, net of returns (HR-P1-07)",
+      "A sale with 2 service units by one provider and a product: the report shows 2 units, 1 returned, 1 net, and service sales exclude the product",
+      "2 / 1 / 1; product excluded", "API · Reports/Engine/DataSources.cs Employees · GenericReports.cs employees_served", "api", SRC_R6)
+issue("R6-MAJ-07", "API", "Stock after returns and cancellations follows what physically came back (OPS-P0-02 / OPS-P0-09)",
+      "Damaged return: stock does not go back up; cancel after the food was made (restock=false): stock stays down; an ordinary cancel "
+      "still puts it back",
+      "10→9→9; →8→8; →7→8", "API · Sales/CreditNoteEndpoints.cs disposition · SalesEndpoints.cs VoidRequest.Restock", "api", SRC_R6)
+issue("R6-MAJ-08", "Frontend", "No VAT on a supplier receipt when the vendor has no VAT number (OPS-P0-04)",
+      "Vendor without a VAT number → 0% unless chosen; with a number → 15%; 'no VAT' choice → 0%",
+      "0 / 0.15 / 0", "FO · inventoryService.ts purchaseVatRate · RestockPage.tsx", "build", SRC_R6)
+issue("R6-MAJ-09", "Frontend", "Weighed quantities keep their decimals (OPS-P0-06)",
+      "0.5 kg stays 0.5 (not removed), 1.5 kg stays 1.5 (not 1), a piece stays whole, 0 is never a quantity; 0.5 × 19.99 = 10.00",
+      "0.5 / 1.5 / 1 / 0 / 1000", "FO · types/sales.ts normaliseQuantity · CartPanel.tsx QuantityInput", "build", SRC_R6)
+issue("R6-MAJ-10", "Frontend", "Posted records name the real person, never a made-up one (OPS-P0-08)",
+      "Stock receipt, supplier payment, customer receipt and restock pages carry the signed-in person's name; no hardcoded name in the source",
+      "0 files", "FO · contexts/SessionContext.tsx useActorName", "build", SRC_R6)
+issue("R6-MAJ-11", "Frontend", "Reconciliation: exact matches are not flagged; real gaps still are (OPS-P0-10)",
+      "An entry kept under the till's own id (same number, amount and time as its sale) is proposed as a link, not reported as unmatched; "
+      "a truly unknown entry is still reported",
+      "0 false missing; 1 relink; 1 real stray", "FO · ledgerService.ts relabel · ledgerReconcile.ts tier/planFrom", "build", SRC_R6)
+
+issue("R6-MAJ-12", "Frontend", "Laundry: work in progress gets a Ready step (OPS-P0-05)",
+      "With no kitchen, a laundry order waits on Collection under 'In progress'; 'Mark ready' moves it to Ready for pickup",
+      "in progress → ready", "FO · pages/PosPage.tsx workOrders · pages/DispatchPage.tsx", "build", SRC_R6)
+issue("R6-MAJ-13", "Frontend", "Cancelled credit invoice stays on the customer statement with its cancellation (OPS-P0-07)",
+      "A credit sale then cancelled: the statement lists the invoice and a matching cancellation (net 0), the invoice is not open for "
+      "collection, and the cancel dialog shows money back only for what was paid (cash/card)",
+      "invoice + cancellation; balance back to where it was", "FO · salesService.ts statement · SaleDetail.tsx void dialog", "build", SRC_R6)
 
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
@@ -480,8 +526,11 @@ class Run:
             r = after["employees_served"]
             names = [str(x["cells"][0]) for x in r["rows"] if x["kind"] == "data"]
             sales_total = num(total(after["sales_daily"], "total"))
-            ok = any("Unassigned" in n for n in names) and abs(num(total(r, "served_sales")) - sales_total) <= 1
-            self.part("NREP-MAJ-04", ok, f"Rows {names[:6]}; staff total {total(r, 'served_sales')} vs sales {sales_total}.")
+            # HR-P1-07 (Round 6): the report counts service lines only (a product is not a service), so its total is the
+            # service part of sales — above zero and never more than all sales; services with nobody named stay visible.
+            served = num(total(r, "served_sales"))
+            ok = any("Unassigned" in n for n in names) and 0 < served <= sales_total + 1
+            self.part("NREP-MAJ-04", ok, f"Rows {names[:6]}; service sales {served} (of all sales {sales_total}; products are not services).")
         self.guard("NREP-MAJ-04", rep04)
 
         def rep05():
@@ -951,6 +1000,64 @@ class Run:
             self.part("R4-MAJ-08", codes == [200, 422] and refused == ["insufficient_stock"] and left in (0, 0.0),
                       f"two sales at once on 1 unit → {codes} {refused}; stock now {left}.")
         self.guard("R4-MAJ-08", r4_last_unit)
+
+        # ---------------- Round 6
+        def r6_employee_no():
+            import random
+            no = str(random.randint(700000, 899999))
+            mk = lambda key, n: {"previousEmail": f"qa.r6.{key}.{tag}@alnoor.sa", "email": f"qa.r6.{key}.{tag}@alnoor.sa", "username": f"qa_r6_{key}_{tag}",
+                                  "nameEn": f"QA R6 {key}", "nameAr": f"اختبار {key}", "roleId": "rol_cashier", "status": "active", "password": r4pw,
+                                  "branchIds": [branch], "employeeNo": n}
+            s1, _ = api.call("POST", "/api/users", mk("a", no))
+            _s, biz = api.call("GET", "/api/business")
+            kept = any(str(u.get("employeeNo")) == no and u.get("username") == f"qa_r6_a_{tag}" for u in (biz or {}).get("users", []))
+            s2, r2 = api.call("POST", "/api/users", mk("b", no))
+            s3, r3 = api.call("POST", "/api/users", mk("c", "12a"))
+            ok = s1 in (200, 201) and kept and s2 == 409 and (r2 or {}).get("code") == "employee_no_taken" and s3 == 422
+            self.part("R6-MAJ-04", ok, f"create with {no} → {s1}, read back {kept}; same number again → {s2} {(r2 or {}).get('code')}; '12a' → {s3} {(r3 or {}).get('code')}.")
+        self.guard("R6-MAJ-04", r6_employee_no)
+
+        def r6_served_report():
+            who = f"QA Provider {tag}"
+            sv = item(f"QA R6 service {tag}", 5000, kind="service")
+            pr = item(f"QA R6 product {tag}", 2300, sku=f"QA-R6P-{tag}")
+            l1 = {**ln(sv), "kind": "service", "quantity": 2, "servedByName": who, "servedByUserId": "qa-r6"}
+            l2 = ln(pr)
+            body = sale_body([l1, l2])
+            body["sale"]["servedByName"] = who
+            st, sr = api.call("POST", "/api/sales", body)
+            sid = (sr or {}).get("id")
+            doc = api.call("GET", f"/api/sales/{sid}")[1] or {}
+            line = next((x for x in doc.get("lines") or [] if str(x.get("itemId")) == str(sv["id"])), {})
+            rs, _ = api.call("POST", f"/api/sales/{sid}/returns", {"note": {"refundMethod": "cash", "reason": "other", "totalH": 5000,
+                "lines": [{"saleLineId": line.get("id", "l0"), "itemId": str(sv["id"]), "quantity": 1, "unitPriceH": 5000, "totalH": 5000}]}, "idempotencyKey": str(uuid.uuid4())})
+            s, rep = run_report(api, "employees_served")
+            row = next((x["cells"] for x in (rep or {}).get("rows") or [] if x.get("kind") == "data" and who in str(x["cells"][col(rep, "employee")])), None) if s == 200 else None
+            g = lambda k: num(row[col(rep, k)]) if row and col(rep, k) >= 0 else None
+            units, back, net, sales_ = g("service_units"), g("returned_units"), g("net_units"), g("served_sales")
+            ok = st == 200 and rs == 200 and units == 2 and back == 1 and net == 1 and sales_ is not None and (abs(sales_ - 10000) < 1 or abs(sales_ - 100) < 0.01)
+            self.part("R6-MAJ-06", ok, f"sale {st}, return {rs}; report {s}: units {units}, returned {back}, net {net}, service sales {sales_} (the SAR 23 product is excluded).")
+        self.guard("R6-MAJ-06", r6_served_report)
+
+        def r6_stock_disposition():
+            it = item(f"QA R6 stock {tag}", 1150, cost=500, sku=f"QA-R6S-{tag}", track=True, stock=10)
+            stock = lambda: num((api.call("GET", f"/api/catalog/items/{it['id']}")[1] or {}).get("stockQuantity"))
+            seen = [stock()]
+            def sell():
+                st, sr = api.call("POST", "/api/sales", sale_body([ln(it)]))
+                return (sr or {}).get("id") if st == 200 else None
+            s1 = sell(); seen.append(stock())
+            d = api.call("GET", f"/api/sales/{s1}")[1] or {}
+            l0 = (d.get("lines") or [{}])[0]
+            api.call("POST", f"/api/sales/{s1}/returns", {"note": {"refundMethod": "cash", "reason": "damaged", "totalH": 1150,
+                "lines": [{"saleLineId": l0.get("id", "l0"), "itemId": str(it["id"]), "quantity": 1, "unitPriceH": 1150, "totalH": 1150}]}, "idempotencyKey": str(uuid.uuid4())})
+            seen.append(stock())
+            s2 = sell(); seen.append(stock())
+            api.call("POST", f"/api/sales/{s2}/void", {"reason": "QA made", "code": "other", "restock": False}); seen.append(stock())
+            s3 = sell(); seen.append(stock())
+            api.call("POST", f"/api/sales/{s3}/void", {"reason": "QA cancel", "code": "other"}); seen.append(stock())
+            self.part("R6-MAJ-07", seen == [10, 9, 9, 8, 8, 7, 8], f"stock {seen} (start, sold, damaged return, sold, cancel after made, sold, ordinary cancel).")
+        self.guard("R6-MAJ-07", r6_stock_disposition)
 
     # ================================================================== build half (demo build of this commit)
     def sign_in(self, page: Page, email="owner@lazeez.sa"):
@@ -1443,13 +1550,13 @@ class Run:
             r = page.evaluate("""async () => { const S = await import('/src/services/salesService.ts'); const P = await import('/src/services/payrollService.ts');
               const lines = S.commissionLines([{ id: 'L1', itemId: 'bun', nameEn: 'Pack', nameAr: 'Pack', quantity: 1, unitPriceH: 4000, discountH: 0,
                 components: [{ itemId: 'qa-a', nameEn: 'A', nameAr: 'A', quantity: 1, allocatedH: 2222 }, { itemId: 'qa-b', nameEn: 'B', nameAr: 'B', quantity: 1, allocatedH: 1778 }] }]);
-              const C = P.commissionService;
+              const C = P.commissionService; const wasOn = C.settings().enabled; await C.setEnabled(true, 'QA');
               await C.saveRule({ userIds: ['qa-u'], basis: 'percentage', value: 1000, itemIds: ['qa-a', 'qa-b'], status: 'active' });
               await C.recordForSale({ saleId: 'qa-s', invoiceNumber: 'QA1', userId: 'qa-u', lines });
               C.reverseForSale({ saleId: 'qa-s', reason: 'return', share: () => 0.5 });
               C.reverseForSale({ saleId: 'qa-s', reason: 'cancel', share: () => 1 });
               C.reverseForSale({ saleId: 'qa-s', reason: 'again', share: () => 1 });
-              const mine = (await C.list('qa-u')).filter((e) => e.saleId === 'qa-s');
+              const mine = (await C.list('qa-u')).filter((e) => e.saleId === 'qa-s'); await C.setEnabled(wasOn, 'QA');
               return { lines: lines.map((l) => l.itemId + ' ' + l.grossH), earned: mine.filter((e) => e.amountH > 0).map((e) => e.amountH).sort(), net: mine.reduce((n, e) => n + e.amountH, 0), rows: mine.length }; }""")
             ok = r["lines"] == ["qa-a 2222", "qa-b 1778"] and sorted(r["earned"]) == [178, 222] and r["net"] == 0 and r["rows"] == 6
             self.part("R3-MAJ-03", ok, f"bundle parts {r['lines']}; earned {r['earned']}; after return half + cancel + a repeated cancel: net {r['net']} over {r['rows']} rows.")
@@ -1517,6 +1624,57 @@ class Run:
         self.guard("R4-MAJ-07", r4_catalog, page)
 
         # ---------------- 1 Jan 2027: dialog fields lost focus on every key (Modal re-focused its panel on each render)
+        def r6_front_end():
+            r = page.evaluate((Path(__file__).parent / "r6" / "r6_fo.js").read_text())
+            c, ty, pay, vat, q, act, rec = (r.get(k) or {} for k in ("commission", "types", "payroll", "vat", "qty", "actor", "recon"))
+            self.part("R6-MAJ-01", c.get("fixed2") == 1000 and c.get("earned") == [1000] and c.get("net") == 0,
+                      f"fixed 5 × 2 → {c.get('fixed2')}; earned {c.get('earned')}; after renumber + return net {c.get('net')} {c.get('error', '')}")
+            self.part("R6-MAJ-02", c.get("offEntries") == 0 and c.get("used") == "deactivated" and c.get("unused") == "deleted",
+                      f"switched off → {c.get('offEntries')} entries; rule with history {c.get('used')}; unused rule {c.get('unused')}.")
+            self.part("R6-MAJ-03", ty.get("barberShop") == "barber" and ty.get("arSalon") == "salon" and ty.get("dry") == "laundry" and ty.get("unknown") == "other"
+                      and ty.get("servedBy") == "required" and ty.get("laundryCustomer") == "required", f"{ty}")
+            self.part("R6-MAJ-05", pay.get("base") == 0 and pay.get("noProfile") is True and pay.get("kept") is True, f"{pay}")
+            self.part("R6-MAJ-08", vat.get("noTrn") == 0 and vat.get("withTrn") == 0.15 and vat.get("forcedNone") == 0, f"{vat}")
+            self.part("R6-MAJ-09", q.get("half") == 0.5 and q.get("oneHalf") == 1.5 and q.get("piece") == 1 and q.get("zero") == 0 and q.get("gross") == 1000, f"{q}")
+            self.part("R6-MAJ-10", act.get("hits") == [], f"files with a hardcoded name: {act.get('hits')}")
+            self.part("R6-MAJ-11", rec.get("missingDocs") == [] and rec.get("relinks") == ["6"] and rec.get("strays") == ["99"], f"{rec}")
+        self.guard("R6-MAJ-01", r6_front_end, page)
+
+        def r6_laundry_and_statement():
+            self.set_type(page, "laundry")
+            r = page.evaluate("""async () => { const P = window.__pos; const me = await P.userService.current();
+              const b = me.defaultBranchId || me.branchIds[0]; const st = await P.restaurantSessionService.status(b);
+              if (!st.open) await P.restaurantSessionService.open({ branchId: b, openingBalanceH: 0 }, { id: 'qa', name: 'QA', permissions: P.ALL_PERMISSIONS });
+              const no = String(880000 + Math.floor(Math.random() * 99999));
+              await P.kitchenService.createFromSale({ orderNumber: no, customerName: 'QA Laundry', totalH: 1500, items: [{ productId: 'qa', nameAr: 'كي', nameEn: 'Ironing', quantity: 3 }], orderType: 'takeaway', startAs: 'open' });
+              return no; }""")
+            self.goto(page, "/collection", 2500)
+            page.get_by_test_id("collect-tab-work").click(); page.wait_for_timeout(600)
+            has_btn = page.get_by_test_id(f"mark-ready-{r}").count() == 1
+            if has_btn:
+                page.get_by_test_id(f"mark-ready-{r}").click(); page.wait_for_timeout(400)
+                page.locator("[role=dialog]").get_by_role("button", name=re.compile("^Yes")).last.click(); page.wait_for_timeout(1200)
+            status = page.evaluate(f"async () => ((await window.__pos.kitchenService.list()).find((o) => String(o.orderNumber) === '{r}') || {{}}).status")
+            self.part("R6-MAJ-12", has_btn and status == "ready", f"laundry order {r}: 'Mark ready' on In progress {has_btn}; status after {status!r}.")
+
+            st = page.evaluate("""async () => { const P = window.__pos; const me = await P.userService.current(); const b = me.defaultBranchId || me.branchIds[0];
+              const items = (await P.catalogService.posItems()).filter((i) => i.priceH > 0 && i.kind === 'product' && !i.trackInventory && !(i.modifierGroups || []).some((g) => g.required));
+              const cust = (await P.customerService.list()).find((c) => c.creditLimitH >= 100000) || (await P.customerService.list())[0];
+              const it = items[0]; const before = (await P.customerService.get(cust.id)).balanceH;
+              const l = [{ id: 'l' + Math.random().toString(36).slice(2, 8), itemId: it.id, kind: it.kind, nameAr: it.nameAr, nameEn: it.nameEn, quantity: 1, unitPriceH: it.priceH, unitCostH: it.costH || 0, discountH: 0 }];
+              let sale = null;
+              for (const t of [it.priceH, Math.round(it.priceH * 1.15)]) { try { sale = await P.salesService.commit({ branchId: b, lines: l, payments: [{ method: 'credit', amountH: t }], customerId: cust.id, discountH: 0, tenderedH: null, cashierName: 'QA', orderType: 'takeaway', kitchenRoute: 'none', idempotencyKey: crypto.randomUUID() }); break; } catch (e) { } }
+              if (!sale) return { error: 'credit sale refused' };
+              await P.salesService.voidSale(sale.id, 'QA cancel', 'QA', 'customer_changed_mind');
+              const rows = (await P.customerService.statement(cust.id)).filter((e) => e.reference === sale.invoiceNumber);
+              const after = (await P.customerService.get(cust.id)).balanceH;
+              return { kinds: rows.map((e) => e.kind + ':' + e.amountH + (e.cancelled ? ':cancelled' : '')), before, after, total: sale.totalH }; }""")
+            kinds = st.get("kinds") or []
+            ok = (len(kinds) == 2 and any(k.startswith("credit_sale:") and k.endswith(":cancelled") for k in kinds)
+                  and any(k == f"cancellation:-{st.get('total')}" for k in kinds) and st.get("before") == st.get("after"))
+            self.part("R6-MAJ-13", ok, f"statement rows for the cancelled invoice {kinds}; balance {st.get('before')} → {st.get('after')} {st.get('error', '')}")
+        self.guard("R6-MAJ-12", r6_laundry_and_statement, page)
+
         def r5_dialog_typing():
             ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True)
             ctx.add_init_script("localStorage.setItem('app.language','en')")

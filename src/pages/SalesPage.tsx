@@ -217,10 +217,10 @@ export default function SalesPage() {
     return true;
   }
 
-  async function handleVoid(reason: string, code: CancelReasonCode): Promise<boolean> {
+  async function handleVoid(reason: string, code: CancelReasonCode, options?: { restock?: boolean }): Promise<boolean> {
     if (!selected) return false;
 
-    const result = await safeCall(() => salesService.voidSale(selected.id, reason, actorName, code));
+    const result = await safeCall(() => salesService.voidSale(selected.id, reason, actorName, code, undefined, options));
 
     if (!result.ok) {
       toast.error(t('sales.toast.failed'), result.error.message);

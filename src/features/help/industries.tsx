@@ -27,9 +27,51 @@ export const INDUSTRIES: Industry[] = [
   { id: 'more', types: [], icon: Sparkles, tint: 'bg-violet-100 text-violet-700' },
 ];
 
+export const BUSINESS_TYPE_IDS = ['restaurant', 'cafe', 'bakery', 'retail', 'grocery', 'wholesale', 'barber', 'salon', 'laundry', 'repair', 'professional', 'education', 'other'] as const;
+
+const TYPE_ALIASES: Record<string, string> = {
+  coffee: 'cafe', 'coffee shop': 'cafe', coffeeshop: 'cafe', cafeteria: 'cafe', 'مقهى': 'cafe', 'كافيه': 'cafe', 'كوفي': 'cafe',
+  'مطعم': 'restaurant', food: 'restaurant', 'food truck': 'restaurant',
+  'مخبز': 'bakery', 'مخبوزات': 'bakery', pastry: 'bakery', patisserie: 'bakery',
+  'retail shop': 'retail', shop: 'retail', store: 'retail', 'متجر': 'retail', 'تجزئة': 'retail',
+  supermarket: 'grocery', minimarket: 'grocery', 'بقالة': 'grocery', 'سوبرماركت': 'grocery',
+  wholesaler: 'wholesale', 'جملة': 'wholesale', 'بيع بالجملة': 'wholesale',
+  'barber shop': 'barber', barbershop: 'barber', barbers: 'barber', 'حلاق': 'barber', 'صالون حلاقة': 'barber', 'حلاقة': 'barber',
+  beauty: 'salon', 'beauty salon': 'salon', spa: 'salon', 'صالون': 'salon', 'صالون تجميل': 'salon', 'مشغل': 'salon',
+  'dry cleaning': 'laundry', 'dry cleaner': 'laundry', laundromat: 'laundry', 'مغسلة': 'laundry', 'مغسلة ملابس': 'laundry',
+  'repair shop': 'repair', workshop: 'repair', maintenance: 'repair', 'ورشة': 'repair', 'صيانة': 'repair',
+  'professional services': 'professional', services: 'professional', consulting: 'professional', 'خدمات': 'professional', 'خدمات مهنية': 'professional',
+  training: 'education', school: 'education', academy: 'education', 'تعليم': 'education', 'تدريب': 'education',
+  others: 'other', 'أخرى': 'other', 'اخرى': 'other',
+};
+
+/**
+ * HR-P0-03 / OPS-P0-03: the one stable id for any spelling of a business type (case, spaces, dashes, underscores,
+ * accents, Arabic). "Barber shop" used to fall back to the generic checkout (provider optional instead of required).
+ * Unknown → 'other' (shown as such), empty → null. Must match BusinessTypes.Canonical in MyPosAPI.
+ */
+export function canonicalBusinessType(raw: string | null | undefined): string | null {
+  let text = (raw ?? '').trim().toLowerCase().replace(/[_-]/g, ' ');
+  if (!text) return null;
+  text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').split(/\s+/).filter(Boolean).join(' ');
+  if ((BUSINESS_TYPE_IDS as readonly string[]).includes(text)) return text;
+  if (TYPE_ALIASES[text]) return TYPE_ALIASES[text];
+  const words = text.split(' ');
+  const known = BUSINESS_TYPE_IDS.find((t) => t !== 'other' && words.includes(t));
+  if (known) return known;
+  /* "صالون نسائي", "The barber shop", "مغسلة الأمل": a known alias inside the name (pairs of words first, then single
+     words, with the Arabic article "ال" taken off). */
+  const bare = words.map((w) => (w.startsWith('ال') && w.length > 3 ? w.slice(2) : w));
+  for (const list of [words, bare]) {
+    for (let i = 0; i + 1 < list.length; i++) { const hit = TYPE_ALIASES[`${list[i]} ${list[i + 1]}`]; if (hit) return hit; }
+    for (const w of list) if (TYPE_ALIASES[w]) return TYPE_ALIASES[w];
+  }
+  return 'other';
+}
+
 /** The industry for a sign-up business type ("Laundry", "barber"…); unknown or missing → null. */
 export function industryFor(businessType: string | null | undefined): Industry | null {
-  const type = (businessType ?? '').trim().toLowerCase();
+  const type = canonicalBusinessType(businessType) ?? '';
   if (!type) return null;
   return INDUSTRIES.find((i) => i.types.includes(type)) ?? INDUSTRIES.find((i) => i.id === 'more')!;
 }

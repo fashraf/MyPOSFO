@@ -36,6 +36,18 @@ async function syncBusiness(fetched?: Promise<Business>): Promise<void> {
   const business = await (fetched ?? api.get<Business>('/api/business'));
   patchSlice<{ users: AnyRow[]; branches: AnyRow[]; branchSettings?: Record<string, Record<string, unknown>> }>('access', (current) => {
     const localUsers = new Map((current.users ?? []).map((u) => [String(u.id), u]));
+    /* HR-P0-05: a person created on this device before the server id came back (or an older copy) is matched by
+       email / username, so their staff file (nationality, job title, documents) is not dropped on reload. */
+    const serverIds = new Set(business.users.map((u) => String(u.id)));
+    const byContact = new Map<string, AnyRow>();
+    for (const u of current.users ?? []) {
+      if (serverIds.has(String(u.id))) continue;
+      for (const key of [u.email, u.username]) if (typeof key === 'string' && key.trim()) byContact.set(key.trim().toLowerCase(), u);
+    }
+    const matchLocal = (u: Business['users'][number]) =>
+      localUsers.get(u.id) ?? byContact.get((u.email ?? '').toLowerCase()) ?? byContact.get((u.username ?? '').toLowerCase());
+    /* HR-P0-04: staff records without sign-in exist only here (no server account): always kept. */
+    const staffOnly = (current.users ?? []).filter((u) => u.loginEnabled === false && !serverIds.has(String(u.id)));
     const localBranches = new Map((current.branches ?? []).map((b) => [String(b.id), b]));
     const branchIds = business.branches.map((b) => b.id);
     const settings = { ...(current.branchSettings ?? {}) };
@@ -51,8 +63,8 @@ async function syncBusiness(fetched?: Promise<Business>): Promise<void> {
           createdAt: mine.createdAt ?? new Date().toISOString(), updatedAt: mine.updatedAt ?? new Date().toISOString(),
         };
       }),
-      users: business.users.map((u) => {
-        const mine = localUsers.get(u.id);
+      users: [...business.users.map((u) => {
+        const mine = matchLocal(u);
         const name = u.nameEn ?? u.nameAr ?? '';
         const [firstName, ...rest] = name.split(' ');
         const keepBranches = Array.isArray(mine?.branchIds) ? (mine!.branchIds as string[]).filter((b) => branchIds.includes(b)) : [];
@@ -70,7 +82,7 @@ async function syncBusiness(fetched?: Promise<Business>): Promise<void> {
           status: u.status === 'suspended' || u.status === 'expired' ? u.status : 'active',
           branchIds: ownBranches, defaultBranchId: ownBranches.includes(String(mine?.defaultBranchId)) ? mine!.defaultBranchId : (ownBranches[0] ?? null),
         };
-      }),
+      }), ...staffOnly],
     };
   });
   patchSlice<{ profile: Record<string, unknown> }>('company', (current) => ({

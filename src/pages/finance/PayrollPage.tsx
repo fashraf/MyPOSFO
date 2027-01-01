@@ -80,20 +80,48 @@ export default function PayrollPage() {
       return;
     }
 
-    /* A default base salary stands in for an HR field the system does not yet
-       hold; the figure is editable before paying. */
+    /* HR-P0-06: each person's own pay profile — never an invented SAR 4,000. Someone without a profile is listed with
+       0 and marked "salary not set", so the owner sees it instead of paying a made-up amount. People with no salary
+       but earned commission (a provider without sign-in) are included too. */
+    const profiles = payrollService.profiles();
     const staff = staffResult.data
       .filter((member) => member.status === 'active')
-      .map((member) => ({
-        userId: member.id,
-        nameAr: member.nameAr,
-        nameEn: member.nameEn,
-        baseSalaryH: 400000,
-      }));
+      .map((member) => {
+        const profile = profiles[member.id];
+        return {
+          userId: member.id,
+          nameAr: member.nameAr,
+          nameEn: member.nameEn,
+          baseSalaryH: profile?.baseSalaryH ?? 0,
+          allowancesH: profile?.allowancesH ?? 0,
+          deductionsH: profile?.deductionsH ?? 0,
+          noProfile: !profile,
+        };
+      });
 
     const draft = await safeCall(() => payrollService.draft({ period, staff }));
-    if (draft.ok) setLines(draft.data);
+    if (draft.ok) {
+      setLines(draft.data);
+      void payrollService.saveDraft(period, draft.data, actor);
+    }
     setBusy(false);
+  }
+
+  /* HR-P0-06: a draft is kept per month and comes back after a reload. */
+  useEffect(() => {
+    if (!period) return;
+    const saved = payrollService.savedDraft(period);
+    setLines(saved ? saved.lines : []);
+  }, [period]);
+
+  async function rememberSalary(line: PayrollLine) {
+    const result = await safeCall(() => payrollService.setProfile(line.userId, {
+      baseSalaryH: line.baseSalaryH, allowancesH: line.allowancesH ?? 0, deductionsH: line.deductionsH,
+    }, actor));
+    if (result.ok) {
+      updateLine(line.userId, { noProfile: false });
+      toast.success(t('payroll.profileSaved', { name: nameOf(line) }));
+    } else toast.error(t('payroll.toast.failed'), result.error.message);
   }
 
   /* Opening the breakdown is how a commission figure stops being something an
@@ -105,13 +133,15 @@ export default function PayrollPage() {
   }
 
   function updateLine(userId: string, patch: Partial<PayrollLine>) {
-    setLines((current) =>
-      current.map((line) => {
+    setLines((current) => {
+      const next = current.map((line) => {
         if (line.userId !== userId) return line;
         const merged = { ...line, ...patch };
         return { ...merged, netPayH: netPayH(merged) };
-      }),
-    );
+      });
+      if (period) void payrollService.saveDraft(period, next, actor);
+      return next;
+    });
   }
 
   async function pay() {
@@ -139,7 +169,7 @@ export default function PayrollPage() {
 
   const totals = lines.reduce(
     (sum, line) => ({
-      salaries: sum.salaries + line.baseSalaryH,
+      salaries: sum.salaries + line.baseSalaryH + (line.allowancesH ?? 0),
       commission: sum.commission + line.commissionH,
       net: sum.net + line.netPayH,
     }),
@@ -196,6 +226,7 @@ export default function PayrollPage() {
                 <TableRow>
                   <TableHeaderCell>{t('payroll.columns.employee')}</TableHeaderCell>
                   <TableHeaderCell numeric>{t('payroll.columns.base')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t('payroll.columns.allowances')}</TableHeaderCell>
                   <TableHeaderCell numeric>{t('payroll.columns.commission')}</TableHeaderCell>
                   <TableHeaderCell numeric>{t('payroll.columns.deductions')}</TableHeaderCell>
                   <TableHeaderCell numeric>{t('payroll.columns.net')}</TableHeaderCell>
@@ -205,7 +236,13 @@ export default function PayrollPage() {
               <TableBody>
                 {lines.map((line) => (
                   <TableRow key={line.userId}>
-                    <TableCell className="font-medium text-ink-900">{nameOf(line)}</TableCell>
+                    <TableCell className="font-medium text-ink-900">
+                      {nameOf(line)}
+                      {line.noProfile && <Badge tone="warning" className="ms-1.5">{t('payroll.noProfile')}</Badge>}
+                      <button type="button" onClick={() => void rememberSalary(line)} className="ms-2 text-2xs text-brand-700 underline" data-testid={`payroll-remember-${line.userId}`}>
+                        {t('payroll.remember')}
+                      </button>
+                    </TableCell>
 
                     <TableCell numeric>
                       <PriceInput
@@ -217,6 +254,16 @@ export default function PayrollPage() {
                             baseSalaryH: toMinorUnits(event.target.value || '0'),
                           })
                         }
+                      />
+                    </TableCell>
+
+                    <TableCell numeric>
+                      <PriceInput
+                        inputSize="sm"
+                        className="w-24"
+                        value={(line.allowancesH ?? 0) === 0 ? '' : fromMinorUnits(line.allowancesH ?? 0)}
+                        onChange={(event) => updateLine(line.userId, { allowancesH: toMinorUnits(event.target.value || '0') })}
+                        placeholder="0.00"
                       />
                     </TableCell>
 

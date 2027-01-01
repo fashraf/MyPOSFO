@@ -682,6 +682,7 @@ export const en = {
       goToPos: 'Open point of sale',
     },
     detail: {
+      servedBy: 'Served by {name}',
       takenOn: 'Taken on',
       app: 'Nazad POS app · {device}',
       web: 'Web · {browser} {os}',
@@ -770,8 +771,9 @@ export const en = {
       month: 'Last 30 days',
     },
     kpi: {
-      sales: 'Sales',
-      salesHelp: 'Total of completed invoices, including VAT. Voided sales are excluded.',
+      sales: 'Net sales',
+      salesHelp: 'Completed invoices including VAT, less returns (credit notes). Cancelled invoices are excluded.',
+      grossLessReturns: '{gross} sold − {returns} returned',
       transactions: 'Transactions',
       transactionsHelp: 'How many invoices were completed.',
       average: 'Average sale',
@@ -1133,6 +1135,7 @@ export const en = {
     toast: { created: 'Role created', updated: 'Role updated', deleted: 'Role deleted', failed: 'Could not save' },
   },
   users: {
+    loginEnabled: { label: 'Can sign in to Nazad', onHelp: 'Signs in with a username, email or mobile, a password and a 4-digit passkey.', offHelp: 'Staff record only: no password, passkey, role or device session, and no user seat. Can still be chosen as "Served by", earn commission and be paid.' },
     review: {
       title: 'Save these changes?',
       description: 'Check the changes to {name}, then save.',
@@ -1319,10 +1322,12 @@ export const en = {
       recordPayment: 'Record payment',
       running: 'Balance',
       reference: 'Reference',
+      inCredit: 'In the customer\'s favour — use it on their next purchase or refund it',
       entryKind: {
         credit_sale: 'Credit sale',
         payment: 'Payment received',
         credit_note: 'Refund',
+        cancellation: 'Cancelled',
       },
     },
     payment: {
@@ -2182,6 +2187,7 @@ export const en = {
     },
   },
   restock: {
+    vat: { label: 'VAT on this delivery', none: 'No VAT', standard: '15% VAT added', hasNumber: 'Supplier VAT number {{number}}', noNumber: 'No VAT number on file for this supplier: choose what their invoice shows' },
     title: 'Restock products',
     description: 'Record a delivery and put the stock back on the shelf.',
     open: 'Restock',
@@ -2541,6 +2547,7 @@ export const en = {
       walking: 'Walking customer',
       servedBy: 'Served by',
       servedByPlaceholder: 'Who performed this?',
+      sameAsOrder: 'Same as the order',
       servedByRequired: 'Choose who served this customer.',
       tabWalkin: 'Walk-in',
       tabCustomer: 'Customer',
@@ -3147,12 +3154,16 @@ export const en = {
     toast: { posted: 'Opening balances posted', failed: 'Could not post' },
   },
   payroll: {
+    noProfile: 'Salary not set',
+    remember: 'Save as monthly pay',
+    profileSaved: '{name}: monthly pay saved',
     title: 'Payroll',
     description: 'Salaries and commission, period by period.',
     period: 'Period',
     generate: 'Build draft',
     pay: 'Pay payroll',
     columns: {
+      allowances: 'Allowances',
       employee: 'Employee',
       base: 'Base salary',
       commission: 'Commission',
@@ -3163,7 +3174,7 @@ export const en = {
     commissionFrozen: 'Commission is what was earned at each sale, not a recalculation.',
     paidOn: 'Payment date',
     confirmTitle: 'Pay this payroll?',
-    confirmDescription: 'Salaries and commission are posted and the money leaves the bank.',
+    confirmDescription: 'Records salaries and commission as paid in the books (payroll expense, paid from bank). Nazad does not transfer money: pay your staff through your bank as usual.',
     alreadyPaid: 'Paid',
     empty: {
       title: 'No payroll runs yet',
@@ -3180,6 +3191,9 @@ export const en = {
     columns: { invoice: 'Invoice', item: 'Item', line: 'Line total', amount: 'Commission' },
   },
   commissionRules: {
+    switch: { title: 'Commission', on: 'On', off: 'Off', onHelp: 'New sales earn commission under the active rules below.', offHelp: 'Off: no new commission is earned. Selling, "Served by", stock and salaries are unchanged; earned amounts stay payable.', changed: 'changed by {by} on {at}', turnOn: 'Turn commission on', turnOff: 'Turn commission off', onToast: 'Commission is on for new sales', offToast: 'Commission is off. Nothing already earned was changed' },
+    deactivate: 'Switch off',
+    activate: 'Switch on',
     title: 'Commission rules',
     description: 'What each employee earns on what they sell.',
     add: 'Add rule',
@@ -3213,7 +3227,7 @@ export const en = {
       title: 'No commission rules',
       description: 'Add a rule so staff earn a share of what they sell.',
     },
-    toast: { created: 'Rule added', failed: 'Could not save the rule' },
+    toast: { created: 'Rule added', failed: 'Could not save the rule', deleted: 'Rule deleted', keptInactive: 'Rule switched off (kept: commission was earned under it)' },
   },
   commissionDetail: {
     title: 'Commission for {name}',
@@ -3693,6 +3707,8 @@ export const en = {
     completed: 'Completed',
     completedHint: 'Handed over at the counter — nothing to prepare.',
     stage: {
+      readyDelivery: 'Ready — waiting for the driver',
+      collectedDelivery: 'Dispatched for delivery',
       received: 'Waiting for the kitchen',
       preparing: 'Being prepared',
       ready: 'Ready — waiting for pickup',
@@ -3701,6 +3717,7 @@ export const en = {
       cancelled: 'Cancelled',
     },
     short: {
+      collectedDelivery: 'Dispatched',
       received: 'In queue',
       preparing: 'Preparing',
       ready: 'Ready',
@@ -3754,6 +3771,9 @@ export const en = {
     },
   },
   cancelOrder: {
+    disposition: { title: 'What happens to the items?', restock: 'They go back into stock to be sold again', waste: 'Made, used or not returned — record as waste (stock is not restored)' },
+    offAccount: 'Taken off the customer\'s account',
+    offAccountHint: 'Anything the customer already paid against this invoice stays as credit in their favour and is shown on their statement.',
     correctTitle: 'Correct invoice {invoice}?',
     correctBody: 'Invoice {invoice} is issued and reported to ZATCA, so it is never changed. Saving the edit issues a credit note that cancels invoice {invoice} and a new invoice for the corrected order; what was paid is carried over. Both documents stay in the records.',
     correctGo: 'Correct with a credit note',
@@ -3762,7 +3782,7 @@ export const en = {
     note: 'Note',
     notePlaceholder: 'Anything the manager should know',
     noteRequired: 'Write a short note when the reason is “Other”.',
-    refund: 'Customer gets back',
+    refund: 'Paid back now (cash or card)',
     kitchenWarning: 'The kitchen has already started this order. Food may be wasted.',
     edit: 'Edit order',
     editLocked: 'Editing is closed because the kitchen has started. You can still cancel.',
@@ -4402,6 +4422,7 @@ export const en = {
     title: 'Collection & dispatch',
     subtitle: 'Orders the kitchen has finished, waiting to leave',
     tabs: {
+      work: 'In progress',
       ready: 'Ready',
       done: 'Handed over today',
     },
@@ -4416,7 +4437,11 @@ export const en = {
     dispatchedAt: 'Dispatched',
     handedAt: 'Handed over',
     undo: 'Put back to Ready',
+    workEmpty: 'Nothing in progress',
+    markReady: 'Mark ready',
     confirm: {
+      readyTitle: 'Mark {order} ready for pickup?',
+      readyBody: 'The customer can collect it once it is ready.',
       handTitle: 'Hand over {order}?',
       dispatchTitle: 'Dispatch {order}?',
       backTitle: 'Put {order} back to Ready?',
@@ -4424,6 +4449,7 @@ export const en = {
       backBody: 'Use this if it was marked by mistake.',
     },
     toast: {
+      marked: '{order} is ready for pickup',
       handed: '{order} handed over',
       dispatched: '{order} dispatched',
       back: '{order} is back in Ready',
@@ -4634,6 +4660,8 @@ export const en = {
       cashCreate: 'record cash movements',
     },
     fields: {
+      netSales: 'Net sales (incl. tax)',
+      returns: 'Returns and late cancellations',
       sessionId: 'Session',
       businessDate: 'Business date',
       branch: 'Branch',
@@ -4646,10 +4674,10 @@ export const en = {
       openingBalance: 'Opening balance',
       openingCash: 'Opening cash (SAR)',
       notes: 'Notes',
-      totalSales: 'Total sales',
+      totalSales: 'Sales before returns',
       gross: 'Gross (before discounts)',
-      net: 'Net (excl. tax)',
-      vat: 'Tax',
+      net: 'Net after returns (excl. tax)',
+      vat: 'Tax after returns',
       orders: 'Orders',
       completed: 'Completed',
       cancelled: 'Cancelled',

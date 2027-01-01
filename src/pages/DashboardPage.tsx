@@ -231,7 +231,16 @@ export default function DashboardPage() {
               <InfoHint content={t('dashboard.kpi.salesHelp')} />
             </span>
           }
-          value={<CurrencyDisplay amount={analytics?.salesH ?? 0} />}
+          value={
+            <span data-testid="kpi-net-sales">
+              <CurrencyDisplay amount={analytics?.salesH ?? 0} />
+              {(analytics?.refundsH ?? 0) > 0 && (
+                <span className="block text-2xs font-normal text-ink-500" data-testid="kpi-gross-returns">
+                  {t('dashboard.kpi.grossLessReturns', { gross: formatCurrency(analytics?.grossSalesH ?? 0, { language }), returns: formatCurrency(analytics?.refundsH ?? 0, { language }) })}
+                </span>
+              )}
+            </span>
+          }
           change={changeRatio(analytics?.salesH ?? 0, analytics?.previous.salesH ?? 0)}
           changeLabel={t('dashboard.kpi.vsPrevious')}
           spark={spark}

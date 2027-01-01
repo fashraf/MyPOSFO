@@ -20,6 +20,7 @@ import {
   weightedAverageCostH,
 } from '@/types/inventory';
 import { VAT_RATE } from '@/types/sales';
+import { activeTax } from '@/types/tax';
 import { isProduct, stockLevelOf } from '@/types/catalog';
 import type { Product, Vendor } from '@/types/catalog';
 import { HttpError } from './http';
@@ -272,6 +273,18 @@ export interface ReceiveStockInput {
   paidOnReceipt: boolean;
   note: string;
   receivedBy: string;
+  /**
+   * OPS-P0-04: the supplier's invoice decides VAT, never a default. 'none' = no VAT on this delivery (supplier not
+   * registered, zero-rated, or the invoice shows none); 'standard' = 15% on top, as the supplier invoiced it.
+   * Missing → 'standard' only when the supplier has a VAT number on file, else 'none'.
+   */
+  vatMode?: 'none' | 'standard';
+}
+
+/** The VAT rate a delivery carries (see ReceiveStockInput.vatMode). */
+export function purchaseVatRate(mode: ReceiveStockInput['vatMode'], vendorVatNumber: string | undefined): number {
+  const effective = mode ?? ((vendorVatNumber ?? '').trim() ? 'standard' : 'none');
+  return effective === 'standard' ? VAT_RATE : 0;
 }
 
 export const purchaseService = {
@@ -351,7 +364,14 @@ export const purchaseService = {
       });
     }
 
-    const totals = computePurchaseTotals(input.lines, VAT_RATE);
+    const rate = purchaseVatRate(input.vatMode, vendor.vatNumber);
+    const totals = computePurchaseTotals(input.lines, rate);
+    /* A business that is not VAT registered cannot reclaim VAT it pays: it is part of what the stock cost. */
+    const recoverable = activeTax().enabled;
+    const capitalise = rate > 0 && !recoverable;
+    const stockLines = capitalise
+      ? input.lines.map((line) => ({ ...line, unitCostH: Math.round(line.unitCostH * (1 + rate)) }))
+      : input.lines;
     const now = timestamp();
     purchaseSequence += 1;
 
@@ -379,12 +399,12 @@ export const purchaseService = {
     if (SERVER_CORE) {
       await api.post('/api/stock/receive', {
         reference: purchase.reference, vendorName: vendor.nameEn,
-        lines: input.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, unitCostH: line.unitCostH })),
+        lines: stockLines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, unitCostH: line.unitCostH })),
       });
       await refreshStock();
     }
 
-    for (const line of SERVER_CORE ? [] : input.lines) {
+    for (const line of SERVER_CORE ? [] : stockLines) {
       const item = await catalogService.get(line.itemId);
 
       if (isProduct(item) && item.trackInventory) {
@@ -421,8 +441,8 @@ export const purchaseService = {
       description: `Delivery from ${vendor.nameEn}`,
       actor: input.receivedBy,
       lines: [
-        debit('1200', totals.subtotalH, 'Inventory'),
-        debit('1300', totals.taxH, 'Input VAT'),
+        debit('1200', capitalise ? totals.totalH : totals.subtotalH, 'Inventory'),
+        debit('1300', capitalise ? 0 : totals.taxH, 'Input VAT'),
         credit(input.paidOnReceipt ? '1000' : '2000', totals.totalH, vendor.nameEn),
       ],
     });

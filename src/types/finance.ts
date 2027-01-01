@@ -756,14 +756,18 @@ export function ruleApplies(rule: CommissionRule, userId: ID, itemId: ID): boole
   return true;
 }
 
-export function commissionForH(rule: CommissionRule, lineGrossH: number): number {
+/** HR-P0-01: a percentage of the line's amount, or a fixed amount per unit performed (qty 2 × SAR 5 = SAR 10). */
+export function commissionForH(rule: CommissionRule, lineGrossH: number, units = 1): number {
   return rule.basis === 'percentage'
     ? Math.round((lineGrossH * rule.value) / 10_000)
-    : rule.value;
+    : Math.round(rule.value * Math.max(0, units));
 }
 
 export interface CommissionEntry extends Timestamped {
   id: ID;
+  /** The rule it was earned under, and how many units (fixed rules pay per unit). */
+  ruleId?: ID;
+  units?: number;
   saleId: ID;
   invoiceNumber: string;
   userId: ID;
@@ -789,9 +793,13 @@ export interface PayrollLine {
   nameAr: string;
   nameEn: string;
   baseSalaryH: number;
+  /** HR-P0-06: recurring allowances from the pay profile (housing, transport …). */
+  allowancesH?: number;
   commissionH: number;
   deductionsH: number;
   netPayH: number;
+  /** No salary set for this person (shown, never replaced by an invented figure). */
+  noProfile?: boolean;
 }
 
 export interface PayrollRun extends Timestamped {
@@ -807,5 +815,5 @@ export interface PayrollRun extends Timestamped {
 }
 
 export function netPayH(line: Omit<PayrollLine, 'netPayH'>): number {
-  return line.baseSalaryH + line.commissionH - line.deductionsH;
+  return line.baseSalaryH + (line.allowancesH ?? 0) + line.commissionH - line.deductionsH;
 }

@@ -2,7 +2,7 @@ import { RefreshButton } from '@/components/ui';
 import { useTicketScope } from '@/hooks/useTicketScope';
 import { newestOrderFirst } from '@/lib/orderSort';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bike, Check, HandPlatter, Package, ShoppingBag, Undo2, Utensils, type LucideIcon, Car } from 'lucide-react';
+import { Bike, Check, CheckCircle2, HandPlatter, Package, ShoppingBag, Undo2, Utensils, type LucideIcon, Car } from 'lucide-react';
 import { ConfirmModal } from '@/components/ui';
 import { useToast } from '@/contexts/ToastContext';
 import { useI18n, useTranslation } from '@/i18n';
@@ -12,7 +12,7 @@ import { formatElapsed } from '@/types/kitchen';
 import type { KitchenOrder, OrderType } from '@/types/kitchen';
 import { playChime, ticketLabel, viewOf } from '@/features/kitchen/kds';
 import { EditedBadge } from '@/features/kitchen/EditedBadge';
-import { useCheckoutRules } from '@/services/menuConfigService';
+import { useCheckoutRules, useWorkOrders } from '@/services/menuConfigService';
 
 /*
  * Collection & dispatch — the pass.
@@ -24,7 +24,7 @@ import { useCheckoutRules } from '@/services/menuConfigService';
  * mistake.
  */
 
-type Tab = 'ready' | 'done';
+type Tab = 'work' | 'ready' | 'done';
 const TYPE_ICON: Record<OrderType, LucideIcon> = { dine_in: Utensils, takeaway: ShoppingBag, delivery: Bike, drive_thru: Car, other: Package };
 const POLL_MS = 5000;
 
@@ -34,13 +34,15 @@ export default function DispatchPage() {
   const toast = useToast();
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  /* OPS-P0-05: no kitchen (a laundry) — work is tracked here from the sale ("In progress") until someone marks it ready. */
+  const workMode = useWorkOrders();
   const [tab, setTab] = useState<Tab>('ready');
   const [type, setType] = useState<OrderType | 'all'>('all');
   /* Only this business's order types; none at all for a barber or a laundry. */
   const { orderTypes } = useCheckoutRules();
   const showType = orderTypes.length > 0;
   const [now, setNow] = useState(() => Date.now());
-  const [confirm, setConfirm] = useState<{ order: KitchenOrder; to: 'completed' | 'ready' } | null>(null);
+  const [confirm, setConfirm] = useState<{ order: KitchenOrder; to: 'completed' | 'ready'; mark?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [seen, setSeen] = useState<Set<string> | null>(null);
 
@@ -81,6 +83,10 @@ export default function DispatchPage() {
       .sort(newestOrderFirst),
     [sessionOrders, type, today],
   );
+  const work = useMemo(
+    () => (workMode ? sessionOrders.filter((o) => (o.status === 'open' || o.status === 'preparing') && (type === 'all' || o.orderType === type)).sort(newestOrderFirst) : []),
+    [sessionOrders, type, workMode],
+  );
   const delivery = ready.filter((o) => o.orderType === 'delivery');
   const pickup = ready.filter((o) => o.orderType !== 'delivery');
 
@@ -91,7 +97,7 @@ export default function DispatchPage() {
     setBusy(false);
     if (r.ok) {
       setOrders((cur) => cur.map((o) => (o.id === r.data.id ? r.data : o)));
-      const key = confirm.to === 'ready' ? 'collect.toast.back' : confirm.order.orderType === 'delivery' ? 'collect.toast.dispatched' : 'collect.toast.handed';
+      const key = confirm.mark ? 'collect.toast.marked' : confirm.to === 'ready' ? 'collect.toast.back' : confirm.order.orderType === 'delivery' ? 'collect.toast.dispatched' : 'collect.toast.handed';
       toast.success(t(key, { order: ticketLabel(confirm.order) }));
     } else {
       toast.error(t('kitchen.toast.failed'), r.error.message);
@@ -141,11 +147,11 @@ export default function DispatchPage() {
         </div>
         <RefreshButton onRefresh={load} className="ms-auto sm:order-last" />
         <div role="tablist" className="flex gap-1 rounded-xl border border-ink-200 bg-surface p-1 max-sm:order-last max-sm:w-full">
-          {(['ready', 'done'] as Tab[]).map((key) => {
+          {((workMode ? ['work', 'ready', 'done'] : ['ready', 'done']) as Tab[]).map((key) => {
             const on = tab === key;
-            const count = key === 'ready' ? ready.length : done.length;
+            const count = key === 'work' ? work.length : key === 'ready' ? ready.length : done.length;
             return (
-              <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setTab(key)}
+              <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setTab(key)} data-testid={`collect-tab-${key}`}
                 className={cn('inline-flex min-h-[2.5rem] items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium touch:min-h-[2.75rem] touch:text-md max-sm:flex-1 max-sm:justify-center', on ? 'bg-info-50 text-info-800 ring-1 ring-info-200' : 'text-ink-600 hover:bg-ink-50')}>
                 {t(`collect.tabs.${key}`)}
                 <span className={cn('numeric rounded-full px-1.5 text-xs font-bold', on ? 'bg-white' : 'bg-ink-100', key === 'ready' ? 'text-success-700' : 'text-ink-600')}>{count}</span>
@@ -165,6 +171,27 @@ export default function DispatchPage() {
 
       {loading ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-ink-100" />)}</div>
+      ) : tab === 'work' ? (
+        work.length === 0 ? (
+          <div className="grid place-items-center rounded-xl border border-dashed border-ink-300 bg-surface py-16 text-center">
+            <HandPlatter className="h-10 w-10 text-ink-300" />
+            <p className="mt-3 text-lg font-semibold text-ink-900">{t('collect.workEmpty')}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3" data-testid="collect-work">
+            {work.map((o) => (
+              <article key={o.id} className="flex flex-col rounded-xl border border-ink-200 bg-surface p-3 shadow-xs" data-testid={`work-${o.orderNumber}`}>
+                <p className="numeric text-3xl font-bold leading-none text-ink-900">{ticketLabel(o)}</p>
+                {o.customerName && <p className="mt-1 truncate text-sm text-ink-500">{o.customerName}</p>}
+                <p className="mt-2 line-clamp-3 text-sm text-ink-600">{o.items.map((i) => `${i.quantity}× ${viewOf(i, language).name}`).join(' · ')}</p>
+                <button type="button" onClick={() => setConfirm({ order: o, to: 'ready', mark: true })} data-testid={`mark-ready-${o.orderNumber}`}
+                  className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg bg-info-600 text-md font-semibold text-white hover:bg-info-700 touch:h-12">
+                  <CheckCircle2 className="h-5 w-5" /> {t('collect.markReady')}
+                </button>
+              </article>
+            ))}
+          </div>
+        )
       ) : tab === 'ready' ? (
         ready.length === 0 ? (
           <div className="grid place-items-center rounded-xl border border-dashed border-ink-300 bg-surface py-16 text-center">
@@ -222,8 +249,8 @@ export default function DispatchPage() {
         open={Boolean(confirm)}
         loading={busy}
         variant="primary"
-        title={confirm ? t(confirm.to === 'ready' ? 'collect.confirm.backTitle' : confirm.order.orderType === 'delivery' ? 'collect.confirm.dispatchTitle' : 'collect.confirm.handTitle', { order: ticketLabel(confirm.order) }) : ''}
-        description={confirm ? t(confirm.to === 'ready' ? 'collect.confirm.backBody' : 'collect.confirm.body') : ''}
+        title={confirm ? t(confirm.mark ? 'collect.confirm.readyTitle' : confirm.to === 'ready' ? 'collect.confirm.backTitle' : confirm.order.orderType === 'delivery' ? 'collect.confirm.dispatchTitle' : 'collect.confirm.handTitle', { order: ticketLabel(confirm.order) }) : ''}
+        description={confirm ? t(confirm.mark ? 'collect.confirm.readyBody' : confirm.to === 'ready' ? 'collect.confirm.backBody' : 'collect.confirm.body') : ''}
         confirmLabel={t('kdsOrder.yes')}
         cancelLabel={t('kdsOrder.no')}
         onConfirm={() => void apply()}

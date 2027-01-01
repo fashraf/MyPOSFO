@@ -1,3 +1,4 @@
+import { useI18n } from '@/i18n';
 import {
   createContext,
   useCallback,
@@ -216,4 +217,15 @@ export function useSession(): SessionContextValue {
     throw new Error('useSession must be used inside <SessionProvider>.');
   }
   return context;
+}
+
+/**
+ * OPS-P0-08: the signed-in person's name for "posted by / received by / paid by" on documents and journal entries.
+ * Never a placeholder: a screen that records who did something takes it from the session.
+ */
+export function useActorName(): string {
+  const { user } = useSession();
+  const { language } = useI18n();
+  if (!user) return 'System';
+  return (language === 'ar' ? user.nameAr || user.nameEn : user.nameEn || user.nameAr) || user.username || 'System';
 }

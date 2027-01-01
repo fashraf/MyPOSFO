@@ -108,6 +108,12 @@ export async function flushOutbox(): Promise<void> {
         void _p;
         const saved = await api.post<Sale>('/api/sales', { sale, idempotencyKey: item.key, stockMovements: item.stockMovements });
         save(items.filter((i) => i.key !== item.key));
+        /* The offline sale now has the server's id and number: its journal entry and commission follow (before, they
+           kept the temporary P- number, so a later return found nothing to reverse). */
+        const { ledgerService } = await import('@/services/ledgerService');
+        const { commissionService } = await import('@/services/payrollService');
+        ledgerService.relabel('sale', item.sale.invoiceNumber, saved?.invoiceNumber, item.sale.id, saved?.id);
+        commissionService.relabelSale(item.sale.id, saved?.id, saved?.invoiceNumber);
         /* The kitchen ticket was made under the temporary number: give it the server's number and send it, so the
            kitchen and the order's status follow the real order (not "completed" by default). */
         await moveTicket(item.sale.invoiceNumber, saved?.invoiceNumber, saved?.orderNo).catch(() => undefined);

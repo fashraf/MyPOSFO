@@ -124,9 +124,11 @@ export interface SessionSummary {
   discountsH: number;
   netH: number;
   vatH: number;
-  /** Net + VAT: what customers were charged. */
+  /** Net + VAT: what customers were charged (before returns). */
   totalH: number;
   refundsH: number;
+  /** OPS-P0-01: sales less returns and late cancellations, incl. VAT. netH and vatH are after returns too. */
+  netSalesH?: number;
   /** Cash + card actually received. On-account sales are listed but not "received". */
   collectedH: number;
   byMethod: MethodTotal[];

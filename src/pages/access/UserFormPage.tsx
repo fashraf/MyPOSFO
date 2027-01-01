@@ -70,6 +70,8 @@ interface FormState {
   deniedPermissions: PermissionKey[];
   mustChangePassword: boolean;
   staff: StaffFileValue;
+  /** HR-P0-04: off = a staff record only (no sign-in, role or passkey). */
+  loginEnabled: boolean;
 }
 
 const EMPTY: FormState = {
@@ -92,6 +94,7 @@ const EMPTY: FormState = {
   deniedPermissions: [],
   mustChangePassword: true,
   staff: { nationality: '', jobTitle: '', joinedAt: '', documents: [] },
+  loginEnabled: true,
 };
 
 const ORIGIN_STYLES: Record<Exclude<PermissionOrigin, 'none'>, string> = {
@@ -185,6 +188,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
           extraPermissions: user.extraPermissions,
           deniedPermissions: user.deniedPermissions,
           mustChangePassword: user.mustChangePassword ?? false,
+          loginEnabled: user.loginEnabled !== false,
           staff: {
             nationality: user.nationality ?? '',
             jobTitle: user.jobTitle ?? '',
@@ -324,9 +328,12 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   /* Save: check the form here first, then (when editing) show every change for confirmation. */
   function save() {
-    if (mode === 'create' && !/^\d{4}$/.test(form.passkey)) return failLocal('passkey', t('users.fields.passkeyRequired'));
+    const signsIn = form.loginEnabled;
+    const gainsSignIn = signsIn && existing?.loginEnabled === false;
+    if (signsIn && (mode === 'create' || gainsSignIn) && !/^\d{4}$/.test(form.passkey)) return failLocal('passkey', t('users.fields.passkeyRequired'));
     if (!form.name.trim()) return failLocal('name', t('users.fields.nameRequired'));
-    if (!form.email.trim() && !form.phone.trim() && !form.username.trim()) return failLocal('email', t('users.signInRequired'));
+    if (signsIn && !form.email.trim() && !form.phone.trim() && !form.username.trim()) return failLocal('email', t('users.signInRequired'));
+    if (signsIn && !form.roleId) return failLocal('roleId', t('users.fields.chooseRole'));
     const contactProblem = checkContact(form);
     if (contactProblem) return failLocal(contactProblem[0], t(contactProblem[1]));
     if (form.password && form.password !== form.confirmPassword) return failLocal('confirmPassword', t('users.passwordMismatch'));
@@ -395,6 +402,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
       password: form.password || undefined,
       passkey: form.passkey || undefined,
       mustChangePassword: form.mustChangePassword,
+      loginEnabled: form.loginEnabled,
       nationality: form.staff.nationality || undefined,
       jobTitle: form.staff.jobTitle,
       joinedAt: form.staff.joinedAt || null,
@@ -533,8 +541,16 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 {t('users.sections.account')}
               </h2>
 
-              <p className="rounded-md bg-ink-50 px-3 py-2 text-sm text-ink-600">{t('users.signInHint')}</p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-md border border-ink-200 px-3 py-2.5" data-testid="user-login-enabled">
+                <Checkbox
+                  checked={form.loginEnabled}
+                  onChange={(e) => setForm((current) => ({ ...current, loginEnabled: e.target.checked }))}
+                  label={t('users.loginEnabled.label')}
+                />
+                <p className="mt-1 text-xs text-ink-500">{t(form.loginEnabled ? 'users.loginEnabled.onHelp' : 'users.loginEnabled.offHelp')}</p>
+              </div>
+              {form.loginEnabled && <p className="rounded-md bg-ink-50 px-3 py-2 text-sm text-ink-600">{t('users.signInHint')}</p>}
+              <div className={form.loginEnabled ? 'grid gap-4 sm:grid-cols-2' : 'hidden'}>
                 <FormField
                   label={t('users.fields.username')}
                   showOptional
@@ -602,7 +618,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 {t('users.sections.access')}
               </h2>
 
-              <FormField
+              {form.loginEnabled && <FormField
                 label={t('users.fields.role')}
                 required
                 error={errors.roleId}
@@ -624,7 +640,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
                         : role.nameEn,
                   }))}
                 />
-              </FormField>
+              </FormField>}
 
               <div className="space-y-1.5">
                 <span className="flex items-center gap-1.5 text-sm font-medium text-ink-700">

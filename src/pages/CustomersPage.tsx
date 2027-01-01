@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSession } from '@/contexts/SessionContext';
+import { useSession, useActorName } from '@/contexts/SessionContext';
 import { LoyaltySettings } from '@/features/customers/LoyaltySettings';
 import { AlertTriangle, HandCoins, UserPlus, Users, Wallet } from 'lucide-react';
 import {
@@ -43,6 +43,7 @@ export default function CustomersPage() {
   const { can } = useSession();
   const { t } = useTranslation();
   const { language } = useI18n();
+  const actorName = useActorName();
   const toast = useToast();
 
   const wizard = useDisclosure();
@@ -159,7 +160,7 @@ export default function CustomersPage() {
       customerService.recordPayment({
         ...input,
         customerId: selected.id,
-        receivedBy: 'Ahmed Ali',
+        receivedBy: actorName,
       }),
     );
 

@@ -85,7 +85,7 @@ export default function CollectionPage() {
   const openInvoices = useMemo<OpenInvoice[]>(
     () =>
       statement
-        .filter((entry) => entry.kind === 'credit_sale')
+        .filter((entry) => entry.kind === 'credit_sale' && !entry.cancelled)
         .map((entry) => ({
           id: entry.id,
           reference: entry.reference,

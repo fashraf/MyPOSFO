@@ -1,3 +1,4 @@
+import { useActorName } from '@/contexts/SessionContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileCheck, PackagePlus, Plus, Trash2, Upload } from 'lucide-react';
@@ -55,6 +56,7 @@ function emptyLine(): DraftLine {
 export default function RestockPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
+  const actorName = useActorName();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -64,6 +66,8 @@ export default function RestockPage() {
   const [loading, setLoading] = useState(true);
 
   const [vendorId, setVendorId] = useState<string | null>(null);
+  /* OPS-P0-04: VAT on this delivery is what the supplier's invoice says — chosen here, never assumed. */
+  const [vatChoice, setVatChoice] = useState<'none' | 'standard' | null>(null);
   const [invoiceRef, setInvoiceRef] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
@@ -181,7 +185,9 @@ export default function RestockPage() {
     unitCostH: entry.unitCostH,
   }));
 
-  const totals = computePurchaseTotals(purchaseLines, VAT_RATE);
+  const vendorVat = (vendors.find((vendor) => vendor.id === vendorId)?.vatNumber ?? '').trim();
+  const vatMode: 'none' | 'standard' = vatChoice ?? (vendorVat ? 'standard' : 'none');
+  const totals = computePurchaseTotals(purchaseLines, vatMode === 'standard' ? VAT_RATE : 0);
   const totalUnits = validLines.reduce((sum, entry) => sum + entry.quantity, 0);
 
   /* Same item on two lines would double-count against one stock figure. */
@@ -211,8 +217,9 @@ export default function RestockPage() {
         vendorInvoiceNumber: invoiceRef,
         lines: purchaseLines,
         paidOnReceipt: false,
+        vatMode,
         note: notes,
-        receivedBy: 'Ahmed Ali',
+        receivedBy: actorName,
       }),
     );
 
@@ -265,6 +272,18 @@ export default function RestockPage() {
                   onChange={setVendorId}
                   placeholder={t('restock.vendor')}
                 />
+              </FormField>
+
+              <FormField label={t('restock.vat.label')} hint={vendorVat ? t('restock.vat.hasNumber', { number: vendorVat }) : t('restock.vat.noNumber')}>
+                <div className="flex gap-2" role="radiogroup" data-testid="restock-vat">
+                  {(['none', 'standard'] as const).map((mode) => (
+                    <button key={mode} type="button" role="radio" aria-checked={vatMode === mode} data-testid={`restock-vat-${mode}`}
+                      onClick={() => setVatChoice(mode)}
+                      className={`h-9 flex-1 rounded-md border px-2 text-sm ${vatMode === mode ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 text-ink-700 hover:bg-ink-50'}`}>
+                      {t(`restock.vat.${mode}`)}
+                    </button>
+                  ))}
+                </div>
               </FormField>
 
               <FormField label={t('restock.invoiceRef')} showOptional>

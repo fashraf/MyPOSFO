@@ -22,11 +22,16 @@ export function OrderTracker({
   stage,
   paidAt,
   ticket,
+  orderType,
 }: {
   stage: FulfilmentStage;
   paidAt: string;
   ticket: KitchenOrder | null;
+  /** OPS-P1-11: a delivery is dispatched to a driver, not "collected by the customer". */
+  orderType?: string | null;
 }) {
+  const delivery = orderType === 'delivery';
+  const stageKey = (s: FulfilmentStage) => (delivery && s === 'collected' ? 'collectedDelivery' : delivery && s === 'ready' ? 'readyDelivery' : s) as FulfilmentStage;
   const { t, language } = useTranslation();
 
   if (stage === 'cancelled') {
@@ -60,7 +65,7 @@ export function OrderTracker({
   return (
     <div className="rounded-lg border border-ink-200 bg-surface p-3">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-md font-semibold text-ink-900">{t(`orderTrack.stage.${stage}`)}</p>
+        <p className="text-md font-semibold text-ink-900">{t(`orderTrack.stage.${stageKey(stage)}`)}</p>
         {stage !== 'collected' && ticket && (
           <span className="numeric rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-600">
             {t('orderTrack.since', { minutes })}
@@ -94,7 +99,7 @@ export function OrderTracker({
                 {done && index < currentIndex ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
               </span>
               <span className={cn('text-2xs font-medium', done ? 'text-ink-800' : 'text-ink-400')}>
-                {t(`orderTrack.short.${step.stage}`)}
+                {t(`orderTrack.short.${delivery && step.stage === 'collected' ? 'collectedDelivery' : step.stage}`)}
               </span>
             </li>
           );

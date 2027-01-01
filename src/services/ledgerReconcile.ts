@@ -99,12 +99,15 @@ const sameDay = new Set<string>();
 /** Tier each placed entry was matched on (for the evidence line). */
 const tierOf = new Map<string, number>();
 
+let knownIds = new Set<string>();
 const EXACT_MS = 10_000;
 const WINDOW_MS = 15 * 60_000;
 const gapMs = (e: JournalEntry, x: Sale) => Math.abs(new Date(e.postedAt).getTime() - new Date(x.soldAt).getTime());
 
 function tier(e: JournalEntry, x: Sale): number | null {
-  if (e.sourceId != null) return e.sourceId === x.id ? 0 : null; /* an entry linked by id belongs to that sale only */
+  /* An entry linked by id belongs to that sale only. OPS-P0-10: an id no document has (the till's own id, kept when the
+     server's id never came back to it) is not evidence either way — the entry is judged on money, tender and time. */
+  if (e.sourceId != null && knownIds.has(String(e.sourceId))) return String(e.sourceId) === String(x.id) ? 0 : null;
   if (!sameMoney(e, x) || !sameTender(e, x)) return null;
   const g = gapMs(e, x);
   if (g <= EXACT_MS) return 1;
@@ -118,6 +121,7 @@ function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entr
   ambiguous.clear();
   sameDay.clear();
   tierOf.clear();
+  knownIds = new Set(s.sales.map((x) => String(x.id)));
   const saleEntries = s.entries.filter((e) => e.kind === 'sale' && !e.reversesEntryId && !/^HIST-/.test(e.sourceReference ?? ''));
   const pairs = saleEntries.flatMap((e) => s.sales.map((x) => ({ e, x, t: tier(e, x), d: gapMs(e, x) })))
     .filter((p): p is { e: JournalEntry; x: Sale; t: number; d: number } => p.t !== null)
@@ -150,7 +154,7 @@ function matchEntries(s: State): { own: Map<string, JournalEntry>; moves: { entr
   for (const [inv, e] of own) {
     const x = s.sales.find((y) => y.invoiceNumber === inv)!;
     /* A correct label is left alone (an older entry simply has no id yet): only a wrong label is proposed. */
-    if (e.sourceReference !== x.invoiceNumber || (e.sourceId != null && e.sourceId !== x.id)) moves.push({ entry: e, sale: x });
+    if (e.sourceReference !== x.invoiceNumber || (e.sourceId != null && String(e.sourceId) !== String(x.id))) moves.push({ entry: e, sale: x });
   }
   /* Every sale entry that still belongs to no document is reported, with why. */
   const strays = saleEntries.filter((e) => !placed.has(e.id));
@@ -209,6 +213,11 @@ export function planFrom(s: State): ReconcileItem[] {
   for (const note of s.notes) {
     if (!returnEntry(s, note)) {
       const sale = s.sales.find((x) => x.id === note.saleId);
+      if (sale && !posted.has(sale.invoiceNumber) && sale.status !== 'voided') {
+        /* OPS-P0-10: the sale itself is already on the list; its return is the same gap, not another document. */
+        const flagged = items.find((item) => item.kind === 'missing' && item.document === sale.invoiceNumber && !item.entryId);
+        if (flagged) { flagged.detail += ` Its return ${note.noteNumber} is covered by the same finding.`; continue; }
+      }
       if (!sale || !posted.has(sale.invoiceNumber)) {
         items.push({ kind: 'missing', document: note.noteNumber, amountH: note.totalH, date: note.issuedAt, detail: `Return on invoice ${sale?.invoiceNumber ?? '?'}, whose sale is not in the ledger: reported, not posted` });
         continue;

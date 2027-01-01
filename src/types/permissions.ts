@@ -409,6 +409,12 @@ export type UserStatus = 'active' | 'suspended' | 'invited';
 
 export interface User extends Timestamped {
   id: ID;
+  /**
+   * HR-P0-04: false = a staff record only (a barber, cleaner, driver…) — no sign-in, password, passkey, role or device
+   * session, and no server account (so no seat). They can still be chosen as "Served by", earn commission and be paid.
+   * Absent = true (everyone saved before this existed signs in).
+   */
+  loginEnabled?: boolean;
   /** Hash of the person's 4-digit passkey (never the digits). Unique within this business only. */
   passkeyHash?: string | null;
   firstName: string;
@@ -491,6 +497,8 @@ export interface UserInput {
   mustChangePassword?: boolean;
   /** Four digits. Empty on edit keeps the current passkey. Hashed before it is stored. */
   passkey?: string;
+  /** HR-P0-04: false = staff record without sign-in (see User.loginEnabled). */
+  loginEnabled?: boolean;
 }
 
 /** Where a permission came from, so the UI can show it honestly. */

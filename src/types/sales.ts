@@ -30,6 +30,11 @@ export type SaleStatus = 'completed' | 'returned' | 'partially_returned' | 'void
 export interface SaleLine {
   id: ID;
   itemId: ID;
+  /** Unit it is sold in (kg, litre …). Divisible units take decimal quantities (OPS-P0-06). */
+  /** HR-P0-04: who performed this line (a service), snapshot of their name. Absent = the order's servedBy. */
+  servedByUserId?: string | null;
+  servedByName?: string | null;
+  unit?: string;
   kind: CatalogItemKind;
   nameAr: string;
   nameEn: string;
@@ -123,6 +128,8 @@ export interface Sale extends Timestamped {
   customerId: ID | null;
   cashierName: string;
   /** The staff member chosen as "Served by" at checkout, when there was one. */
+  /** OPS-P0-02: a cancellation whose goods were not restocked (made, used or not returned). */
+  voidDisposition?: 'waste';
   servedByName?: string | null;
   /** Invoice-level discount in halalas. */
   discountH: number;
@@ -231,7 +238,8 @@ export function taxFromGross(grossH: number, rate: number = VAT_RATE): number {
 }
 
 export function lineGrossH(line: SaleLine): number {
-  return Math.max(0, line.unitPriceH * line.quantity - line.discountH);
+  /* Rounded to the halala: a fractional quantity (1.5 kg) must not leave a fraction of a halala (OPS-P0-06). */
+  return Math.max(0, Math.round(line.unitPriceH * line.quantity) - line.discountH);
 }
 
 export interface CartTotals {
@@ -436,7 +444,7 @@ export function computeReturnTotals(lines: CreditNoteLine[], sale?: Pick<Sale, '
   taxH: number;
   totalH: number;
 } {
-  const amountH = lines.reduce((sum, line) => sum + line.unitPriceH * line.quantity, 0);
+  const amountH = lines.reduce((sum, line) => sum + Math.round(line.unitPriceH * line.quantity), 0);
   if (sale) {
     const saleGrossH = sale.lines.reduce((sum, line) => sum + lineGrossH(line), 0);
     if (saleGrossH <= 0) return { subtotalH: 0, taxH: 0, totalH: 0 };
@@ -464,7 +472,7 @@ export interface CustomerPayment extends Timestamped {
   receivedAt: string;
 }
 
-export type StatementEntryKind = 'credit_sale' | 'payment' | 'credit_note';
+export type StatementEntryKind = 'credit_sale' | 'payment' | 'credit_note' | 'cancellation';
 
 /**
  * One line of a customer statement.
@@ -480,6 +488,8 @@ export interface StatementEntry {
   date: string;
   amountH: number;
   balanceH: number;
+  /** OPS-P0-07: the invoice was cancelled later (a matching 'cancellation' row reverses it) — not open for collection. */
+  cancelled?: boolean;
 }
 
 /** Build a statement in chronological order, carrying a running balance. */
@@ -507,4 +517,15 @@ export function availableCreditH(customer: Customer): number {
 export function creditUtilisation(customer: Customer): number {
   if (customer.creditLimitH <= 0) return customer.balanceH > 0 ? 1 : 0;
   return Math.min(1, Math.max(0, customer.balanceH / customer.creditLimitH));
+}
+
+/** Units sold by measure: a quantity like 0.5 or 1.250 is real, not a typo. */
+export const DIVISIBLE_UNITS = ['kg', 'litre', 'metre'] as const;
+export function isDivisibleUnit(unit: string | undefined | null): boolean {
+  return !!unit && (DIVISIBLE_UNITS as readonly string[]).includes(unit);
+}
+/** A cart quantity: up to 3 decimals for divisible units, whole numbers otherwise. */
+export function normaliseQuantity(quantity: number, unit: string | undefined | null): number {
+  if (!Number.isFinite(quantity) || quantity <= 0) return 0;
+  return isDivisibleUnit(unit) ? Math.round(quantity * 1000) / 1000 : Math.floor(quantity);
 }

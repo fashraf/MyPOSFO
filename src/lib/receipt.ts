@@ -46,9 +46,11 @@ function bilingual(ar: string, en: string, language: 'ar' | 'en') {
   return language === 'ar' ? `${ar}<br><span class="sub">${esc(en)}</span>` : `${esc(en)}<br><span class="sub" dir="rtl">${ar}</span>`;
 }
 
-function lineDetails(line: SaleLine, language: 'ar' | 'en'): string {
+function lineDetails(line: SaleLine, language: 'ar' | 'en', orderProvider?: string | null): string {
   const name = (e: { nameAr: string; nameEn: string }) => esc(language === 'ar' ? e.nameAr : e.nameEn);
   const parts: string[] = [];
+  /* OPS-P1-14: who did this service, when it is not the one name already printed for the whole order. */
+  if (line.servedByName && line.servedByName !== orderProvider) parts.push(`${language === 'ar' ? 'قدّم الخدمة' : 'Served by'}: ${esc(line.servedByName)}`);
   if (line.modifiers?.length) parts.push(line.modifiers.map(name).join(', '));
   if (line.components?.length) {
     parts.push(
@@ -139,7 +141,7 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
   const priced = kind !== 'gift';
   const rows = sale.lines.map((line) => `
     <tr>
-      <td>${name(line)}${lineDetails(line, language)}</td>
+      <td>${name(line)}${lineDetails(line, language, sale.servedByName)}</td>
       <td class="num">${line.quantity}</td>
       ${priced ? `<td class="num">${sar(line.unitPriceH)}</td><td class="num">${sar(lineGrossH(line))}</td>` : ''}
     </tr>`).join('');
