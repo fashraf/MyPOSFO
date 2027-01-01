@@ -37,21 +37,28 @@ export function Drawer({
 }: DrawerProps) {
   const { t, isRTL } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useLockBodyScroll(open);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
-    const timer = window.setTimeout(() => panelRef.current?.focus(), 0);
+    /* Focus the panel once when it opens, never away from a field inside it (see Modal: a new onClose each render
+       re-ran this on every keystroke and closed the on-screen keyboard). */
+    const timer = window.setTimeout(() => {
+      const panel = panelRef.current;
+      if (panel && !panel.contains(document.activeElement)) panel.focus();
+    }, 0);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(timer);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
