@@ -48,6 +48,10 @@ export function Modal({
 }: ModalProps) {
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const dismissibleRef = useRef(dismissible);
+  dismissibleRef.current = dismissible;
 
   useLockBodyScroll(open);
 
@@ -55,18 +59,25 @@ export function Modal({
     if (!open) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && dismissible) onClose();
+      if (event.key === 'Escape' && dismissibleRef.current) onCloseRef.current();
     };
 
     document.addEventListener('keydown', onKeyDown);
-    /* Move focus into the dialog so the keyboard path starts inside it. */
-    const timer = window.setTimeout(() => panelRef.current?.focus(), 0);
+    /* Move focus into the dialog once, when it opens, so the keyboard path starts inside it — never again while it is
+       open, and never away from a field inside it. */
+    const timer = window.setTimeout(() => {
+      const panel = panelRef.current;
+      if (panel && !panel.contains(document.activeElement)) panel.focus();
+    }, 0);
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(timer);
     };
-  }, [open, dismissible, onClose]);
+    /* Only `open`: callers pass `onClose={() => setOpen(false)}`, a new function on every render. With it in the
+       list, every keystroke re-ran this effect and moved focus to the panel: the field lost focus, Android closed the
+       keyboard and the next key went nowhere (price / discount dialog on the POS, 1 Jan 2027). */
+  }, [open]);
 
   if (!open) return null;
 

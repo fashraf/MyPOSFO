@@ -251,6 +251,12 @@ issue("R4-MAJ-08", "API", "Two tills selling the last unit at the same moment (Q
       "never below",
       "1 × 200 + 1 × 422; stock 0", "API · Features/Sales/SalesEndpoints.cs stock check inside the transaction", "api", SRC_R4)
 
+issue("R5-MAJ-01", "Frontend", "Typing in a POS dialog keeps the field focused (Android keyboard stays open)",
+      "On a touch screen, delete the price in the price dialog one key at a time and type a new one, then a reason word by word: the "
+      "field keeps focus after every key and ends with exactly what was typed",
+      "focus kept after every key; '17.5' and 'damaged box'", "FO · components/ui/Modal.tsx, Drawer.tsx (focus the panel once, on open)", "build",
+      "Cashier video, Android POS, 1 Jan 2027")
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -1509,6 +1515,40 @@ class Run:
             self.part("R4-MAJ-07", not diff and not r["missing"], f"front end {len(fo)} permissions, server {len(server)} (− {len(hidden)} server names); "
                       f"differences {diff[:6]}; modules missing from the editor {r['missing']}.")
         self.guard("R4-MAJ-07", r4_catalog, page)
+
+        # ---------------- 1 Jan 2027: dialog fields lost focus on every key (Modal re-focused its panel on each render)
+        def r5_dialog_typing():
+            ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True)
+            ctx.add_init_script("localStorage.setItem('app.language','en')")
+            pg = ctx.new_page()
+            try:
+                self.sign_in(pg)
+                self.set_type(pg, "retail")
+                pg.evaluate("""async () => { const P = window.__pos; const me = await P.userService.current();
+                  const b = me.defaultBranchId || me.branchIds[0]; const s = await P.restaurantSessionService.status(b);
+                  if (!s.open) await P.restaurantSessionService.open({ branchId: b, openingBalanceH: 0 }, { id: 'qa', name: 'QA', permissions: P.ALL_PERMISSIONS }); }""")
+                self.goto(pg, "/pos", 2200)
+                tiles = pg.locator("main button").filter(has_text=re.compile(r"\d+\.\d{2}"))
+                for i in range(min(tiles.count(), 12)):        # a plain product: combos and items with options have no single price
+                    if pg.locator("[data-testid^=price-override-]").count(): break
+                    tiles.nth(i).click(); pg.wait_for_timeout(500)
+                    if pg.locator("[role=dialog]").count(): pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+                pg.locator("[data-testid^=price-override-]").first.click(); pg.wait_for_timeout(500)
+                field = pg.locator("[data-testid=price-override-value]"); field.tap(); pg.wait_for_timeout(300)
+                start, lost = field.input_value(), []
+                on = "document.activeElement?.dataset?.testid === 'price-override-value'"
+                for i in range(len(start)):
+                    pg.keyboard.press("Backspace"); pg.wait_for_timeout(120)
+                    if not pg.evaluate(on): lost.append(f"delete {i + 1}")
+                for ch in "17.5":
+                    pg.keyboard.type(ch); pg.wait_for_timeout(120)
+                    if not pg.evaluate(on): lost.append(f"'{ch}'")
+                reason = pg.locator("[data-testid=price-override-reason]"); reason.tap(); pg.keyboard.type("damaged box", delay=50)
+                ok = not lost and field.input_value() == "17.5" and reason.input_value() == "damaged box"
+                self.part("R5-MAJ-01", ok, f"price {start!r} → {field.input_value()!r}; focus lost after {lost[:4] or 'no key'}; reason {reason.input_value()!r}.")
+            finally:
+                ctx.close()
+        self.guard("R5-MAJ-01", r5_dialog_typing)
 
         ctx.close()
         if errors:
