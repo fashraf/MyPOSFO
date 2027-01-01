@@ -93,22 +93,62 @@ export const openingBalanceService = {
 /* Commission                                                          */
 /* ------------------------------------------------------------------ */
 
-let rules: CommissionRule[] = [
-  {
-    id: 'crl_default',
-    userIds: [],
-    basis: 'percentage',
-    value: 2000,
-    itemIds: [],
-    status: 'active',
-    createdAt: '2026-08-01T00:00:00.000Z',
-    updatedAt: '2026-08-01T00:00:00.000Z',
-  },
-];
+/* HR-P0-02: no commission is assumed. A new business starts with no rules and commission switched OFF; the owner
+   turns it on (Finance → Commission) and writes the rules. Businesses that already used it keep it on (see restore). */
+let rules: CommissionRule[] = [];
 
 let entries: CommissionEntry[] = [];
 
+/** HR-P0-02: the business-level switch, with who changed it and when (history kept, newest first). */
+export interface CommissionSwitch {
+  enabled: boolean;
+  changedAt: string | null;
+  changedBy: string | null;
+  history: { enabled: boolean; at: string; by: string }[];
+}
+let commissionSwitch: CommissionSwitch = { enabled: false, changedAt: null, changedBy: null, history: [] };
+
 export const commissionService = {
+  /** Is commission on for this business? (OFF: selling and "Served by" work as usual; nothing new is earned.) */
+  settings(): CommissionSwitch {
+    return commissionSwitch;
+  },
+
+  /** Turn commission on or off. Only what is sold after the change follows it: nothing is backfilled or removed. */
+  async setEnabled(enabled: boolean, actor: string): Promise<CommissionSwitch> {
+    await delay(120);
+    if (commissionSwitch.enabled === enabled) return commissionSwitch;
+    const at = timestamp();
+    commissionSwitch = { enabled, changedAt: at, changedBy: actor, history: [{ enabled, at, by: actor }, ...commissionSwitch.history].slice(0, 200) };
+    invalidate('payroll');
+    return commissionSwitch;
+  },
+
+  /**
+   * Hybrid: the server gave the sale its own id and number. Commission frozen under the till's temporary id must follow,
+   * or a later return (made against the server's id) finds nothing to take back (HR-P0-01, commission stayed 7 after
+   * three returns).
+   */
+  /** A person's id changed (a staff record got a sign-in): their earnings and pay profile follow. */
+  relabelUser(fromId: string, toId: string): void {
+    if (!toId || fromId === toId) return;
+    entries = entries.map((entry) => (entry.userId === fromId ? { ...entry, userId: toId, updatedAt: timestamp() } : entry));
+    rules = rules.map((rule) => (rule.userIds.includes(fromId) ? { ...rule, userIds: rule.userIds.map((u) => (u === fromId ? toId : u)) } : rule));
+    if (profiles[fromId]) { profiles = { ...profiles, [toId]: profiles[fromId] }; delete profiles[fromId]; }
+    invalidate('payroll'); void delay(0);
+  },
+
+  relabelSale(fromId: string, toId: string | null | undefined, invoiceNumber?: string | null): void {
+    if (!toId || fromId === toId) return;
+    let changed = false;
+    entries = entries.map((entry) => {
+      if (entry.saleId !== fromId) return entry;
+      changed = true;
+      return { ...entry, saleId: toId, invoiceNumber: invoiceNumber ?? entry.invoiceNumber, updatedAt: timestamp() };
+    });
+    if (changed) { invalidate('payroll'); void delay(0); }
+  },
+
   async rules(): Promise<CommissionRule[]> {
     if (!USE_MOCKS) {
       const rows = await commissionRuleApi.list();
@@ -188,9 +228,28 @@ export const commissionService = {
     return updated;
   },
 
-  async removeRule(id: string): Promise<void> {
+  /**
+   * HR-P0-02: a rule used by earned commission is never deleted (history points at it): it is switched off, which
+   * stops new earnings only. An unused rule is deleted.
+   */
+  async removeRule(id: string): Promise<'deleted' | 'deactivated'> {
     await delay(240);
+    if (entries.some((entry) => entry.ruleId === id)) {
+      rules = rules.map((rule) => (rule.id === id ? { ...rule, status: 'inactive', updatedAt: timestamp() } : rule));
+      return 'deactivated';
+    }
     rules = rules.filter((rule) => rule.id !== id);
+    return 'deleted';
+  },
+
+  /** Switch one rule on or off (future sales only). */
+  async setRuleStatus(id: string, status: 'active' | 'inactive'): Promise<CommissionRule> {
+    await delay(160);
+    const existing = rules.find((rule) => rule.id === id);
+    if (!existing) throw new HttpError({ status: 404, code: 'not_found', message: 'Rule not found.' });
+    const updated: CommissionRule = { ...existing, status, updatedAt: timestamp() };
+    rules = rules.map((rule) => (rule.id === id ? updated : rule));
+    return updated;
   },
 
   /**
@@ -202,24 +261,32 @@ export const commissionService = {
   async recordForSale(input: {
     saleId: string;
     invoiceNumber: string;
-    userId: string;
-    lines: { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId?: string }[];
+    /** The order's "Served by" — used for lines without their own provider. */
+    userId: string | null;
+    lines: { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId?: string; units?: number; userId?: string | null }[];
   }): Promise<CommissionEntry[]> {
+    /* HR-P0-02: switched off → nothing is earned (attribution is still recorded on the sale itself). */
+    if (!commissionSwitch.enabled) return [];
     const now = timestamp();
     const created: CommissionEntry[] = [];
 
     for (const line of input.lines) {
-      const rule = commissionService.resolveRule(input.userId, line.itemId);
+      const earner = line.userId ?? input.userId;
+      if (!earner) continue;
+      const rule = commissionService.resolveRule(earner, line.itemId);
       if (!rule) continue;
 
-      const amountH = commissionForH(rule, line.grossH);
+      /* HR-P0-01: a fixed amount is per unit performed (2 × SAR 5 = 10), not per line. */
+      const amountH = commissionForH(rule, line.grossH, line.units ?? 1);
       if (amountH <= 0) continue;
 
       created.push({
         id: nextId('cme'),
         saleId: input.saleId,
         invoiceNumber: input.invoiceNumber,
-        userId: input.userId,
+        userId: earner,
+        units: line.units ?? 1,
+        ruleId: rule.id,
         itemId: line.itemId,
         itemNameAr: line.nameAr,
         itemNameEn: line.nameEn,
@@ -316,6 +383,13 @@ export const commissionService = {
 /* ------------------------------------------------------------------ */
 
 let runs: PayrollRun[] = [];
+
+/** HR-P0-06: what each person is paid, set by the owner (no invented SAR 4,000). Absent = not set. */
+export interface PayProfile { baseSalaryH: number; allowancesH: number; deductionsH: number; updatedAt: string; updatedBy: string }
+let profiles: Record<string, PayProfile> = {};
+/** HR-P0-06: a payroll draft survives a reload (one per month) until it is paid or discarded. */
+export interface PayrollDraft { lines: PayrollLine[]; savedAt: string; savedBy: string }
+let drafts: Record<string, PayrollDraft> = {};
 let runSequence = 100;
 /* Tenant state, owned by the mock database (see mock/db.ts). The values above
    are this module's factory defaults; each tenant starts from a copy. */
@@ -323,7 +397,7 @@ type PostedOpening = (OpeningBalances & { postedAt: string; actor: string }) | n
 const INITIAL_PAYROLL = clone({ posted: posted as PostedOpening, rules, entries, runs, runSequence });
 
 registerSlice('payroll', {
-  capture: () => ({ posted, rules, entries, runs, runSequence }),
+  capture: () => ({ posted, rules, entries, runs, runSequence, commissionSwitch, profiles, drafts }),
   restore: (s: typeof INITIAL_PAYROLL) => {
     if (!s || typeof s !== 'object') throw new Error('payroll snapshot is malformed');
     posted = s.posted ?? INITIAL_PAYROLL.posted;
@@ -331,6 +405,19 @@ registerSlice('payroll', {
     entries = s.entries ?? INITIAL_PAYROLL.entries;
     runs = s.runs ?? INITIAL_PAYROLL.runs;
     runSequence = s.runSequence ?? INITIAL_PAYROLL.runSequence;
+    profiles = (s as { profiles?: typeof profiles }).profiles ?? {};
+    drafts = (s as { drafts?: typeof drafts }).drafts ?? {};
+    /* HR-P0-02 migration, behaviour kept: a business saved before the switch existed and already using commission
+       (its own rules, or anything earned) stays ON; one that only had the old built-in 20% default, and never earned
+       anything, starts OFF and that default rule is dropped. */
+    const saved = (s as { commissionSwitch?: CommissionSwitch }).commissionSwitch;
+    if (saved) commissionSwitch = saved;
+    else {
+      const own = rules.filter((rule) => rule.id !== 'crl_default');
+      const used = entries.length > 0;
+      if (!used) rules = own;
+      commissionSwitch = { enabled: used || own.length > 0, changedAt: null, changedBy: null, history: [] };
+    }
   },
   seed: (tenantId) => {
     void tenantId;
@@ -375,9 +462,44 @@ export const payrollService = {
    * Commission is pulled from what was actually frozen at each sale, not
    * recalculated — which is the whole reason it was frozen.
    */
+  /** HR-P0-06: everyone's pay profile (salary, allowances, recurring deductions). */
+  profiles(): Record<string, PayProfile> {
+    return profiles;
+  },
+
+  async setProfile(userId: string, input: { baseSalaryH: number; allowancesH: number; deductionsH: number }, actor: string): Promise<PayProfile> {
+    await delay(140);
+    if ([input.baseSalaryH, input.allowancesH, input.deductionsH].some((v) => !Number.isFinite(v) || v < 0)) {
+      throw validationFailed({ baseSalaryH: ['Amounts cannot be negative.'] });
+    }
+    const profile: PayProfile = { ...input, updatedAt: timestamp(), updatedBy: actor };
+    profiles = { ...profiles, [userId]: profile };
+    invalidate('payroll');
+    return profile;
+  },
+
+  /** HR-P0-06: the saved draft for a month (it used to vanish on reload). */
+  savedDraft(period: string): PayrollDraft | null {
+    return drafts[period] ?? null;
+  },
+
+  async saveDraft(period: string, lines: PayrollLine[], actor: string): Promise<PayrollDraft> {
+    await delay(80);
+    const draft: PayrollDraft = { lines, savedAt: timestamp(), savedBy: actor };
+    drafts = { ...drafts, [period]: draft };
+    return draft;
+  },
+
+  async discardDraft(period: string): Promise<void> {
+    await delay(80);
+    const next = { ...drafts };
+    delete next[period];
+    drafts = next;
+  },
+
   async draft(input: {
     period: string;
-    staff: { userId: string; nameAr: string; nameEn: string; baseSalaryH: number }[];
+    staff: { userId: string; nameAr: string; nameEn: string; baseSalaryH: number; allowancesH?: number; deductionsH?: number; noProfile?: boolean }[];
   }): Promise<PayrollLine[]> {
     if (!USE_MOCKS) {
       /* The procedure builds the lines from salaries and unclaimed commission,
@@ -412,8 +534,10 @@ export const payrollService = {
         nameAr: member.nameAr,
         nameEn: member.nameEn,
         baseSalaryH: member.baseSalaryH,
+        allowancesH: member.allowancesH ?? 0,
         commissionH: commissions[member.userId] ?? 0,
-        deductionsH: 0,
+        deductionsH: member.deductionsH ?? 0,
+        ...(member.noProfile ? { noProfile: true } : {}),
       };
       return { ...line, netPayH: netPayH(line) };
     });
@@ -454,7 +578,7 @@ export const payrollService = {
       });
     }
 
-    const salariesH = input.lines.reduce((sum, line) => sum + line.baseSalaryH, 0);
+    const salariesH = input.lines.reduce((sum, line) => sum + line.baseSalaryH + (line.allowancesH ?? 0), 0);
     const commissionH = input.lines.reduce((sum, line) => sum + line.commissionH, 0);
     const deductionsH = input.lines.reduce((sum, line) => sum + line.deductionsH, 0);
     const totalH = input.lines.reduce((sum, line) => sum + line.netPayH, 0);
@@ -490,7 +614,9 @@ export const payrollService = {
       actor: input.actor,
       lines: [
         debit('6200', salariesH, 'Salaries'),
-        debit('6300', commissionH, 'Commission'),
+        /* Commission taken back for returns (after an earlier payment) comes off this run as a credit. */
+        debit('6300', Math.max(0, commissionH), 'Commission'),
+        credit('6300', Math.max(0, -commissionH), 'Commission returned'),
         credit('6200', deductionsH, 'Deductions'),
         credit('1100', totalH, 'Paid from bank'),
       ],
@@ -499,6 +625,9 @@ export const payrollService = {
     await commissionService.markPaid(input.period, run.id);
 
     runs = [run, ...runs];
+    const next = { ...drafts };
+    delete next[input.period];
+    drafts = next;
     return run;
   },
 };

@@ -468,11 +468,12 @@ const baseSalesService = {
 
     /* Commission is computed and stored now, from the rules as they stand at
        this moment. A later rule change must not rewrite what was earned. */
-    if (input.servedByUserId) {
+    /* HR-P0-04: each line earns for its own provider; the order's "Served by" covers the rest. */
+    if (input.servedByUserId || sale.lines.some((line) => line.servedByUserId)) {
       await commissionService.recordForSale({
         saleId: sale.id,
         invoiceNumber: sale.invoiceNumber,
-        userId: input.servedByUserId,
+        userId: input.servedByUserId ?? null,
         lines: commissionLines(sale.lines),
       });
     }
@@ -644,7 +645,9 @@ const baseSalesService = {
    * should never have existed, so stock and balances go back in full and the
    * sale is excluded from revenue entirely.
    */
-  async voidSale(id: string, reason: string, actor: string, code?: CancelReasonCode, replacedByInvoice?: string): Promise<Sale> {
+  async voidSale(id: string, reason: string, actor: string, code?: CancelReasonCode, replacedByInvoice?: string, options?: { restock?: boolean }): Promise<Sale> {
+    /* OPS-P0-02: false = the goods were made, used or not brought back — recorded as waste, not put back on sale. */
+    const restock = options?.restock !== false;
     await delay(400);
 
     const sale = sales.find((candidate) => candidate.id === id);
@@ -681,7 +684,7 @@ const baseSalesService = {
 
     const now = timestamp();
 
-    for (const movement of stockMovementsFor(sale.lines)) {
+    for (const movement of restock ? stockMovementsFor(sale.lines) : []) {
       await inventoryService.record({
         itemId: movement.itemId,
         kind: 'return',
@@ -693,7 +696,7 @@ const baseSalesService = {
       });
     }
 
-    {
+    if (restock) {
       const catalog = await catalogService.posItems();
       ingredientService.consume(sale.lines, catalog, sale.branchId, `CANCEL ${sale.invoiceNumber}`, actor, 1);
     }
@@ -720,6 +723,7 @@ const baseSalesService = {
       voidedAt: now,
       updatedAt: now,
       ...(replacedByInvoice ? { replacedByInvoice } : {}),
+      ...(restock ? {} : { voidDisposition: 'waste' as const }),
     };
 
     sales = sales.map((candidate) => (candidate.id === id ? voided : candidate));
@@ -728,6 +732,16 @@ const baseSalesService = {
 
     /* WEB-01: the ledger gets a visible correcting entry (revenue, VAT, payment, COGS and inventory all reversed). */
     const reversed = await ledgerService.voidPosting('sale', sale.invoiceNumber, reason, actor);
+    /* OPS-P0-02: nothing came back, so the cost stays a cost (waste) and the inventory value stays down, matching the
+       shelf. Without this the reversal put the value back while the goods were gone. */
+    const wasteCostH = restock ? 0 : sale.lines.reduce((n, line) => n + Math.round((line.unitCostH ?? 0) * line.quantity), 0);
+    if (wasteCostH > 0) {
+      await ledgerService.post({
+        kind: 'stock_adjustment', sourceReference: `CANCEL ${sale.invoiceNumber}`, sourceId: sale.id,
+        description: `Waste — cancelled ${sale.invoiceNumber} (${reason.trim()})`, actor, branchId: sale.branchId ?? null,
+        lines: [debit('5100', wasteCostH, 'Waste (cost of cancelled order)'), credit('1200', wasteCostH, 'Inventory')],
+      });
+    }
     /* Posted on another device, or before its number came back from the server: reverse from the sale itself. */
     if (!reversed) {
       await ledgerService.post({
@@ -752,7 +766,11 @@ const baseSalesService = {
    * figure for the preceding window so a trend can be shown honestly.
    */
   async analytics(days: number, branchId?: string | null): Promise<{
+    /** Net of returns (OPS-P0-01). */
     salesH: number;
+    /** Before returns, and the returns themselves (shown beside "Sales" so the two are never confused). */
+    grossSalesH?: number;
+    refundsH?: number;
     transactions: number;
     averageH: number;
     grossProfitH: number;
@@ -874,7 +892,7 @@ const baseSalesService = {
         });
 
     const measure = (group: Sale[]) => {
-      const salesH = group.reduce((sum, sale) => sum + sale.totalH, 0);
+      const grossSalesH = group.reduce((sum, sale) => sum + sale.totalH, 0);
       const costH = group.reduce(
         (sum, sale) =>
           /* A line saved without its cost (older or imported sales) counts as cost 0, not NaN: one such line
@@ -896,11 +914,17 @@ const baseSalesService = {
         }, 0);
       }, 0);
       const netH = group.reduce((sum, sale) => sum + sale.subtotalH, 0) - returnedNetH;
+      /* OPS-P0-01: "Sales" is net of returns (a fully returned invoice adds nothing); gross and returns are shown too. */
+      const refundsH = notes.reduce((sum, note) => sum + note.totalH, 0);
+      const salesH = grossSalesH - refundsH;
+      const kept = group.filter((sale) => notes.filter((n) => n.saleId === sale.id).reduce((x, n) => x + n.totalH, 0) < sale.totalH);
 
       return {
         salesH,
-        transactions: group.length,
-        averageH: group.length === 0 ? 0 : Math.round(salesH / group.length),
+        grossSalesH,
+        refundsH,
+        transactions: kept.length,
+        averageH: kept.length === 0 ? 0 : Math.round(salesH / kept.length),
         /* Profit is measured on the net figure: VAT is collected on behalf of
            the authority and was never the shop's money. */
         grossProfitH: netH - (costH - returnedCostH),
@@ -914,9 +938,13 @@ const baseSalesService = {
       const key = day.toISOString().slice(0, 10);
       daily.push({
         date: key,
+        /* Sales of the day minus what was returned that day (returns count on the day they happen). */
         salesH: inWindow
           .filter((sale) => sale.soldAt.slice(0, 10) === key)
-          .reduce((sum, sale) => sum + sale.totalH, 0),
+          .reduce((sum, sale) => sum + sale.totalH, 0)
+          - creditNotes
+            .filter((note) => note.issuedAt.slice(0, 10) === key && inWindow.some((sale) => sale.id === note.saleId))
+            .reduce((sum, note) => sum + note.totalH, 0),
       });
     }
 
@@ -938,8 +966,18 @@ const baseSalesService = {
           revenueH: 0,
         };
         current.quantity += line.quantity;
-        current.revenueH += line.unitPriceH * line.quantity - line.discountH;
+        current.revenueH += Math.round(line.unitPriceH * line.quantity) - line.discountH;
         totals[line.itemId] = current;
+      }
+      /* OPS-P0-01: what came back comes off its item, so a fully returned item is not a "top seller". */
+      for (const note of creditNotes.filter((n) => n.saleId === sale.id)) {
+        for (const back of note.lines) {
+          const saleLine = sale.lines.find((l) => l.id === back.saleLineId);
+          const current = saleLine ? totals[saleLine.itemId] : undefined;
+          if (!saleLine || !current) continue;
+          current.quantity -= back.quantity;
+          current.revenueH -= Math.round(back.unitPriceH * back.quantity);
+        }
       }
       return totals;
     }, {});
@@ -1029,6 +1067,7 @@ const baseSalesService = {
         : [],
       topItems: Object.entries(itemTotals)
         .map(([itemId, value]) => ({ itemId, ...value }))
+        .filter((item) => item.quantity > 0 && item.revenueH > 0)
         .sort((a, b) => b.revenueH - a.revenueH)
         .slice(0, 5),
     };
@@ -1583,22 +1622,25 @@ export const customerService = {
     const customer = customers.find((candidate) => candidate.id === id);
     if (!customer) throw notFound('Customer', id);
 
-    const creditSales = sales
-      .filter(
-        (sale) =>
-          sale.customerId === id &&
-          sale.status !== 'voided' &&
-          sale.payments.some((payment) => payment.method === 'credit'),
-      )
-      .map((sale) => ({
-        id: sale.id,
-        kind: 'credit_sale' as const,
-        reference: sale.invoiceNumber,
-        date: sale.soldAt,
-        amountH: sale.payments
-          .filter((payment) => payment.method === 'credit')
-          .reduce((sum, payment) => sum + payment.amountH, 0),
-      }));
+    /* OPS-P0-07: a cancelled credit sale stays on the statement with its cancellation beside it, so the customer
+       sees why a payment they made against it now shows as credit in their favour. Net effect on the balance: zero. */
+    const onAccount = (sale: Sale) => sale.payments.filter((payment) => payment.method === 'credit').reduce((sum, payment) => sum + payment.amountH, 0);
+    const mine = sales.filter((sale) => sale.customerId === id && sale.payments.some((payment) => payment.method === 'credit'));
+    const creditSales: Omit<StatementEntry, 'balanceH'>[] = mine.map((sale) => ({
+      id: sale.id,
+      kind: 'credit_sale' as const,
+      reference: sale.invoiceNumber,
+      date: sale.soldAt,
+      amountH: onAccount(sale),
+      ...(sale.status === 'voided' ? { cancelled: true } : {}),
+    }));
+    const cancellations: Omit<StatementEntry, 'balanceH'>[] = mine.filter((sale) => sale.status === 'voided').map((sale) => ({
+      id: `${sale.id}-cancel`,
+      kind: 'cancellation' as const,
+      reference: sale.invoiceNumber,
+      date: sale.voidedAt ?? sale.soldAt,
+      amountH: -onAccount(sale),
+    }));
 
     const received = paymentsStore
       .filter((payment) => payment.customerId === id)
@@ -1623,7 +1665,7 @@ export const customerService = {
         amountH: -refundParts(note).filter((p) => p.method === 'credit').reduce((sum, p) => sum + p.amountH, 0),
       }));
 
-    return buildStatement([...creditSales, ...received, ...credited]);
+    return buildStatement([...creditSales, ...cancellations, ...received, ...credited]);
   },
 
   /** Aggregate figures for the receivables cards. */
@@ -1729,16 +1771,18 @@ export const zatcaService = {
  * R3-03: what commission is earned on. A bundle earns per part — each part's own rule on its allocated share (the line
  * discount spread the same way) — so a haircut in a package earns like a haircut, and nothing is counted twice.
  */
-export function commissionLines(lines: SaleLine[]): { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId: string }[] {
+export function commissionLines(lines: SaleLine[]): { itemId: string; nameAr: string; nameEn: string; grossH: number; saleLineId: string; units: number; userId: string | null }[] {
   return lines.flatMap((line) => {
-    const grossH = line.unitPriceH * line.quantity - line.discountH;
+    const grossH = Math.round(line.unitPriceH * line.quantity) - line.discountH;
     const parts = line.components ?? [];
+    const userId = line.servedByUserId ?? null;
     if (parts.length > 0 && parts.every((c) => typeof c.allocatedH === 'number')) {
       const weights = parts.map((c) => (c.allocatedH ?? 0) * (c.quantity ?? 1));
       const shares = allocateByWeight(grossH, weights);
-      return parts.map((c, i) => ({ itemId: c.itemId, nameAr: c.nameAr, nameEn: c.nameEn, grossH: shares[i], saleLineId: line.id }));
+      return parts.map((c, i) => ({ itemId: c.itemId, nameAr: c.nameAr, nameEn: c.nameEn, grossH: shares[i], saleLineId: line.id, units: (c.quantity ?? 1) * line.quantity, userId }));
     }
-    return [{ itemId: line.itemId, nameAr: line.nameAr, nameEn: line.nameEn, grossH, saleLineId: line.id }];
+    /* HR-P0-01: units performed on this line (fixed-per-unit rules multiply by it). */
+    return [{ itemId: line.itemId, nameAr: line.nameAr, nameEn: line.nameEn, grossH, saleLineId: line.id, units: line.quantity, userId }];
   });
 }
 

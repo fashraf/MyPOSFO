@@ -1,3 +1,4 @@
+import { useActorName } from '@/contexts/SessionContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -87,6 +88,7 @@ const MOVEMENT_TONES: Record<MovementKind, BadgeTone> = {
 export default function InventoryPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
+  const actorName = useActorName();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -209,7 +211,7 @@ export default function InventoryPage() {
         quantity: direction === 'remove' ? -magnitude : magnitude,
         reason,
         note: adjustNote,
-        actor: 'Ahmed Ali',
+        actor: actorName,
       }),
     );
     setSubmitting(false);

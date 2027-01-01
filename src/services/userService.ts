@@ -447,6 +447,22 @@ async function passkeyFor(input: UserInput, currentId?: string): Promise<string 
 }
 
 function validateUser(input: UserInput, currentId?: string): void {
+  if (input.loginEnabled === false) {
+    /* HR-P0-04: a staff record without sign-in needs a name and a branch — nothing about accounts. */
+    const errors: Record<string, string[]> = {};
+    if (!input.nameEn.trim() && !input.nameAr.trim() && !input.firstName.trim()) errors.name = ['Enter the person\'s name.'];
+    if (input.branchIds.length === 0) errors.branchIds = ['Assign at least one branch.'];
+    const number = input.employeeId.trim();
+    if (number && users.some((user) => user.employeeId === number && user.id !== currentId)) errors.employeeId = ['Another person already has this employee number.'];
+    for (const doc of input.documents ?? []) {
+      const check = validateNumber(doc.kind, doc.number);
+      if (check === 'empty' && doc.expiresAt) errors[`doc_${doc.kind}`] = ['Enter the document number, or clear the expiry date.'];
+      else if (check === 'length') errors[`doc_${doc.kind}`] = ['Use exactly 10 digits.'];
+    }
+    if (Object.keys(errors).length > 0) throw validationFailed(errors);
+    return;
+  }
+
   const errors: Record<string, string[]> = {};
 
   if (!input.nameEn.trim() && !input.nameAr.trim()) errors.name = ['Enter the name.'];
@@ -499,6 +515,12 @@ function validateUser(input: UserInput, currentId?: string): void {
     else if (check === 'prefixIqama') errors[`doc_${doc.kind}`] = ['An Iqama number starts with 2.'];
   }
 
+  /* HR-P0-05: the employee number is checked here (numbers only, unique), so a typed number is kept or refused —
+     never silently replaced. */
+  const number = input.employeeId.trim();
+  if (number && !/^\d{1,9}$/.test(number)) errors.employeeId = ['Use digits only (up to 9).'];
+  else if (number && users.some((user) => user.employeeId === number && user.id !== currentId)) errors.employeeId = ['Another person already has this employee number.'];
+
   const role = roleById(input.roleId);
   if (!role) {
     errors.roleId = ['Choose a role.'];
@@ -536,16 +558,20 @@ function signInName(input: UserInput): string {
   return input.username.trim().toLowerCase() || input.email.trim().toLowerCase() || input.phone.replace(/\D/g, '');
 }
 
-async function pushUserToServer(user: User, previousEmail: string | null, password?: string, passkey?: string, previousUsername?: string): Promise<void> {
-  if (!SERVER_CORE) return;
+async function pushUserToServer(user: User, previousEmail: string | null, password?: string, passkey?: string, previousUsername?: string): Promise<string | null> {
+  if (!SERVER_CORE) return null;
   const role = roles.find((r) => r.id === user.roleId);
   const body = {
     previousEmail, previousUsername, email: user.email || null, username: user.username, nameAr: user.nameAr, nameEn: user.nameEn, phone: user.phone,
     roleId: user.roleId, status: user.status, password: password || undefined, passkey: passkey || undefined, branchIds: user.branchIds,
     role: role ? { id: role.id, nameAr: role.nameAr, nameEn: role.nameEn, permissions: role.permissions } : undefined,
+    /* HR-P0-05: the number typed on the form (the server keeps it, or refuses it — never replaces it). */
+    employeeNo: user.employeeId || undefined,
   };
-  if (previousEmail || previousUsername) await api.put(`/api/users/${encodeURIComponent(user.id)}`, body);
-  else await api.post('/api/users', body);
+  const saved = previousEmail || previousUsername
+    ? await api.put<{ userId?: string }>(`/api/users/${encodeURIComponent(user.id)}`, body)
+    : await api.post<{ userId?: string }>('/api/users', body);
+  return saved?.userId ? String(saved.userId) : null;
 }
 
 export const userService = {
@@ -614,26 +640,28 @@ export const userService = {
 
     await delay(380);
     validateUser(input);
-    const passkeyHash = await passkeyFor(input);
+    const noLogin = input.loginEnabled === false;
+    const passkeyHash = noLogin ? null : await passkeyFor(input);
 
     const now = timestamp();
     const created: User = {
       id: nextId('usr'),
+      ...(noLogin ? { loginEnabled: false } : {}),
       passkeyHash: passkeyHash ?? null,
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
       nameAr: input.nameAr.trim(),
       nameEn: input.nameEn.trim() || `${input.firstName} ${input.lastName}`.trim(),
-      username: signInName(input),
+      username: noLogin ? '' : signInName(input),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
       address: input.address.trim(),
       employeeId: input.employeeId.trim(),
       avatarUrl: null,
-      roleId: input.roleId,
+      roleId: noLogin ? '' : input.roleId,
       defaultBranchId: input.defaultBranchId,
       branchIds: input.branchIds,
-      status: 'invited',
+      status: noLogin ? 'active' : 'invited',
       extraPermissions: input.extraPermissions,
       deniedPermissions: input.deniedPermissions,
       lastActiveAt: null,
@@ -646,9 +674,13 @@ export const userService = {
 
     /* Hybrid: the sign-in record on the server first, so the person can really sign in (and a refused email, for
        example one used at another business, stops here before anything changes on this device). */
-    await pushUserToServer(created, null, input.password, input.passkey);
-    users = [created, ...users];
-    return created;
+    /* HR-P0-05: keep the server's id for the person, so a reload matches them (their staff file — nationality, job
+       title, documents — was dropped because the local id never matched the server's). A staff record without sign-in
+       has no server account at all. */
+    const serverId = noLogin ? null : await pushUserToServer(created, null, input.password, input.passkey);
+    const saved = serverId ? { ...created, id: serverId } : created;
+    users = [saved, ...users];
+    return saved;
   },
 
   /**
@@ -699,7 +731,8 @@ export const userService = {
     if (!existing) throw notFound('User', id);
 
     validateUser(input, id);
-    const passkeyHash = await passkeyFor(input, id);
+    const noLogin = input.loginEnabled === false;
+    const passkeyHash = noLogin ? undefined : await passkeyFor(input, id);
 
     /* The last active owner must stay an owner, or nobody can administer the
        business and the only route back is a support call. */
@@ -742,8 +775,28 @@ export const userService = {
       updatedAt: timestamp(),
     };
 
-    await pushUserToServer(updated, existing.email || null, input.password, input.passkey, existing.username);
-    users = users.map((user) => (user.id === id ? updated : user));
+    if (noLogin) {
+      /* A staff record: no account. If this person had one (server id), it is suspended there so nobody can sign in
+         with it; the record, its history and pay stay. */
+      const record: User = { ...updated, loginEnabled: false, roleId: existing.loginEnabled === false ? '' : updated.roleId, status: updated.status === 'suspended' ? 'suspended' : 'active' };
+      if (existing.loginEnabled !== false && /^\d+$/.test(id)) await pushUserToServer({ ...record, status: 'suspended' }, existing.email || null, undefined, undefined, existing.username);
+      users = users.map((user) => (user.id === id ? record : user));
+      return record;
+    }
+    if (existing.loginEnabled === false && !/^\d+$/.test(id)) {
+      /* A staff record gets a sign-in: the account is created now and the person takes the server's id; what they
+         earned and their pay profile move with them. */
+      const serverId = await pushUserToServer({ ...updated, loginEnabled: undefined }, null, input.password, input.passkey);
+      const moved: User = { ...updated, loginEnabled: undefined, id: serverId ?? id };
+      if (serverId && serverId !== id) {
+        const { commissionService } = await import('./payrollService');
+        commissionService.relabelUser(id, serverId);
+      }
+      users = users.map((user) => (user.id === id ? moved : user));
+      return moved;
+    }
+    await pushUserToServer({ ...updated, loginEnabled: undefined }, existing.email || null, input.password, input.passkey, existing.username);
+    users = users.map((user) => (user.id === id ? { ...updated, loginEnabled: undefined } : user));
     return updated;
   },
 

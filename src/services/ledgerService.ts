@@ -218,7 +218,11 @@ export const ledgerService = {
    * follows, so it can be found (and reversed) by the number on the invoice.
    */
   relabel(kind: TransactionKind, from: string, to: string, sourceId?: string | null, toId?: string | null): void {
-    if (!from || !to || from === to) return;
+    /* OPS-P0-10 root cause: on a new business the till's temporary number and the server's number are both 1, 2, 3…,
+       so this returned early and the entry kept the till's own id. The matcher then refused it (wrong id) even though
+       number, amount and time were identical: 16 false "unmatched" documents. The id must follow even when the number
+       does not change. */
+    if (!from || !to || (from === to && (!toId || toId === sourceId))) return;
     /* NQA-02: the till's temporary number can be a number another document already has, so matching by number alone
        moved other sales' entries onto this one (17 entries ended up on 8 sales). Only the entry posted for this very
        document moves; an entry without an id moves only if it is the single newest one with that number. */
@@ -229,9 +233,11 @@ export const ledgerService = {
     if (!target) return;
     entries = entries.map((entry) =>
       entry.id === target.id
-        ? { ...entry, sourceReference: to, sourceId: toId ?? entry.sourceId ?? null, description: entry.description.replace(from, to), updatedAt: timestamp() }
+        ? { ...entry, sourceReference: to, sourceId: toId ?? entry.sourceId ?? null, description: from === to ? entry.description : entry.description.replace(from, to), updatedAt: timestamp() }
         : entry,
     );
+    /* Saved like every other change (it used to wait for the next unrelated save, and a reload lost it). */
+    void delay(0);
   },
 
   /** Points one entry at a document (reconciliation repair of NQA-02). The amounts are not touched. */

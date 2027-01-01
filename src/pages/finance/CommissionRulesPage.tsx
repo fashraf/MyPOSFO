@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Percent, Plus } from 'lucide-react';
+import { Pencil, Percent, Plus, Power, Trash2 } from 'lucide-react';
+import { useActorName, useSession } from '@/contexts/SessionContext';
 import {
   Alert,
   Badge,
@@ -39,6 +40,10 @@ const storedToPercent = (value: number) => value / 100;
 
 export default function CommissionRulesPage() {
   const { t } = useTranslation();
+  const actorName = useActorName();
+  const { can } = useSession();
+  const mayEdit = can('finance.commission_rules');
+  const [switchState, setSwitchState] = useState(() => commissionService.settings());
   const { language } = useI18n();
   const toast = useToast();
 
@@ -93,7 +98,8 @@ export default function CommissionRulesPage() {
 
   async function create() {
     setBusy(true);
-    const payload = { userIds, basis, value, itemIds, status: 'active' as const };
+    /* Editing keeps the rule's on/off state; a new rule starts on. */
+    const payload = { userIds, basis, value, itemIds, status: (rules.find((r) => r.id === editingId)?.status ?? 'active') as 'active' | 'inactive' };
 
     const result = await safeCall(() =>
       editingId
@@ -111,6 +117,28 @@ export default function CommissionRulesPage() {
     } else {
       toast.error(t('commissionRules.toast.failed'), result.error.message);
     }
+  }
+
+  async function toggleCommission() {
+    const result = await safeCall(() => commissionService.setEnabled(!switchState.enabled, actorName));
+    if (result.ok) {
+      setSwitchState({ ...result.data });
+      toast.success(t(result.data.enabled ? 'commissionRules.switch.onToast' : 'commissionRules.switch.offToast'));
+    } else toast.error(t('commissionRules.toast.failed'), result.error.message);
+  }
+
+  async function toggleRule(rule: CommissionRule) {
+    const result = await safeCall(() => commissionService.setRuleStatus(rule.id, rule.status === 'active' ? 'inactive' : 'active'));
+    if (result.ok) await load();
+    else toast.error(t('commissionRules.toast.failed'), result.error.message);
+  }
+
+  async function removeRule(rule: CommissionRule) {
+    const result = await safeCall(() => commissionService.removeRule(rule.id));
+    if (result.ok) {
+      toast.success(t(result.data === 'deleted' ? 'commissionRules.toast.deleted' : 'commissionRules.toast.keptInactive'));
+      await load();
+    } else toast.error(t('commissionRules.toast.failed'), result.error.message);
   }
 
   const employeeNames = (ids: string[]) => {
@@ -172,6 +200,25 @@ export default function CommissionRulesPage() {
       <FinanceTabs />
 
       <ScopeBanner />
+
+      {/* HR-P0-02: commission is the owner's choice for the whole business, with who changed it and when. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-200 bg-surface p-3" data-testid="commission-switch">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink-900">
+            {t('commissionRules.switch.title')}{' '}
+            <Badge tone={switchState.enabled ? 'success' : 'neutral'} dot>{t(switchState.enabled ? 'commissionRules.switch.on' : 'commissionRules.switch.off')}</Badge>
+          </p>
+          <p className="text-xs text-ink-500">
+            {t(switchState.enabled ? 'commissionRules.switch.onHelp' : 'commissionRules.switch.offHelp')}
+            {switchState.changedAt ? ` · ${t('commissionRules.switch.changed', { by: switchState.changedBy ?? '—', at: new Date(switchState.changedAt).toLocaleString(language === 'ar' ? 'ar-SA' : 'en-GB') })}` : ''}
+          </p>
+        </div>
+        {mayEdit && (
+          <Button size="sm" variant={switchState.enabled ? 'outline' : 'primary'} leadingIcon={<Power />} onClick={() => void toggleCommission()} data-testid="commission-toggle">
+            {t(switchState.enabled ? 'commissionRules.switch.turnOff' : 'commissionRules.switch.turnOn')}
+          </Button>
+        )}
+      </div>
 
       <Alert tone="info" compact>
         {t('commissionRules.servicesOnly')}
@@ -249,14 +296,19 @@ export default function CommissionRulesPage() {
                     </TableCell>
 
                     <TableCell align="end">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        leadingIcon={<Pencil />}
-                        onClick={() => edit(rule)}
-                      >
-                        {t('common.edit')}
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" leadingIcon={<Pencil />} onClick={() => edit(rule)}>
+                          {t('common.edit')}
+                        </Button>
+                        {mayEdit && (
+                          <Button size="sm" variant="ghost" leadingIcon={<Power />} onClick={() => void toggleRule(rule)} data-testid={`rule-toggle-${rule.id}`}>
+                            {t(rule.status === 'active' ? 'commissionRules.deactivate' : 'commissionRules.activate')}
+                          </Button>
+                        )}
+                        {mayEdit && (
+                          <Button size="sm" variant="ghost" leadingIcon={<Trash2 />} onClick={() => void removeRule(rule)} aria-label={t('common.delete')} data-testid={`rule-delete-${rule.id}`} />
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))

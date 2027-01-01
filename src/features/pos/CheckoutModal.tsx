@@ -40,6 +40,11 @@ export interface CheckoutResult {
   servedByUserId: string | null;
   /** Their name, printed on the receipt as "Served by". */
   servedByName?: string | null;
+  /**
+   * HR-P0-04: who performed each service line (line id → person). A product line never needs one. The order-level
+   * "Served by" is only the default for lines nobody was picked for.
+   */
+  lineProviders?: Record<string, { userId: string; name: string }>;
   cashH: number;
   cardH: number;
   creditH: number;
@@ -127,6 +132,7 @@ export function CheckoutModal({
   const [settle, setSettle] = useState(false);
   const [customerTab, setCustomerTab] = useState<'walkin' | 'customer'>('walkin');
   const [servedById, setServedById] = useState<string | null>(null);
+  const [lineProvider, setLineProvider] = useState<Record<string, string | null>>({});
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [print, setPrint] = useState<ReceiptSelection>({ kind: 'receipt', printerId: null });
@@ -146,6 +152,7 @@ export function CheckoutModal({
     setSettle(false);
     setConfirming(false);
     setServedById(null);
+    setLineProvider({});
     setPrint({ kind: billNow(orderType) ? 'receipt' : 'none', printerId: null });
     setAdding(false); setNewName(''); setNewPhone(''); setAddError(null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -236,8 +243,14 @@ export function CheckoutModal({
 
   const customerBlocker = customerRule === 'required' && !customer ? t('checkout.customer.required') : null;
 
+  /* HR-P0-03/04, OPS-P1-14: only services are performed by someone. A basket of products alone never asks for a
+     provider, even where "Served by" is required; where it is required, every service line needs one (its own pick,
+     or the order default). */
+  const serviceLines = lines.filter((line) => line.kind === 'service' || (line.components ?? []).length > 0);
+  const providerFor = (lineId: string) => lineProvider[lineId] ?? servedById;
+  const missingProvider = serviceLines.filter((line) => !providerFor(line.id));
   const servedByBlocker =
-    settings?.servedBy === 'required' && !servedById
+    settings?.servedBy === 'required' && serviceLines.length > 0 && missingProvider.length > 0
       ? t('checkout.customer.servedByRequired')
       : null;
 
@@ -257,6 +270,11 @@ export function CheckoutModal({
         const member = staff.find((m) => m.id === servedById);
         return member ? (language === 'ar' ? member.nameAr : member.nameEn) : null;
       })(),
+      lineProviders: Object.fromEntries(serviceLines.flatMap((line) => {
+        const id = providerFor(line.id);
+        const member = id ? staff.find((m) => m.id === id) : undefined;
+        return member ? [[line.id, { userId: member.id, name: language === 'ar' ? member.nameAr : member.nameEn }]] : [];
+      })),
       tenderedH: null as number | null,
       changeH: 0,
     };
@@ -551,7 +569,7 @@ export function CheckoutModal({
 
             {/* Served by sits under the customer, because it answers the same
                 kind of question: who is this sale attached to? */}
-            {settings?.servedBy !== 'off' && (
+            {settings?.servedBy !== 'off' && serviceLines.length > 0 && (
               <div className="shrink-0 space-y-1 border-t border-dashed border-ink-200 pt-2">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-ink-600">
                   {t('checkout.customer.servedBy')}
@@ -575,6 +593,27 @@ export function CheckoutModal({
                   isClearable
                   error={Boolean(servedByBlocker)}
                 />
+
+                {/* Each service on its own line: two people on one bill (haircut by one, beard by another). */}
+                {serviceLines.length > 1 && (
+                  <ul className="space-y-1 pt-1" data-testid="line-providers">
+                    {serviceLines.map((line) => (
+                      <li key={line.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-2">
+                        <span className="truncate text-2xs text-ink-600">{line.quantity > 1 ? `${line.quantity}× ` : ''}{language === 'ar' ? line.nameAr : line.nameEn}</span>
+                        <SearchableSelect
+                          size="sm"
+                          options={staff.map((member) => ({ value: member.id, label: language === 'ar' ? member.nameAr : member.nameEn }))}
+                          value={lineProvider[line.id] ?? null}
+                          onChange={(value) => setLineProvider((cur) => ({ ...cur, [line.id]: value }))}
+                          placeholder={servedById ? t('checkout.customer.sameAsOrder') : t('checkout.customer.servedByPlaceholder')}
+                          isClearable
+                          error={Boolean(servedByBlocker) && !providerFor(line.id)}
+                          data-testid={`line-provider-${line.itemId}`}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 {servedByBlocker && <p className="text-2xs text-danger-600">{servedByBlocker}</p>}
               </div>

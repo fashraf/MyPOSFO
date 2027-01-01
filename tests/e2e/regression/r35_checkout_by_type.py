@@ -23,10 +23,11 @@ def as_type(pg, t, checkout=None):
     pg.evaluate("([t, c]) => window.__pos.menuConfigService.apply({ businessType: t, overrides: {}, checkout: c })", [t, checkout])
     pg.wait_for_timeout(300)
 
-def open_checkout(pg):
+def open_checkout(pg, service=False):
     go(pg, "/pos")
-    name = pg.evaluate("async () => { const r = await window.__pos.catalogService.list(); const l = Array.isArray(r) ? r : (r.items ?? r.data ?? []);"
-                       " return (l.find((i) => /water/i.test(i.nameEn)) || l.find((i) => i.status !== 'inactive' && i.kind !== 'combo') || l[0]).nameEn; }")
+    name = pg.evaluate("async (svc) => { const r = await window.__pos.catalogService.list(); const l = Array.isArray(r) ? r : (r.items ?? r.data ?? []);"
+                       " if (svc) { const s = l.find((i) => i.kind === 'service' && i.status !== 'inactive' && !(i.modifierGroups || []).some((g) => g.required)); if (s) return s.nameEn; }"
+                       " return (l.find((i) => /water/i.test(i.nameEn)) || l.find((i) => i.status !== 'inactive' && i.kind !== 'combo') || l[0]).nameEn; }", service)
     pg.get_by_role("button", name=re.compile(re.escape(name))).first.click(); pg.wait_for_timeout(500)
     own = pg.get_by_role("button", name=re.compile("Add on its own"))
     if own.count(): own.first.click(); pg.wait_for_timeout(300)
@@ -46,11 +47,22 @@ with sync_playwright() as p:
 
     # 01 barber
     as_type(pg, "barber")
-    dlg = open_checkout(pg)
+    pg.evaluate("""async () => { const P = window.__pos; const l = await P.catalogService.list(); const a = Array.isArray(l) ? l : (l.items ?? l.data ?? []);
+      if (!a.some((i) => i.nameEn === 'QA Haircut')) await P.catalogService.create({ kind: 'service', nameAr: 'قص شعر', nameEn: 'QA Haircut', categoryId: null,
+        description: '', priceH: 4000, costH: 0, showOnPos: true, status: 'active', durationMinutes: 30 }); }""")
+    dlg = open_checkout(pg, service=True)
     dlg.get_by_role("button", name="Exact").click(); pg.wait_for_timeout(200)
     check("01 barber: no order-type cards", dlg.get_by_text(re.compile("^(Dine-in|Delivery)$")).count() == 0)
     check("01 barber: walk-in allowed", dlg.get_by_text("Walk-in").count() >= 1)
-    check("01 barber: Served by required (Complete payment off)", complete_btn(dlg).is_disabled() and dlg.get_by_text(re.compile("Served by", re.I)).count() >= 1)
+    check("01 barber: a service needs Served by (Complete payment off)", complete_btn(dlg).is_disabled() and dlg.get_by_text(re.compile("Served by", re.I)).count() >= 1)
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    # HR-P0-03: a product on its own (a bottle of water) is never blocked for a provider.
+    pg.get_by_role("button", name="Clear cart").first.click(); pg.wait_for_timeout(400)
+    confirm = pg.locator("[role=dialog]").get_by_role("button", name=re.compile("^(Clear|Yes)", re.I))
+    if confirm.count(): confirm.last.click(); pg.wait_for_timeout(300)
+    dlg = open_checkout(pg)
+    dlg.get_by_role("button", name="Exact").click(); pg.wait_for_timeout(200)
+    check("01 barber: water alone is not blocked for a provider", complete_btn(dlg).is_enabled())
     pg.screenshot(path="/tmp/fo-checkout-barber.png")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
 

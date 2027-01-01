@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { DATA_SOURCE } from '@/config/env';
 import { api } from '@/services/apiClient';
 import { clientCode } from '@/services/clientCode';
+import { canonicalBusinessType } from '@/features/help/industries';
+import { industryFor } from '@/features/help/industries';
 import { checkoutRulesFor, hiddenEntries, type CheckoutRules, type MenuOverrides } from '@/config/menuByType';
 
 export interface MenuConfig {
@@ -27,7 +29,8 @@ const listeners = new Set<() => void>();
 
 const localKey = () => `menu.config.${clientCode() ?? 'local'}`;
 
-function publish(next: MenuConfig) {
+function publish(input: MenuConfig) {
+  const next = { ...input, businessType: canonicalBusinessType(input.businessType) };
   current = next;
   hidden = hiddenEntries(next.businessType, next.overrides);
   rules = checkoutRulesFor(next.businessType, next.checkout);
@@ -102,6 +105,14 @@ export function checkoutRules(): CheckoutRules {
  */
 export function isFoodService(): boolean {
   return !hidden.has('kitchen');
+}
+
+/** OPS-P0-05: a laundry with its Collection screen on tracks each order as work in progress until it is marked ready. Only a
+    laundry: other kitchen-less businesses keep selling straight through, as before. */
+export function useWorkOrders(): boolean {
+  const config = useMenuConfig();
+  const hidden = useHiddenMenu();
+  return industryFor(config.businessType)?.id === 'laundry' && hidden.has('kitchen') && !hidden.has('collection');
 }
 
 export function useFoodService(): boolean {

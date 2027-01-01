@@ -681,6 +681,7 @@ export const ar: Dictionary = {
       goToPos: 'فتح نقطة البيع',
     },
     detail: {
+      servedBy: 'قدّمها {name}',
       takenOn: 'مكان الطلب',
       app: 'تطبيق نزاد · {device}',
       web: 'الويب · {browser} {os}',
@@ -769,8 +770,9 @@ export const ar: Dictionary = {
       month: 'آخر ٣٠ يومًا',
     },
     kpi: {
-      sales: 'المبيعات',
-      salesHelp: 'إجمالي الفواتير المكتملة شاملًا الضريبة. الفواتير الملغاة غير محتسبة.',
+      sales: 'صافي المبيعات',
+      salesHelp: 'الفواتير المكتملة شاملة الضريبة ناقص المرتجعات (إشعارات الدائن). الفواتير الملغاة مستبعدة.',
+      grossLessReturns: '{gross} مبيعات − {returns} مرتجعات',
       transactions: 'عدد الفواتير',
       transactionsHelp: 'كم فاتورة أُتمّت.',
       average: 'متوسط الفاتورة',
@@ -1129,6 +1131,7 @@ export const ar: Dictionary = {
     toast: { created: 'تم إنشاء الدور', updated: 'تم تحديث الدور', deleted: 'تم حذف الدور', failed: 'تعذّر الحفظ' },
   },
   users: {
+    loginEnabled: { label: 'يمكنه تسجيل الدخول إلى نزاد', onHelp: 'يسجل الدخول باسم مستخدم أو بريد أو جوال، وكلمة مرور ورمز دخول من 4 أرقام.', offHelp: 'سجل موظف فقط: بلا كلمة مرور أو رمز دخول أو دور أو جلسة جهاز، ولا يستهلك مقعد مستخدم. يمكن اختياره في «قدّم الخدمة» واحتساب عمولته وصرف راتبه.' },
     review: {
       title: 'حفظ هذه التغييرات؟',
       description: 'راجع التغييرات على {name} ثم احفظ.',
@@ -1313,10 +1316,12 @@ export const ar: Dictionary = {
       recordPayment: 'تسجيل دفعة',
       running: 'الرصيد',
       reference: 'المرجع',
+      inCredit: 'رصيد لصالح العميل — يُستخدم في مشترياته القادمة أو يُعاد له',
       entryKind: {
         credit_sale: 'بيع آجل',
         payment: 'دفعة مستلمة',
         credit_note: 'استرداد',
+        cancellation: 'إلغاء',
       },
     },
     payment: {
@@ -2173,6 +2178,7 @@ export const ar: Dictionary = {
     },
   },
   restock: {
+    vat: { label: 'ضريبة القيمة المضافة على هذه الشحنة', none: 'بدون ضريبة', standard: 'إضافة ضريبة 15%', hasNumber: 'الرقم الضريبي للمورد {{number}}', noNumber: 'لا يوجد رقم ضريبي لهذا المورد: اختر ما تظهره فاتورته' },
     title: 'تزويد المخزون',
     description: 'سجّل استلام بضاعة وأعد المخزون إلى الرف.',
     open: 'تزويد',
@@ -2529,6 +2535,7 @@ export const ar: Dictionary = {
       walking: 'عميل عابر',
       servedBy: 'قدّمها',
       servedByPlaceholder: 'من قام بها؟',
+      sameAsOrder: 'مثل الطلب',
       servedByRequired: 'اختر من خدم هذا العميل.',
       tabWalkin: 'عميل عابر',
       tabCustomer: 'عميل',
@@ -3120,12 +3127,16 @@ export const ar: Dictionary = {
     toast: { posted: 'تم تقييد الأرصدة الافتتاحية', failed: 'تعذّر التقييد' },
   },
   payroll: {
+    noProfile: 'لم يُحدد الراتب',
+    remember: 'حفظ كراتب شهري',
+    profileSaved: '{name}: تم حفظ الراتب الشهري',
     title: 'الرواتب',
     description: 'الرواتب والعمولات، فترة بفترة.',
     period: 'الفترة',
     generate: 'إنشاء مسودة',
     pay: 'صرف الرواتب',
     columns: {
+      allowances: 'البدلات',
       employee: 'الموظف',
       base: 'الراتب الأساسي',
       commission: 'العمولة',
@@ -3136,7 +3147,7 @@ export const ar: Dictionary = {
     commissionFrozen: 'العمولة هي ما استُحق عند كل عملية بيع، وليست إعادة احتساب.',
     paidOn: 'تاريخ الصرف',
     confirmTitle: 'صرف هذه الرواتب؟',
-    confirmDescription: 'ستُقيَّد الرواتب والعمولات ويخرج المبلغ من البنك.',
+    confirmDescription: 'تُسجَّل الرواتب والعمولات كمدفوعة في الدفاتر (مصروف رواتب مدفوع من البنك). نزاد لا يحوّل أموالًا: ادفع لموظفيك عبر بنكك كالمعتاد.',
     alreadyPaid: 'مصروفة',
     empty: {
       title: 'لا توجد دورات رواتب بعد',
@@ -3153,6 +3164,9 @@ export const ar: Dictionary = {
     columns: { invoice: 'الفاتورة', item: 'الصنف', line: 'إجمالي السطر', amount: 'العمولة' },
   },
   commissionRules: {
+    switch: { title: 'العمولة', on: 'مفعّلة', off: 'متوقفة', onHelp: 'المبيعات الجديدة تحتسب العمولة حسب القواعد المفعّلة أدناه.', offHelp: 'متوقفة: لا تُحتسب عمولة جديدة. البيع و«قدّم الخدمة» والمخزون والرواتب لا تتغير؛ وما اكتُسب يبقى مستحقًا.', changed: 'غيّرها {by} في {at}', turnOn: 'تفعيل العمولة', turnOff: 'إيقاف العمولة', onToast: 'العمولة مفعّلة للمبيعات الجديدة', offToast: 'تم إيقاف العمولة. لم يتغير أي مبلغ مكتسب' },
+    deactivate: 'إيقاف',
+    activate: 'تفعيل',
     title: 'قواعد العمولة',
     description: 'ما يستحقه كل موظف على ما يبيعه.',
     add: 'إضافة قاعدة',
@@ -3186,7 +3200,7 @@ export const ar: Dictionary = {
       title: 'لا توجد قواعد عمولة',
       description: 'أضف قاعدة ليحصل الموظفون على حصة مما يبيعونه.',
     },
-    toast: { created: 'تمت إضافة القاعدة', failed: 'تعذّر حفظ القاعدة' },
+    toast: { created: 'تمت إضافة القاعدة', failed: 'تعذّر حفظ القاعدة', deleted: 'تم حذف القاعدة', keptInactive: 'تم إيقاف القاعدة (محفوظة: اكتُسبت عمولة بموجبها)' },
   },
   commissionDetail: {
     title: 'عمولة {name}',
@@ -3662,6 +3676,8 @@ export const ar: Dictionary = {
     completed: 'مكتمل',
     completedHint: 'سُلّم عند الكاونتر — لا يحتاج تحضيرًا.',
     stage: {
+      readyDelivery: 'جاهز — بانتظار المندوب',
+      collectedDelivery: 'أُرسل للتوصيل',
       received: 'بانتظار المطبخ',
       preparing: 'قيد التحضير',
       ready: 'جاهز — بانتظار الاستلام',
@@ -3670,6 +3686,7 @@ export const ar: Dictionary = {
       cancelled: 'ملغى',
     },
     short: {
+      collectedDelivery: 'أُرسل',
       received: 'في الانتظار',
       preparing: 'يُحضّر',
       ready: 'جاهز',
@@ -3723,6 +3740,9 @@ export const ar: Dictionary = {
     },
   },
   cancelOrder: {
+    disposition: { title: 'ماذا يحدث للأصناف؟', restock: 'تعود إلى المخزون للبيع مرة أخرى', waste: 'صُنعت أو استُخدمت أو لم تُرجع — تُسجَّل كهدر (لا يُعاد المخزون)' },
+    offAccount: 'يُخصم من حساب العميل',
+    offAccountHint: 'ما دفعه العميل مقابل هذه الفاتورة يبقى رصيدًا دائنًا لصالحه ويظهر في كشف حسابه.',
     correctTitle: 'تصحيح الفاتورة {invoice}؟',
     correctBody: 'الفاتورة {invoice} صادرة ومبلّغة لهيئة الزكاة، لذلك لا تُعدَّل أبداً. حفظ التعديل يصدر إشعاراً دائناً يلغي الفاتورة {invoice} وفاتورة جديدة للطلب المصحح، ويُنقل ما دُفع. يبقى المستندان في السجلات.',
     correctGo: 'تصحيح بإشعار دائن',
@@ -3731,7 +3751,7 @@ export const ar: Dictionary = {
     note: 'ملاحظة',
     notePlaceholder: 'أي شيء يجب أن يعرفه المدير',
     noteRequired: 'اكتب ملاحظة قصيرة عند اختيار «سبب آخر».',
-    refund: 'يُعاد للعميل',
+    refund: 'يُعاد الآن (نقدًا أو بطاقة)',
     kitchenWarning: 'بدأ المطبخ تحضير هذا الطلب. قد يُهدر الطعام.',
     edit: 'تعديل الطلب',
     editLocked: 'التعديل مغلق لأن المطبخ بدأ التحضير. يمكنك الإلغاء.',
@@ -4371,6 +4391,7 @@ export const ar: Dictionary = {
     title: 'الاستلام والتوصيل',
     subtitle: 'طلبات أنهاها المطبخ وتنتظر الخروج',
     tabs: {
+      work: 'قيد التنفيذ',
       ready: 'جاهز',
       done: 'سُلِّم اليوم',
     },
@@ -4385,7 +4406,11 @@ export const ar: Dictionary = {
     dispatchedAt: 'أُرسل',
     handedAt: 'سُلِّم',
     undo: 'إرجاع إلى جاهز',
+    workEmpty: 'لا يوجد شيء قيد التنفيذ',
+    markReady: 'جاهز',
     confirm: {
+      readyTitle: 'تحديد {order} جاهزًا للاستلام؟',
+      readyBody: 'يمكن للعميل استلامه عندما يكون جاهزًا.',
       handTitle: 'تسليم {order}؟',
       dispatchTitle: 'إرسال {order}؟',
       backTitle: 'إرجاع {order} إلى جاهز؟',
@@ -4393,6 +4418,7 @@ export const ar: Dictionary = {
       backBody: 'استخدم هذا إذا تم التأشير بالخطأ.',
     },
     toast: {
+      marked: '{order} جاهز للاستلام',
       handed: 'تم تسليم {order}',
       dispatched: 'تم إرسال {order}',
       back: 'عاد {order} إلى جاهز',
@@ -4603,6 +4629,8 @@ export const ar: Dictionary = {
       cashCreate: 'تسجيل حركات النقد',
     },
     fields: {
+      netSales: 'صافي المبيعات (شامل الضريبة)',
+      returns: 'المرتجعات والإلغاءات اللاحقة',
       sessionId: 'الجلسة',
       businessDate: 'يوم العمل',
       branch: 'الفرع',
@@ -4615,10 +4643,10 @@ export const ar: Dictionary = {
       openingBalance: 'رصيد الافتتاح',
       openingCash: 'النقد الافتتاحي (ر.س)',
       notes: 'ملاحظات',
-      totalSales: 'إجمالي المبيعات',
+      totalSales: 'المبيعات قبل المرتجعات',
       gross: 'الإجمالي (قبل الخصم)',
-      net: 'الصافي (دون الضريبة)',
-      vat: 'ضريبة القيمة المضافة',
+      net: 'الصافي بعد المرتجعات (بدون الضريبة)',
+      vat: 'الضريبة بعد المرتجعات',
       orders: 'الطلبات',
       completed: 'المكتملة',
       cancelled: 'الملغاة',

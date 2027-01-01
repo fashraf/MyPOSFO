@@ -1,3 +1,4 @@
+import { useActorName } from '@/contexts/SessionContext';
 import { phoneOk, vatOk } from '@/lib/validation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -65,6 +66,7 @@ const EMPTY_FORM = {
 export default function VendorsPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
+  const actorName = useActorName();
   const toast = useToast();
 
   const wizard = useDisclosure();
@@ -197,7 +199,7 @@ export default function VendorsPage() {
         amountH: toMinorUnits(amount || '0'),
         method,
         note: payNote,
-        paidBy: 'Ahmed Ali',
+        paidBy: actorName,
       }),
     );
 

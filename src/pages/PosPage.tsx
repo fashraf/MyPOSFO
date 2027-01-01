@@ -1,4 +1,4 @@
-import { useFoodService } from '@/services/menuConfigService';
+import { useFoodService, useWorkOrders } from '@/services/menuConfigService';
 import { approvalService } from '@/services/approvalService';
 import { kitchenItemsFor, kitchenRouteFor } from '@/features/pos/kitchenRouting';
 import { useCheckoutRules } from '@/services/menuConfigService';
@@ -91,6 +91,9 @@ export default function PosPage() {
   const { language } = useI18n();
   const toast = useToast();
   const food = useFoodService();
+  /* OPS-P0-05: no kitchen but a Collection screen (a laundry): the order is work to be done, tracked on Collection as
+     "In progress" until someone marks it ready, then handed over. Before, nothing was created, so there was no Ready step. */
+  const workOrders = useWorkOrders();
   const navigate = useNavigate();
 
   const { role, activeBranch, user, can } = useSession();
@@ -199,7 +202,8 @@ export default function PosPage() {
     if (categoryResult.ok) setCategories(categoryResult.data);
     if (customerResult.ok) setCustomers(customerResult.data);
     if (printGroupResult.ok) setPrintGroups(printGroupResult.data);
-    if (staffResult.ok) setStaff(staffResult.data.filter((user) => user.status === 'active'));
+    /* P-01: active people of this branch only (an inactive or other-branch person is never offered as "Served by"). */
+    if (staffResult.ok) setStaff(staffResult.data.filter((user) => user.status === 'active' && (!activeBranch || user.branchIds.length === 0 || user.branchIds.includes(activeBranch.id))));
 
     if (activeBranch) {
       const settingsResult = await safeCall(() => settingsService.get(activeBranch.id));
@@ -474,10 +478,14 @@ export default function PosPage() {
     if (result.creditH > 0) payments.push({ method: 'credit', amountH: result.creditH });
 
     const common = {
-      lines: cart.lines,
+      /* HR-P0-04: each service line carries who performed it (its own pick, else the order's "Served by"). */
+      lines: cart.lines.map((line) => {
+        const who = result.lineProviders?.[line.id];
+        return who ? { ...line, servedByUserId: who.userId, servedByName: who.name } : line;
+      }),
       customerId: cart.customerId,
-      servedByUserId: result.servedByUserId,
-      servedByName: result.servedByName ?? null,
+      servedByUserId: result.servedByUserId ?? Object.values(result.lineProviders ?? {})[0]?.userId ?? null,
+      servedByName: result.servedByName ?? Object.values(result.lineProviders ?? {})[0]?.name ?? null,
       discountH: cart.discountH,
       discountId: cart.discountId,
       discountApprovalToken: approval.state === 'approved' ? approval.token ?? null : null,
@@ -487,7 +495,7 @@ export default function PosPage() {
       idempotencyKey: idempotencyKey.current,
       orderType,
       /* R4: the same routing rule as the kitchen ticket (a salon has no kitchen: the invoice says none). */
-      kitchenRoute: kitchenRouteFor(food, settings?.kitchenRouting, orderType) as 'kitchen' | 'collection' | 'none',
+      kitchenRoute: (workOrders ? 'collection' : kitchenRouteFor(food, settings?.kitchenRouting, orderType)) as 'kitchen' | 'collection' | 'none',
       /* A VAT-registered customer: the invoice becomes a standard tax invoice (ZATCA clears it). */
       ...(selectedCustomer?.vatNumber
         ? {
@@ -552,11 +560,16 @@ export default function PosPage() {
     /* What the kitchen sees. A meal is broken into what is cooked and what is
        handed over, each with its changes, and labelled with the meal so the
        bagging station knows they travel together. */
-    const prepItems = kitchenItemsFor(cart.lines, items, language);
+    const prepItems = workOrders
+      ? cart.lines.filter((line) => line.kind !== 'product' || items.find((i) => i.id === line.itemId)?.requiresPreparation === true).map((line) => ({
+          productId: line.itemId, nameAr: line.nameAr, nameEn: line.nameEn, quantity: line.quantity, note: '',
+          baseAr: line.nameAr, baseEn: line.nameEn, mods: [] as { ar: string; en: string }[],
+        }))
+      : kitchenItemsFor(cart.lines, items, language);
     /* Settings & Tax → Orders & kitchen decides where each order type goes:
        the kitchen screen, straight to collection as ready, or nowhere. */
     /* R2-02: a business without a kitchen (salon, retail…) never routes to one, whatever an old setting or item says. */
-    const route: KitchenRoute = kitchenRouteFor(food, settings?.kitchenRouting, orderType);
+    const route: KitchenRoute = workOrders ? 'collection' : kitchenRouteFor(food, settings?.kitchenRouting, orderType);
 
     if (prepItems.length > 0 && route !== 'none') {
       /* Not awaited: the cashier sees the done screen at once; the ticket reaches the kitchen in the background. */
@@ -568,7 +581,7 @@ export default function PosPage() {
         orderType,
         ticketNo: sale.orderNo,
         ...(editing ? { replacesOrder: editing.invoiceNumber, replacesTicketNo: editing.orderNo } : {}),
-        startAs: route === 'collection' ? 'ready' : 'open',
+        startAs: route === 'collection' && !workOrders ? 'ready' : 'open',
       }).catch((error: unknown) => toast.error(t('pos.toast.failed'), error instanceof Error ? error.message : String(error)));
     }
     const prepLines = route === 'none' ? [] : prepItems;

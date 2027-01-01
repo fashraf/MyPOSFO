@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { computeTotals, type SaleLine, type SaleLineComponent, type SaleLineModifier } from '@/types/sales';
+import { computeTotals, normaliseQuantity, type SaleLine, type SaleLineComponent, type SaleLineModifier } from '@/types/sales';
 import { comboUnitPriceH, componentsCostH, componentsSignature } from '@/lib/combo';
 import type { CatalogItem } from '@/types/catalog';
 import { isProduct } from '@/types/catalog';
@@ -83,6 +83,7 @@ function reducer(state: CartState, action: CartAction): CartState {
         id: `line_${item.id}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
         itemId: item.id,
         kind: item.kind,
+        ...('unit' in item && item.unit && item.unit !== 'piece' ? { unit: item.unit } : {}),
         nameAr: item.nameAr,
         nameEn: item.nameEn,
         quantity: Math.min(adding, maxQuantityFor(item)),
@@ -101,7 +102,8 @@ function reducer(state: CartState, action: CartAction): CartState {
     }
 
     case 'setQuantity': {
-      const quantity = Math.max(0, Math.floor(action.quantity));
+      const target = state.lines.find((line) => line.id === action.lineId);
+      const quantity = normaliseQuantity(action.quantity, target?.unit);
       if (quantity === 0) {
         return { ...state, lines: state.lines.filter((line) => line.id !== action.lineId) };
       }

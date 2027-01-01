@@ -333,7 +333,9 @@ async function runTxnScenarios(cfg) {
     await scenario('History: a sale posted under a temporary number is re-linked, not posted again', async () => {
       const { sale } = await sell([line(c)], (t) => [{ method: 'card', amountH: t }]);
       sales.histTemp = sale;
-      P.ledgerService.relabel('sale', String(sale.invoiceNumber), `P-${Math.floor(Math.random() * 900000 + 100000)}`);
+      await wait(1500); /* hybrid: the server's number and id reach the ledger a moment after the sale returns */
+      /* The till posts with the sale's own id; relabel moves only that entry (NQA-02). */
+      P.ledgerService.relabel('sale', String(sale.invoiceNumber), `P-${Math.floor(Math.random() * 900000 + 100000)}`, sale.id);
       const plan = await P.reconcile.planLedgerReconcile();
       const f = [];
       if (!plan.some((i) => i.kind === 'relink' && i.document === sale.invoiceNumber)) f.push('not planned as a re-link');

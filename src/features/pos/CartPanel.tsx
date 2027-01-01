@@ -7,7 +7,8 @@ import { DiscountPicker } from './DiscountPicker';
 import { cn } from '@/lib/cn';
 import { formatCurrency } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
-import { lineGrossH } from '@/types/sales';
+import { isDivisibleUnit, lineGrossH, normaliseQuantity, type SaleLine } from '@/types/sales';
+import { useEffect, useState } from 'react';
 import type { DiscountApproval } from '@/types/discounts';
 import type { ResolvedDiscount } from '@/services';
 import type { PosCart } from './usePosCart';
@@ -142,17 +143,10 @@ export function CartPanel({
                     <Minus aria-hidden className="h-3 w-3 touch:h-4 touch:w-4" />
                   </button>
 
-                  <input
-                    type="number"
-                    min="1"
-                    dir="ltr"
-                    value={line.quantity}
-                    onChange={(event) =>
-                      cart.setQuantity(line.id, Number(event.target.value) || 0)
-                    }
-                    aria-label={nameOf(line)}
-                    data-testid={`cart-qty-${line.itemId}`}
-                    className="numeric h-6 w-9 border-x border-ink-200 bg-surface text-center text-xs text-ink-900 outline-none focus:bg-brand-50/50 touch:h-11 touch:w-11 touch:text-md max-sm:h-11 max-sm:w-11 max-sm:text-md [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  <QuantityInput
+                    line={line}
+                    label={nameOf(line)}
+                    onCommit={(quantity) => cart.setQuantity(line.id, quantity)}
                   />
 
                   <button
@@ -282,5 +276,38 @@ export function CartPanel({
         </Button>
       </footer>
     </aside>
+  );
+}
+
+/**
+ * OPS-P0-06: the quantity box keeps what is being typed ("0.", "1.5") and only hands over a real quantity. Before,
+ * every keystroke was parsed and floored: "0.5" went through 0 and removed the line, "1.5" became 1. Divisible units
+ * (kg, litre, metre) take up to 3 decimals; others whole numbers. An empty or zero box goes back to the last quantity
+ * when the cashier leaves it — removing a line is the × button, never a typo.
+ */
+function QuantityInput({ line, label, onCommit }: { line: SaleLine; label: string; onCommit: (quantity: number) => void }) {
+  const divisible = isDivisibleUnit(line.unit);
+  const [text, setText] = useState(String(line.quantity));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (!editing) setText(String(line.quantity)); }, [line.quantity, editing]);
+  return (
+    <input
+      type="text"
+      inputMode={divisible ? 'decimal' : 'numeric'}
+      dir="ltr"
+      value={text}
+      onFocus={() => setEditing(true)}
+      onChange={(event) => {
+        const raw = event.target.value.replace(',', '.').replace(/[^0-9.]/g, '');
+        const clean = divisible ? raw.replace(/^(\d*\.?\d{0,3}).*$/, '$1') : raw.replace(/\D/g, '');
+        setText(clean);
+        const value = normaliseQuantity(Number(clean), line.unit);
+        if (value > 0 && value !== line.quantity) onCommit(value);
+      }}
+      onBlur={() => { setEditing(false); setText(String(line.quantity)); }}
+      aria-label={label}
+      data-testid={`cart-qty-${line.itemId}`}
+      className="numeric h-6 w-12 border-x border-ink-200 bg-surface text-center text-xs text-ink-900 outline-none focus:bg-brand-50/50 touch:h-11 touch:w-14 touch:text-md max-sm:h-11 max-sm:w-14 max-sm:text-md"
+    />
   );
 }

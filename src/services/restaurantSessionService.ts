@@ -348,6 +348,10 @@ async function computeSummary(s: RestaurantSession): Promise<SessionSummary> {
   const netExTaxH = totalH - vatH;
   const grossH = netExTaxH + discountsH;
   const refundsH = byMethod.reduce((acc, row) => acc + row.refundsH, 0);
+  /* OPS-P0-01: what was handed back in this session (returns + late cancellations), split like the sales, so the
+     business day shows sales, returns and the net side by side instead of one "Total sales" that ignored returns. */
+  const returnedNetH = notes.reduce((acc, n) => acc + n.subtotalH, 0) + sum(lateVoids, (sale) => sale.subtotalH);
+  const returnedVatH = notes.reduce((acc, n) => acc + n.taxH, 0) + sum(lateVoids, (sale) => sale.taxH);
   const collectedH = byMethod.filter((row) => row.method !== 'credit').reduce((acc, row) => acc + row.amountH, 0);
 
   const mv = movements.filter((m) => m.sessionId === s.id);
@@ -379,10 +383,11 @@ async function computeSummary(s: RestaurantSession): Promise<SessionSummary> {
     refunded: notes.length + lateVoids.length,
     grossH,
     discountsH,
-    netH: netExTaxH,
-    vatH,
+    netH: netExTaxH - returnedNetH,
+    vatH: vatH - returnedVatH,
     totalH,
     refundsH,
+    netSalesH: totalH - refundsH,
     collectedH,
     byMethod,
     cash: { ...base, expectedH: expectedCash(base) },

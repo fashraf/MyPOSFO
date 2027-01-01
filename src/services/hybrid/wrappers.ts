@@ -1,4 +1,5 @@
 import { ledgerService } from '@/services/ledgerService';
+import { commissionService } from '@/services/payrollService';
 import { api } from '@/services/apiClient';
 import type { CatalogItem, Category } from '@/types/catalog';
 import type { RestaurantSession, CashMovement } from '@/types/restaurantSession';
@@ -157,7 +158,11 @@ export function hybridSales<T extends AnyService>(base: T): T {
           () => base.commit({ ...input, idempotencyKey: key }) as Promise<Sale>,
           /* Where the order was taken (web or app, which device and versions) travels with it. */
           (local) => api.post<Sale>('/api/sales', { sale: { ...local, source: deviceSource() }, idempotencyKey: key, stockMovements: stockMoves(local.lines) })
-            .then((server) => { ledgerService.relabel('sale', local.invoiceNumber, server?.invoiceNumber, local.id, server?.id); return server; }),
+            .then((server) => {
+              ledgerService.relabel('sale', local.invoiceNumber, server?.invoiceNumber, local.id, server?.id);
+              commissionService.relabelSale(local.id, server?.id, server?.invoiceNumber);
+              return server;
+            }),
           async () => {
             await Promise.all([syncSales(true), syncSessions(true)]);
             void syncCatalog(true).catch(() => undefined);
@@ -173,11 +178,11 @@ export function hybridSales<T extends AnyService>(base: T): T {
       }
     },
 
-    async voidSale(id: string, reason: string, actor: string, code?: string, replacedByInvoice?: string): Promise<Sale> {
+    async voidSale(id: string, reason: string, actor: string, code?: string, replacedByInvoice?: string, options?: { restock?: boolean }): Promise<Sale> {
       await syncSales(true);
       return serverBacked(
-        () => base.voidSale(id, reason, actor, code, replacedByInvoice) as Promise<Sale>,
-        () => api.post<Sale>(`/api/sales/${encodeURIComponent(id)}/void`, { reason, code, voidedBy: actor, replacedByInvoice }),
+        () => base.voidSale(id, reason, actor, code, replacedByInvoice, options) as Promise<Sale>,
+        () => api.post<Sale>(`/api/sales/${encodeURIComponent(id)}/void`, { reason, code, voidedBy: actor, replacedByInvoice, restock: options?.restock !== false }),
         async () => {
           await syncSales(true);
           void syncCatalog(true).catch(() => undefined);

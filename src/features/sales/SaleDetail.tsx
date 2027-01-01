@@ -27,7 +27,7 @@ import {
 import { cn } from '@/lib/cn';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
-import { allocateRefund, computeReturnTotals, lineGrossH, refundableByMethod, type RefundPart } from '@/types/sales';
+import { allocateRefund, computeReturnTotals, isDivisibleUnit, lineGrossH, normaliseQuantity, refundableByMethod, type RefundPart } from '@/types/sales';
 import type {
   CreditNote,
   CreditNoteLine,
@@ -62,7 +62,7 @@ export interface SaleDetailProps {
     refundMethod: PaymentMethod;
     refunds?: RefundPart[];
   }) => Promise<boolean>;
-  onVoid: (reason: string, code: CancelReasonCode) => Promise<boolean>;
+  onVoid: (reason: string, code: CancelReasonCode, options?: { restock?: boolean }) => Promise<boolean>;
 }
 
 export function SaleDetail({
@@ -105,6 +105,8 @@ export function SaleDetail({
   const [confirmEdit, setConfirmEdit] = useState(false);
   const [voidReason, setVoidReason] = useState('');
   const [voidCode, setVoidCode] = useState<CancelReasonCode | ''>('');
+  /* OPS-P0-02: after the food was made (or goods handed over) nothing goes back on the shelf unless someone says so. */
+  const [restock, setRestock] = useState(true);
   const [printing, setPrinting] = useState(false);
   const [ticket, setTicket] = useState<KitchenOrder | null>(null);
   const [company, setCompany] = useState<CompanyProfile | null>(null);
@@ -147,6 +149,7 @@ export function SaleDetail({
     if (!voiding) return;
     setVoidReason('');
     setVoidCode('');
+    setRestock(true);
     setFormError(null);
   }, [voiding]);
 
@@ -190,6 +193,9 @@ export function SaleDetail({
   /* WEB-07: an order routed nowhere ("Do not send") never waits for the kitchen. */
   const route = sale.kitchenRoute ?? (ticket ? 'kitchen' : routing?.[sale.orderType ?? 'takeaway'] ?? 'kitchen');
   const stage = stageOf(ticket, isVoided, food && route !== 'none' && sale.lines.some((line) => line.kind !== 'product'));
+  const paidOnInvoiceH = sale.payments.filter((p) => p.method !== 'credit').reduce((n, p) => n + p.amountH, 0);
+  const onAccountH = sale.payments.filter((p) => p.method === 'credit').reduce((n, p) => n + p.amountH, 0);
+  const hasStock = sale.lines.some((line) => line.kind === 'product' || (line.components ?? []).length > 0);
   const kitchenStarted = Boolean(ticket && (ticket.status !== 'open' || ticket.items.some((i) => i.completedQuantity > 0)));
   const branch = branches.find((candidate) => candidate.id === sale.branchId);
 
@@ -244,7 +250,7 @@ export function SaleDetail({
 
     const label = t(`cancelOrder.reasons.${voidCode}`);
     setSubmitting(true);
-    const succeeded = await onVoid(voidReason.trim() ? `${label} — ${voidReason.trim()}` : label, voidCode);
+    const succeeded = await onVoid(voidReason.trim() ? `${label} — ${voidReason.trim()}` : label, voidCode, { restock });
     setSubmitting(false);
 
     if (succeeded) setVoiding(false);
@@ -295,7 +301,7 @@ export function SaleDetail({
             </div>
           )}
 
-          {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} />}
+          {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} orderType={sale.orderType} />}
 
           {canEdit && !isVoided && kitchenStarted && (
             <p className="text-xs text-ink-500">{t('cancelOrder.editLocked')}</p>
@@ -407,6 +413,10 @@ export function SaleDetail({
                           <p className="font-medium text-ink-900">{nameOf(line)}</p>
                           {line.modifiers && line.modifiers.length > 0 && (
                             <p className="text-xs text-ink-500">{line.modifiers.map((m) => nameOf(m)).join(' · ')}</p>
+                          )}
+                          {/* HR-P0-04: who performed this line (its own pick, or the order's "Served by" for a service). */}
+                          {(line.servedByName || (line.kind === 'service' && sale.servedByName)) && (
+                            <p className="text-xs text-ink-500" data-testid={`line-served-${line.id}`}>{t('sales.detail.servedBy', { name: line.servedByName || sale.servedByName || '' })}</p>
                           )}
                           {line.components?.map((c) => (
                             <p key={c.slotId} className="text-xs text-ink-500">
@@ -577,12 +587,15 @@ export function SaleDetail({
                     type="number"
                     min="0"
                     max={max}
+                    step={isDivisibleUnit(line.unit) ? '0.001' : '1'}
+                    inputMode={isDivisibleUnit(line.unit) ? 'decimal' : 'numeric'}
                     dir="ltr"
                     disabled={max === 0}
                     value={value === 0 ? '' : value}
                     placeholder="0"
                     onChange={(event) => {
-                      const next = Math.min(max, Math.max(0, Number(event.target.value) || 0));
+                      /* OPS-P0-06: 0.5 kg back is a real return; whole units stay whole. */
+                      const next = Math.min(max, normaliseQuantity(Number(event.target.value.replace(',', '.')) || 0, line.unit));
                       setQuantities((current) => ({ ...current, [line.id]: next }));
                       setFormError(null);
                     }}
@@ -697,6 +710,17 @@ export function SaleDetail({
               {t('cancelOrder.kitchenWarning')}
             </div>
           )}
+          {/* OPS-P0-02: what happens to the goods is a separate choice from the refund. Food that was made, or goods
+              that were handed over and not brought back, are recorded as waste — never silently put back on sale. */}
+          {hasStock && (
+            <div className="rounded-md border border-ink-200 px-3 py-2.5" data-testid="void-disposition">
+              <p className="mb-1.5 text-sm font-medium text-ink-800">{t('cancelOrder.disposition.title')}</p>
+              <div className="flex flex-col gap-1.5 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" checked={restock} onChange={() => setRestock(true)} data-testid="void-restock" /> {t('cancelOrder.disposition.restock')}</label>
+                <label className="flex items-center gap-2"><input type="radio" checked={!restock} onChange={() => setRestock(false)} data-testid="void-waste" /> {t('cancelOrder.disposition.waste')}</label>
+              </div>
+            </div>
+          )}
           <FormField label={t('sales.voidDialog.reason')} required error={formError && !voidCode ? formError : undefined}>
             <Select
               value={voidCode}
@@ -727,9 +751,22 @@ export function SaleDetail({
               }}
             />
           </FormField>
-          <div className="flex items-center justify-between rounded-md bg-ink-50 px-4 py-3 text-sm">
-            <span className="text-ink-600">{t('cancelOrder.refund')}</span>
-            <CurrencyDisplay amount={sale.totalH} className="text-lg font-semibold text-ink-900" />
+          {/* OPS-P0-07: money back is only what was paid on this invoice (cash/card); the on-account part comes off the
+              customer's account — what they already paid against it stays as credit in their favour. */}
+          <div className="space-y-1.5 rounded-md bg-ink-50 px-4 py-3 text-sm" data-testid="void-refund">
+            <div className="flex items-center justify-between">
+              <span className="text-ink-600">{t('cancelOrder.refund')}</span>
+              <CurrencyDisplay amount={paidOnInvoiceH} className="text-lg font-semibold text-ink-900" />
+            </div>
+            {onAccountH > 0 && (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-600">{t('cancelOrder.offAccount')}</span>
+                  <CurrencyDisplay amount={onAccountH} className="font-semibold text-ink-900" />
+                </div>
+                <p className="text-xs text-ink-500">{t('cancelOrder.offAccountHint')}</p>
+              </>
+            )}
           </div>
         </div>
       </Modal>
