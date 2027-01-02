@@ -32,6 +32,7 @@ export function forceNextSync(): void {
   lastSync.sessions = 0;
   lastSync.sales = 0;
   lastSync.kitchen = 0;
+  lastFullSales = 0;
 }
 
 /** One request at a time per area; concurrent callers share it. */
@@ -61,11 +62,28 @@ interface Page<T> {
   totalCount: number;
 }
 
+/**
+ * Every page of a list, up to `maxPages`. The server caps each page (200 rows before v1.19, 2000 for sales and catalog
+ * since); asking once for 2000 and taking the answer as the whole list silently dropped everything past the cap — a
+ * shop with more than 200 sales in 90 days (or 200 products) had an incomplete list on every device.
+ */
+async function allPages<T>(path: string, query: Record<string, string | number | boolean | undefined>, maxPages = 25): Promise<{ items: T[]; complete: boolean }> {
+  const items: T[] = [];
+  let total = Infinity;
+  for (let page = 1; page <= maxPages && items.length < total; page++) {
+    const res = await api.get<Page<T>>(path, { query: { ...query, page, pageSize: 2000 } });
+    total = res.totalCount ?? res.items.length;
+    items.push(...res.items);
+    if (res.items.length === 0) break;
+  }
+  return { items, complete: items.length >= total };
+}
+
 export function syncCatalog(force = false): Promise<void> {
   if (fresh('catalog', force)) return Promise.resolve();
   return once('catalog', async () => {
     const [items, categories] = await Promise.all([
-      api.get<Page<CatalogItem>>('/api/catalog/items', { query: { pageSize: 2000, activeOnly: false } }),
+      allPages<CatalogItem>('/api/catalog/items', { activeOnly: false }),
       api.get<Category[]>('/api/catalog/categories', { query: { activeOnly: false } }),
     ]);
     patchSlice<{ items: CatalogItem[]; categories: Category[]; branchStock: Record<string, Record<string, number>> }>(
@@ -131,22 +149,38 @@ export function syncSessions(force = false): Promise<void> {
 
 /* ------------------------------------------------------------------ sales */
 
+/* The full 90 days is loaded when the app starts, on Refresh and every 5 minutes; in between (every few seconds) only
+   the newest page is fetched and merged by id, so a busy shop is not re-downloaded all day. */
+const FULL_SALES_MS = 5 * 60_000;
+let lastFullSales = 0;
+
 export function syncSales(force = false): Promise<void> {
   if (fresh('sales', force)) return Promise.resolve();
   return once('sales', async () => {
     const since = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10);
-    const [page, notes] = await Promise.all([
-      api.get<Page<Sale>>('/api/sales', { query: { pageSize: 2000, from: since } }),
+    const full = force || Date.now() - lastFullSales > FULL_SALES_MS;
+    const [fetched, notes] = await Promise.all([
+      full
+        ? allPages<Sale>('/api/sales', { from: since })
+        : api.get<Page<Sale>>('/api/sales', { query: { page: 1, pageSize: 2000, from: since } }).then((res) => ({ items: res.items, complete: false })),
       api.get<unknown[]>('/api/sales/credit-notes', { query: { from: since } }),
     ]);
+    if (full) lastFullSales = Date.now();
     /* A sale whose stored document is incomplete (an imported or hand-made row) must not take a whole screen down:
        every screen reads lines, payments and totals, so those always exist. */
-    const sales = page.items.filter((x) => x && typeof x === 'object' && (x as Partial<Sale>).id).map((x) => ({
+    const fresh_ = fetched.items.filter((x) => x && typeof x === 'object' && (x as Partial<Sale>).id).map((x) => ({
       ...x, lines: x.lines ?? [], payments: x.payments ?? [],
     }));
-    /* Orders still waiting on this device stay in the list (marked pending) until the server has them. */
-    const waiting = pendingSales().filter((p) => !sales.some((x) => (x as Sale & { idempotencyKey?: string }).idempotencyKey === (p as Sale & { idempotencyKey?: string }).idempotencyKey));
-    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => ({ ...current, sales: [...waiting, ...sales], creditNotes: notes }));
+    patchSlice<{ sales: Sale[]; creditNotes: unknown[] }>('sales', (current) => {
+      /* Between full loads, keep the older sales already here and replace only what came back. */
+      const got = new Set(fresh_.map((y) => String(y.id)));
+      const onServerBefore = full ? [] : (current.sales ?? []).filter((x) => /^\d+$/.test(String(x.id)) && !got.has(String(x.id)));
+      const sales = [...fresh_, ...onServerBefore].sort((a, b) => String(b.soldAt).localeCompare(String(a.soldAt)));
+      /* Orders still waiting on this device stay in the list (marked pending) until the server has them. */
+      const keys = new Set(sales.map((x) => (x as Sale & { idempotencyKey?: string }).idempotencyKey).filter(Boolean));
+      const waiting = pendingSales().filter((p) => !keys.has((p as Sale & { idempotencyKey?: string }).idempotencyKey));
+      return { ...current, sales: [...waiting, ...sales], creditNotes: notes };
+    });
   });
 }
 

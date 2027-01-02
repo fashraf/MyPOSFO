@@ -97,6 +97,14 @@ export interface SalePayment {
   amountH: number;
 }
 
+/** R-05: how a delivery order reaches the customer. Our driver: a phone and address are required (checked on the server). */
+export interface SaleDelivery {
+  by: 'own' | 'app';
+  phone?: string;
+  address?: string;
+  driver?: string;
+}
+
 export interface Sale extends Timestamped {
   /** DIS-01: the discount rule used, and the manager approval (when the rule needed one). */
   discountId?: string | null;
@@ -172,6 +180,7 @@ export interface Sale extends Timestamped {
   refundH?: number;
   /** The customer as invoiced, when they are a VAT-registered business (standard tax invoice for ZATCA). */
   buyer?: SaleBuyer;
+  delivery?: SaleDelivery | null;
 }
 
 /** A business customer on a tax invoice: what ZATCA needs to know about the buyer. */
@@ -470,9 +479,14 @@ export interface CustomerPayment extends Timestamped {
   note: string;
   receivedBy: string;
   receivedAt: string;
+  /** R-06: where the cash went: the open day's drawer (with its day number) or the cash box. */
+  cashTo?: 'drawer' | 'cash_box';
+  sessionNumber?: number | string;
+  /** R-10: 'refund' = credit paid back to the customer (amountH is negative: it raises the balance towards zero). */
+  kind?: 'payment' | 'refund';
 }
 
-export type StatementEntryKind = 'credit_sale' | 'payment' | 'credit_note' | 'cancellation';
+export type StatementEntryKind = 'credit_sale' | 'payment' | 'credit_note' | 'cancellation' | 'refund';
 
 /**
  * One line of a customer statement.

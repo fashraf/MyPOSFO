@@ -27,10 +27,12 @@ export function SalesSummaryBlock({ summary, title }: { summary: SessionSummary;
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
         <Figure label={r('fields.orders')} value={summary.orders} testId="sum-orders" />
         <Figure label={r('fields.completed')} value={summary.completed} testId="sum-completed" />
+        <Figure label={r('fields.fullyReturned')} value={summary.fullyReturned ?? 0} testId="sum-fully-returned" />
+        <Figure label={r('fields.activeOrders')} value={summary.activeOrders ?? summary.completed} testId="sum-active" />
         <Figure label={r('fields.cancelled')} value={summary.cancelled} testId="sum-cancelled" />
         <Figure label={r('fields.refunded')} value={summary.refunded} />
         <Figure label={r('fields.pendingOrders')} value={summary.pendingOrders} tone={summary.pendingOrders > 0 ? 'warning' : undefined} />
-        <Figure label={r('fields.avgOrder')} value={money(summary.completed ? Math.round((summary.netSalesH ?? summary.totalH) / summary.completed) : 0)} />
+        <Figure label={r('fields.avgOrder')} value={money((summary.activeOrders ?? summary.completed) ? Math.round((summary.netSalesH ?? summary.totalH) / (summary.activeOrders ?? summary.completed)) : 0)} />
         <Figure label={r('fields.gross')} value={money(summary.grossH)} testId="sum-gross" />
         <Figure label={r('fields.discounts')} value={money(summary.discountsH)} />
         <Figure label={r('fields.totalSales')} value={money(summary.totalH)} testId="sum-total" />

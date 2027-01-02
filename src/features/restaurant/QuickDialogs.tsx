@@ -9,7 +9,8 @@ import { toMinorUnits } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import { restaurantSessionService, safeCall } from '@/services';
 import {
-  businessDateOf,
+  businessDayOf,
+  beforeCutoff,
   differenceState,
   DIFFERENCE_REASONS,
   PENDING_REASONS,
@@ -51,7 +52,9 @@ export function QuickOpenDialog({ open, onClose, onOpened }: { open: boolean; on
   }, [open]);
 
   const valid = cash.trim() !== '' && /^\d+(\.\d{1,2})?$/.test(cash.trim());
-  const today = businessDateOf(new Date());
+  /* R-07: the day shown is the day saved — the 05:00 rule applied here too, and sent to the server as confirmed. */
+  const today = businessDayOf(new Date());
+  const earlyHours = beforeCutoff(new Date());
 
   const submit = async () => {
     if (!valid) {
@@ -62,7 +65,7 @@ export function QuickOpenDialog({ open, onClose, onOpened }: { open: boolean; on
     if (!activeBranch) return;
     setBusy(true);
     const res = await safeCall(() =>
-      restaurantSessionService.open({ branchId: activeBranch.id, openingBalanceH: toMinorUnits(cash), notes, idempotencyKey: key }, actor),
+      restaurantSessionService.open({ branchId: activeBranch.id, openingBalanceH: toMinorUnits(cash), notes, idempotencyKey: key, businessDate: today }, actor),
     );
     setBusy(false);
     if (!res.ok) {
@@ -103,7 +106,7 @@ export function QuickOpenDialog({ open, onClose, onOpened }: { open: boolean; on
           <PriceInput id="quick-open-cash" data-testid="quick-open-cash" value={cash} onChange={(e) => { setCash(e.target.value); setError(null); }} placeholder="0.00" className="text-lg" />
         </FormField>
         <div className="grid grid-cols-3 gap-2 text-sm">
-          <div className="rounded-xl border border-ink-200 p-2.5"><div className="flex items-center gap-1 text-xs text-ink-500"><CalendarDays className="h-3.5 w-3.5" />{r('fields.businessDate')}</div><div className="font-semibold">{longDate(today, true)}</div></div>
+          <div className="rounded-xl border border-ink-200 p-2.5"><div className="flex items-center gap-1 text-xs text-ink-500"><CalendarDays className="h-3.5 w-3.5" />{r('fields.businessDate')}</div><div className="font-semibold">{longDate(today, true)}</div>{earlyHours && <div className="mt-0.5 text-xs text-warning-700" data-testid="open-cutoff-note">{r('open.cutoffNote')}</div>}</div>
           <div className="rounded-xl border border-ink-200 p-2.5"><div className="flex items-center gap-1 text-xs text-ink-500"><User className="h-3.5 w-3.5" />{r('fields.openedBy')}</div><div className="truncate font-semibold">{actor.name}</div></div>
           <div className="rounded-xl border border-ink-200 p-2.5"><div className="flex items-center gap-1 text-xs text-ink-500"><Coins className="h-3.5 w-3.5" />{r('fields.openingBalance')}</div><div className="font-semibold tabular-nums">{valid ? money(toMinorUnits(cash)) : '—'}</div></div>
         </div>

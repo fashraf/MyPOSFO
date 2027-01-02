@@ -40,7 +40,7 @@ import { TodayPanel } from '@/features/dashboard/TodayPanel';
 import { ZatcaPrompt } from '@/features/zatca/ZatcaPrompt';
 import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
+import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import { catalogService, customerService, safeCall, salesService } from '@/services';
 import type { Product } from '@/types/catalog';
@@ -688,7 +688,7 @@ export default function DashboardPage() {
                           {nameOf(item)}
                         </span>
                         <Badge tone={item.stockQuantity === 0 ? 'danger' : 'warning'} dot>
-                          {formatNumber(item.stockQuantity, { language })}
+                          {formatQuantity(item.stockQuantity, { language })}
                         </Badge>
                       </li>
                     ))}
@@ -767,7 +767,7 @@ export default function DashboardPage() {
                     </span>
 
                     <span className="numeric shrink-0 text-sm text-ink-400">
-                      ×{formatNumber(item.quantity, { language })}
+                      ×{formatQuantity(item.quantity, { language })}
                     </span>
 
                     <CurrencyDisplay

@@ -131,13 +131,16 @@ export default function RestaurantDashboardPage() {
 
             {/* 3. Total sales */}
             <Panel title={r('dashboard.cards.sales')} testId="card-sales" className="col-span-2 md:col-span-1">
-              <Figure big label={r('dashboard.sub.sales')} value={money(summary?.totalH)} testId="total-sales" />
+              {/* R-08: the headline is what the day actually kept — sold minus returned; cancelled orders never count. */}
+              <Figure big label={r('dashboard.sub.sales')} value={money(summary ? (summary.netSalesH ?? summary.totalH - summary.refundsH) : undefined)} testId="total-sales"
+                hint={summary ? r('dashboard.sub.salesSplit', { sold: money(summary.totalH), returned: money(summary.refundsH), cancelled: String(summary.cancelled) }) : undefined} />
               <div className="mt-3 grid grid-cols-3 gap-3 border-t border-ink-100 pt-3">
                 <Figure label={r('fields.gross')} value={money(summary?.grossH)} />
                 <Figure label={r('fields.net')} value={money(summary?.netH)} />
                 <Figure label={r('fields.vat')} value={money(summary?.vatH)} />
                 <Figure label={r('fields.orders')} value={summary?.orders ?? '—'} testId="orders-count" />
                 <Figure label={r('fields.completed')} value={summary?.completed ?? '—'} />
+                <Figure label={r('fields.fullyReturned')} value={summary?.fullyReturned ?? 0} />
                 <Figure label={r('fields.cancelled')} value={summary?.cancelled ?? '—'} />
               </div>
             </Panel>

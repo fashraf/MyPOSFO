@@ -84,7 +84,7 @@ def open_via_ui(pg, cash="500"):
     pg.get_by_test_id("opening-cash").fill(cash, timeout=5000)
     pg.get_by_test_id("open-submit").click(); pg.wait_for_timeout(500)
     text = pg.locator("[role=dialog]").last.inner_text()
-    pg.get_by_role("button", name="Yes, open restaurant").click(); pg.wait_for_timeout(1800)
+    pg.get_by_role("button", name=re.compile("^Yes, open")).click(); pg.wait_for_timeout(1800)
     return text
 
 def current(pg):
@@ -115,7 +115,7 @@ with sync_playwright() as p:
     # ---------- Test 3: closed restaurant ----------
     pg.goto(B + "/pos"); pg.wait_for_timeout(1500)
     banner = pg.get_by_test_id("pos-closed-banner")
-    check("T3 POS shows the CLOSED banner", banner.count() == 1 and "Restaurant is currently CLOSED. Please open the restaurant before accepting new orders." in banner.inner_text())
+    check("T3 POS shows the CLOSED banner", banner.count() == 1 and "The day is CLOSED. Open the day before taking new orders." in banner.inner_text())
     check("T3 Owner sees the Open button on the till", pg.get_by_test_id("pos-open-restaurant").count() == 1)
     pg.screenshot(path=f"{OUT}/t3_pos_closed.png")
     rej = svc(pg, """
@@ -129,7 +129,7 @@ with sync_playwright() as p:
     # ---------- Test 1 + 2: open late, sell before and after midnight ----------
     msg = open_via_ui(pg, "500")
     check("Open confirmation shows the exact message",
-          "Are you sure you want to open this restaurant for business? Once confirmed, the restaurant will be available to receive new orders." in msg)
+          "Open the day for business? Tills can take new orders once you confirm." in msg)
     s1 = current(pg)
     check("T1 Session opened with SAR 500 for business date 2026-11-20", s1 and s1["openingBalanceH"] == 50000 and s1["businessDate"] == "2026-11-20", json.dumps(s1)[:120] if s1 else "none")
     pg.goto(B + "/restaurant"); pg.wait_for_timeout(1500)

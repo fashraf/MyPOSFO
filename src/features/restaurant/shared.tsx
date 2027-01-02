@@ -75,7 +75,7 @@ export function hoursOpen(s: RestaurantSession): number {
   return ((s.closedAt ? Date.parse(s.closedAt) : Date.now()) - Date.parse(s.openedAt)) / 3_600_000;
 }
 
-/** Today's calendar date in Riyadh. */
+/** Today's calendar date in Riyadh — what the "continuing past midnight" alert compares the business day against. */
 export function calendarToday(): string {
   return businessDateOf(new Date());
 }

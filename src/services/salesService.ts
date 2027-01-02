@@ -1362,6 +1362,10 @@ export interface RecordPaymentInput {
   method: 'cash' | 'card';
   note: string;
   receivedBy: string;
+  /** R-06: where cash goes. 'drawer' = the open day's drawer in this branch (its expected cash rises once); 'cash_box' =
+      kept apart from the drawer (safe/back office). Default: the drawer when a day is open in the branch. */
+  cashTo?: 'drawer' | 'cash_box';
+  branchId?: string | null;
 }
 
 /**
@@ -1522,6 +1526,52 @@ export const customerService = {
   },
 
   /** Take a payment against an outstanding balance. */
+  /**
+   * R-10: pay back credit a customer holds (a negative balance: they paid more than they now owe, e.g. a cancelled
+   * invoice they had paid towards). Its own receipt; never more than the credit; cash comes out of the open drawer once
+   * (or the cash box), card goes back through card. Ledger: Dr Receivables / Cr Cash or Card. Their balance returns
+   * towards zero, and the statement shows it as "Credit refunded".
+   */
+  async refundCredit(input: RecordPaymentInput): Promise<CustomerPayment> {
+    await delay(200);
+    const found = customers.find((candidate) => candidate.id === input.customerId);
+    if (!found) throw notFound('Customer', input.customerId);
+    const customer = liveCustomer(found);
+    const creditH = Math.max(0, -customer.balanceH);
+    if (!Number.isInteger(input.amountH) || input.amountH <= 0) {
+      throw new HttpError({ status: 422, code: 'invalid_amount', message: 'Enter an amount greater than zero.', fieldErrors: { amountH: ['Enter an amount greater than zero.'] } });
+    }
+    if (input.amountH > creditH) {
+      throw new HttpError({ status: 422, code: 'more_than_credit', message: 'That is more than the credit this customer holds.', fieldErrors: { amountH: ['Cannot exceed the customer\'s credit.'] } });
+    }
+    const now = timestamp();
+    receiptSequence += 1;
+    const payment: CustomerPayment = {
+      id: nextId('pay'), receiptNumber: String(receiptSequence), customerId: input.customerId, amountH: -input.amountH,
+      method: input.method, note: input.note.trim(), receivedBy: input.receivedBy, receivedAt: now, createdAt: now, updatedAt: now, kind: 'refund',
+    };
+    if (input.method === 'cash') {
+      const { restaurantSessionService } = await import('./index');
+      const open = input.cashTo === 'cash_box' ? null : (await restaurantSessionService.status(input.branchId ?? null).catch(() => ({ session: null }))).session;
+      if (open) {
+        await restaurantSessionService.customerCash({ sessionId: open.id, receipt: payment.receiptNumber, amountH: input.amountH, direction: 'out', customer: customer.nameEn }, input.receivedBy);
+        payment.cashTo = 'drawer'; payment.sessionNumber = open.number;
+      } else payment.cashTo = 'cash_box';
+    }
+    paymentsStore = [payment, ...paymentsStore];
+    await ledgerService.post({
+      kind: 'customer_collection', sourceReference: payment.receiptNumber, sourceId: payment.id,
+      description: `Credit refunded to ${customer.nameEn}`, actor: input.receivedBy,
+      lines: [
+        debit('1400', input.amountH, customer.nameEn),
+        credit(input.method === 'cash' ? '1000' : '1100', input.amountH,
+          input.method === 'cash' ? (payment.cashTo === 'drawer' ? `cash — drawer, day ${payment.sessionNumber}` : 'cash — cash box') : input.method),
+      ],
+    });
+    customers = customers.map((candidate) => (candidate.id === input.customerId ? { ...candidate, balanceH: candidate.balanceH + input.amountH, updatedAt: now } : candidate));
+    return payment;
+  },
+
   async recordPayment(input: RecordPaymentInput): Promise<CustomerPayment> {
     if (!USE_MOCKS) {
       /* Goes through the collection procedure, which reduces the balance and
@@ -1589,6 +1639,18 @@ export const customerService = {
       updatedAt: now,
     };
 
+    /* R-06: cash taken at the till belongs in that day's drawer, or the drawer will be short by exactly this amount at
+       closing. Recorded once per receipt on the server (a retry never doubles it); the ledger entry is still the only
+       money entry (drawer movements are not posted), so nothing is counted twice. */
+    if (input.method === 'cash') {
+      const { restaurantSessionService } = await import('./index');
+      const open = input.cashTo === 'cash_box' ? null : (await restaurantSessionService.status(input.branchId ?? null).catch(() => ({ session: null }))).session;
+      if (open) {
+        await restaurantSessionService.customerCash({ sessionId: open.id, receipt: payment.receiptNumber, amountH: input.amountH, direction: 'in', customer: customer.nameEn }, input.receivedBy);
+        payment.cashTo = 'drawer'; payment.sessionNumber = open.number;
+      } else payment.cashTo = 'cash_box';
+    }
+
     paymentsStore = [payment, ...paymentsStore];
 
     await ledgerService.post({
@@ -1598,7 +1660,8 @@ export const customerService = {
       description: `Collection from ${customer.nameEn}`,
       actor: input.receivedBy,
       lines: [
-        debit(input.method === 'cash' ? '1000' : '1100', input.amountH, input.method),
+        debit(input.method === 'cash' ? '1000' : '1100', input.amountH,
+          input.method === 'cash' ? (payment.cashTo === 'drawer' ? `cash — drawer, day ${payment.sessionNumber}` : 'cash — cash box') : input.method),
         credit('1400', input.amountH, customer.nameEn),
       ],
     });
@@ -1646,7 +1709,7 @@ export const customerService = {
       .filter((payment) => payment.customerId === id)
       .map((payment) => ({
         id: payment.id,
-        kind: 'payment' as const,
+        kind: payment.kind === 'refund' ? ('refund' as const) : ('payment' as const),
         reference: payment.receiptNumber,
         date: payment.receivedAt,
         amountH: -payment.amountH,
@@ -1694,7 +1757,7 @@ export const customerService = {
       outstandingH: live.reduce((sum, customer) => sum + Math.max(0, customer.balanceH), 0),
       withBalance: live.filter((customer) => customer.balanceH > 0).length,
       overLimit: live.filter((customer) => customer.balanceH > customer.creditLimitH).length,
-      collectedH: paymentsStore.reduce((sum, payment) => sum + payment.amountH, 0),
+      collectedH: paymentsStore.filter((payment) => payment.kind !== 'refund').reduce((sum, payment) => sum + payment.amountH, 0),
     };
   },
 

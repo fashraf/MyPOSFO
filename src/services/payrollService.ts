@@ -22,6 +22,13 @@ import { HttpError } from './http';
 import { delay, nextId, timestamp, validationFailed, clone } from './mock/store';
 import { registerSlice } from './mock/db';
 
+/** R-01: what the legacy commission check needs from sales and returns. */
+export interface LegacySale { id: string; invoiceNumber: string; status: string; soldAt: string;
+  lines: { id: string; itemId: string; quantity: number; components?: { itemId: string }[] }[] }
+export interface LegacyNote { saleId: string; noteNumber: string; lines: { saleLineId: string; quantity: number }[] }
+export interface LegacyCommissionFix { entryId: string; userId: string; invoiceNumber: string; saleId: string; earnedH: number;
+  alreadyH: number; backH: number; paid: boolean; why: string; proof: string }
+
 /* ------------------------------------------------------------------ */
 /* Opening balances                                                    */
 /* ------------------------------------------------------------------ */
@@ -325,6 +332,72 @@ export const commissionService = {
       });
     }
     entries = [...created, ...entries];
+    return created;
+  },
+
+  /**
+   * R-01: commission earned before v1.18 still carries the till's own sale id, so returns and cancellations never found
+   * it. This finds, read-only, what each such entry should have given back — proved by invoice number, the item on the
+   * invoice and the time it was earned — and proposes one reversal per entry for the owner to confirm. Nothing is
+   * deleted or overwritten; paid history stays; a reversal of paid commission comes off the next payroll (clawback).
+   * Running it again proposes nothing.
+   */
+  planLegacy(sales: LegacySale[], notes: LegacyNote[]): LegacyCommissionFix[] {
+    const byId = new Map(sales.map((sale) => [String(sale.id), sale]));
+    const byInvoice = new Map<string, LegacySale[]>();
+    for (const sale of sales) byInvoice.set(String(sale.invoiceNumber), [...(byInvoice.get(String(sale.invoiceNumber)) ?? []), sale]);
+    const fixes: LegacyCommissionFix[] = [];
+    for (const entry of entries.filter((e) => !e.reversesEntryId && e.amountH > 0)) {
+      let sale = byId.get(String(entry.saleId));
+      let proof = 'sale id';
+      if (!sale) {
+        /* Legacy id: the invoice must be unique, carry the same item and be sold within 15 minutes of the earning. */
+        const candidates = (byInvoice.get(String(entry.invoiceNumber)) ?? []).filter((x) =>
+          x.lines.some((l) => l.itemId === entry.itemId || (l.components ?? []).some((c) => c.itemId === entry.itemId))
+          && Math.abs(new Date(x.soldAt).getTime() - new Date(entry.earnedAt).getTime()) <= 15 * 60_000);
+        if (candidates.length !== 1) continue;
+        sale = candidates[0];
+        proof = `invoice ${sale.invoiceNumber}, item on the invoice, earned ${Math.round(Math.abs(new Date(sale.soldAt).getTime() - new Date(entry.earnedAt).getTime()) / 1000)}s after the sale`;
+      }
+      let share = 0; let why = '';
+      if (sale.status === 'voided') { share = 1; why = `invoice ${sale.invoiceNumber} was cancelled`; }
+      else {
+        const saleNotes = notes.filter((n) => String(n.saleId) === String(sale!.id));
+        const line = entry.saleLineId ? sale.lines.find((l) => l.id === entry.saleLineId) : sale.lines.find((l) => l.itemId === entry.itemId || (l.components ?? []).some((c) => c.itemId === entry.itemId));
+        if (line && line.quantity > 0) {
+          const back = saleNotes.flatMap((n) => n.lines).filter((l) => l.saleLineId === line.id).reduce((n, l) => n + l.quantity, 0);
+          share = Math.min(1, back / line.quantity);
+        }
+        if (share > 0) why = `returned on ${saleNotes.map((n) => n.noteNumber).join(', ')} (${Math.round(share * 100)}% of the line)`;
+      }
+      if (share <= 0) continue;
+      const already = entries.filter((e) => e.reversesEntryId === entry.id).reduce((n, e) => n - e.amountH, 0);
+      const back = Math.min(entry.amountH - already, Math.round(entry.amountH * share)) ;
+      if (back <= 0) continue;
+      fixes.push({ entryId: entry.id, userId: entry.userId, invoiceNumber: sale.invoiceNumber, saleId: String(sale.id), earnedH: entry.amountH,
+        alreadyH: already, backH: back, paid: entry.payrollRunId != null, why, proof });
+    }
+    return fixes;
+  },
+
+  /** R-01: post the confirmed reversals (append-only; each names the entry it reverses and why). Idempotent. */
+  async applyLegacy(fixes: LegacyCommissionFix[], actor: string): Promise<CommissionEntry[]> {
+    const now = timestamp();
+    const created: CommissionEntry[] = [];
+    for (const fix of fixes) {
+      const entry = entries.find((e) => e.id === fix.entryId);
+      if (!entry) continue;
+      const already = entries.filter((e) => e.reversesEntryId === entry.id).reduce((n, e) => n - e.amountH, 0);
+      const back = Math.min(entry.amountH - already, fix.backH);
+      if (back <= 0) continue;
+      const note = `legacy reconciliation: ${fix.why}; confirmed by ${actor}`;
+      created.push({ ...entry, id: nextId('cme'), amountH: -back, lineGrossH: -Math.round(entry.lineGrossH * back / entry.amountH),
+        reversesEntryId: entry.id, earnedAt: now, payrollRunId: null, createdAt: now, updatedAt: now,
+        itemNameEn: `${entry.itemNameEn} (${note})`, itemNameAr: `${entry.itemNameAr} (${note})` });
+    }
+    entries = [...created, ...entries];
+    invalidate('payroll');
+    await delay(0);
     return created;
   },
 

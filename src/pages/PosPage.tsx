@@ -486,6 +486,7 @@ export default function PosPage() {
       customerId: cart.customerId,
       servedByUserId: result.servedByUserId ?? Object.values(result.lineProviders ?? {})[0]?.userId ?? null,
       servedByName: result.servedByName ?? Object.values(result.lineProviders ?? {})[0]?.name ?? null,
+      delivery: result.delivery ?? null,
       discountH: cart.discountH,
       discountId: cart.discountId,
       discountApprovalToken: approval.state === 'approved' ? approval.token ?? null : null,
@@ -553,6 +554,8 @@ export default function PosPage() {
           method: result.cardH > 0 ? 'card' : 'cash',
           note: `Settled with ${sale.invoiceNumber}`,
           receivedBy: sellerName,
+          cashTo: 'drawer',
+          branchId: activeBranch?.id ?? null,
         }),
       );
     }

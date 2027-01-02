@@ -123,7 +123,7 @@ export default function DispatchPage() {
             </p>
           </div>
           <span className={cn('numeric rounded-full px-2 py-0.5 text-xs font-semibold', late ? 'bg-danger-50 text-danger-700' : 'bg-success-50 text-success-700')}
-            data-tip={t('collect.waitingTip')}>
+            data-tip={t(workMode ? 'collect.workWaitingTip' : 'collect.waitingTip')}>
             {formatElapsed(secs)}
           </span>
         </div>
@@ -143,7 +143,7 @@ export default function DispatchPage() {
       <header className="flex flex-wrap items-center gap-2">
         <div className="me-2">
           <h1 className="text-lg font-semibold text-ink-900">{t('collect.title')}</h1>
-          <p className="text-xs text-ink-500">{t('collect.subtitle')}</p>
+          <p className="text-xs text-ink-500">{t(workMode ? 'collect.workSubtitle' : 'collect.subtitle')}</p>
         </div>
         <RefreshButton onRefresh={load} className="ms-auto sm:order-last" />
         <div role="tablist" className="flex gap-1 rounded-xl border border-ink-200 bg-surface p-1 max-sm:order-last max-sm:w-full">
@@ -197,7 +197,7 @@ export default function DispatchPage() {
           <div className="grid place-items-center rounded-xl border border-dashed border-ink-300 bg-surface py-16 text-center">
             <HandPlatter className="h-10 w-10 text-ink-300" />
             <p className="mt-3 text-lg font-semibold text-ink-900">{t('collect.empty')}</p>
-            <p className="text-sm text-ink-500">{t('collect.emptyHint')}</p>
+            <p className="text-sm text-ink-500">{t(workMode ? 'collect.workEmptyHint' : 'collect.emptyHint')}</p>
           </div>
         ) : (
           <div className="space-y-4">

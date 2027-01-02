@@ -61,6 +61,9 @@ export interface BranchSettings extends Timestamped {
   kitchenRouting: Record<SaleOrderType, KitchenRoute>;
   /** When the customer bill prints, per order type. */
   receiptTiming: Record<SaleOrderType, ReceiptTiming>;
+  /** R-05: who takes delivery orders to the customer. 'own' = our drivers (phone and address required), 'app' = a
+      delivery platform collects and handles the destination, 'ask' = chosen per order. Missing = 'ask'. */
+  deliveryBy?: 'own' | 'app' | 'ask';
 }
 
 export const DEFAULT_BRANCH_SETTINGS: Omit<

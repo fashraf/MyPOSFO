@@ -81,7 +81,8 @@ const CHECKOUT_BY_INDUSTRY: Record<IndustryId, CheckoutRules> = {
   food: { orderTypes: ['dine_in', 'takeaway', 'delivery'], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'off' },
   retail: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'off' },
   beauty: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'required' },
-  laundry: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'required', servedBy: 'off' },
+  /* R-09: who handled the order is the owner's choice in a laundry too (Off / Optional / Required in Settings). */
+  laundry: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'required', servedBy: 'optional' },
   services: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'required', servedBy: 'optional' },
   more: { orderTypes: [], defaultOrderType: 'takeaway', customer: 'optional', servedBy: 'optional' },
 };

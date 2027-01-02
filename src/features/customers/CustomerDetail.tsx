@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CashDestination, type CashTo } from '@/features/customers/CashDestination';
 import { ArrowDownLeft, ArrowUpRight, HandCoins, RotateCcw, Wallet } from 'lucide-react';
 import {
   Alert,
@@ -26,6 +27,7 @@ const ENTRY_ICONS: Record<StatementEntryKind, typeof ArrowUpRight> = {
   payment: ArrowDownLeft,
   credit_note: RotateCcw,
   cancellation: RotateCcw,
+  refund: RotateCcw,
 };
 
 /** Utilisation drives the bar colour: green, amber near the ceiling, red past it. */
@@ -45,7 +47,10 @@ export interface CustomerDetailProps {
     amountH: number;
     method: 'cash' | 'card';
     note: string;
+    cashTo?: CashTo;
   }) => Promise<boolean>;
+  /** R-10: pay back credit the customer holds (shown only when the balance is in their favour and allowed). */
+  onRefundCredit?: (input: { amountH: number; method: 'cash' | 'card'; note: string; cashTo?: CashTo }) => Promise<boolean>;
 }
 
 export function CustomerDetail({
@@ -55,13 +60,16 @@ export function CustomerDetail({
   statement,
   loading,
   onRecordPayment,
+  onRefundCredit,
 }: CustomerDetailProps) {
   const { t } = useTranslation();
   const { language } = useI18n();
 
   const [paying, setPaying] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'cash' | 'card'>('cash');
+  const [cashTo, setCashTo] = useState<CashTo>('drawer');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -85,7 +93,8 @@ export function CustomerDetail({
   const amountH = toMinorUnits(amount || '0');
   const afterH = customer.balanceH - amountH;
   const settlesFully = amountH > 0 && afterH === 0;
-  const tooMuch = amountH > customer.balanceH;
+  const creditH = Math.max(0, -customer.balanceH);
+  const tooMuch = refunding ? amountH > creditH : amountH > customer.balanceH;
 
   async function submitPayment() {
     if (amountH <= 0) {
@@ -98,9 +107,11 @@ export function CustomerDetail({
     }
 
     setSubmitting(true);
-    const succeeded = await onRecordPayment({ amountH, method, note });
+    const succeeded = refunding && onRefundCredit
+      ? await onRefundCredit({ amountH, method, note, cashTo })
+      : await onRecordPayment({ amountH, method, note, cashTo });
     setSubmitting(false);
-    if (succeeded) setPaying(false);
+    if (succeeded) { setPaying(false); setRefunding(false); }
   }
 
   return (
@@ -113,8 +124,12 @@ export function CustomerDetail({
         description={customer.phone}
         footer={
           customer.balanceH > 0 ? (
-            <Button leadingIcon={<HandCoins />} onClick={() => setPaying(true)}>
+            <Button leadingIcon={<HandCoins />} onClick={() => { setRefunding(false); setPaying(true); }}>
               {t('customers.detail.recordPayment')}
+            </Button>
+          ) : customer.balanceH < 0 && onRefundCredit ? (
+            <Button variant="outline" leadingIcon={<HandCoins />} onClick={() => { setRefunding(true); setPaying(true); }} data-testid="customer-refund-credit">
+              {t('customers.refund.action')}
             </Button>
           ) : undefined
         }
@@ -258,8 +273,8 @@ export function CustomerDetail({
       <Modal
         open={paying}
         onClose={() => setPaying(false)}
-        title={t('customers.payment.title')}
-        description={t('customers.payment.description')}
+        title={refunding ? t('customers.refund.title') : t('customers.payment.title')}
+        description={refunding ? t('customers.refund.description') : t('customers.payment.description')}
         dismissible={!submitting}
         footer={
           <>
@@ -267,16 +282,16 @@ export function CustomerDetail({
               {t('common.cancel')}
             </Button>
             <Button onClick={submitPayment} loading={submitting} disabled={amountH <= 0 || tooMuch}>
-              {t('customers.payment.confirm')}
+              {refunding ? t('customers.refund.confirm') : t('customers.payment.confirm')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="flex items-center justify-between rounded-md border border-ink-200 bg-ink-50/60 px-4 py-3">
-            <span className="text-sm text-ink-500">{t('customers.payment.outstanding')}</span>
+            <span className="text-sm text-ink-500">{refunding ? t('customers.refund.available') : t('customers.payment.outstanding')}</span>
             <CurrencyDisplay
-              amount={customer.balanceH}
+              amount={refunding ? creditH : customer.balanceH}
               className="text-md font-semibold text-ink-900"
             />
           </div>
@@ -303,7 +318,7 @@ export function CustomerDetail({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAmount(fromMinorUnits(customer.balanceH))}
+            onClick={() => setAmount(fromMinorUnits(refunding ? creditH : customer.balanceH))}
           >
             {t('customers.payment.payFull')}
           </Button>
@@ -319,6 +334,7 @@ export function CustomerDetail({
                 ]}
               />
             </FormField>
+            {method === 'cash' && <CashDestination value={cashTo} onChange={setCashTo} />}
 
             <FormField label={t('customers.payment.note')} showOptional>
               <Textarea

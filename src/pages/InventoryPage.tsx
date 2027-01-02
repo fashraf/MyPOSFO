@@ -46,7 +46,7 @@ import { useDisclosure } from '@/hooks/useDisclosure';
 import { useToast } from '@/contexts/ToastContext';
 import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, formatQuantity } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import {
   catalogService,
@@ -82,6 +82,9 @@ const MOVEMENT_TONES: Record<MovementKind, BadgeTone> = {
   adjustment: 'danger',
   stocktake: 'neutral',
   opening: 'neutral',
+  void: 'info',
+  write_off: 'danger',
+  transfer: 'neutral',
 };
 
 
@@ -384,10 +387,10 @@ export default function InventoryPage() {
                         </p>
                       </TableCell>
                       <TableCell numeric className="font-medium text-ink-900">
-                        {formatNumber(item.stockQuantity, { language })}
+                        {formatQuantity(item.stockQuantity, { language })}
                       </TableCell>
                       <TableCell numeric className="text-ink-500">
-                        {formatNumber(item.minStockLevel, { language })}
+                        {formatQuantity(item.minStockLevel, { language })}
                       </TableCell>
                       <TableCell numeric className="text-ink-600">
                         <CurrencyDisplay amount={item.costH} />
@@ -451,7 +454,7 @@ export default function InventoryPage() {
               <div className="rounded-md border border-ink-200 bg-surface p-3.5">
                 <p className="text-xs text-ink-500">{t('inventory.columns.onHand')}</p>
                 <p className="numeric mt-0.5 text-xl font-semibold text-ink-900">
-                  {formatNumber(selected.stockQuantity, { language })}
+                  {formatQuantity(selected.stockQuantity, { language })}
                 </p>
               </div>
               <div className="rounded-md border border-ink-200 bg-surface p-3.5">
@@ -530,10 +533,10 @@ export default function InventoryPage() {
                             )}
                           >
                             {movement.quantity > 0 ? '+' : ''}
-                            {formatNumber(movement.quantity, { language })}
+                            {formatQuantity(movement.quantity, { language })}
                           </span>
                           <span className="numeric text-xs text-ink-400">
-                            {t('inventory.movements.balanceAfter')}: {movement.balanceAfter}
+                            {t('inventory.movements.balanceAfter')}: {formatQuantity(Number(movement.balanceAfter), { language })}
                           </span>
                         </div>
                       </li>
@@ -654,7 +657,7 @@ export default function InventoryPage() {
               <div className="flex justify-between">
                 <dt className="text-ink-500">{t('inventory.adjustModal.current')}</dt>
                 <dd className="numeric font-medium text-ink-700">
-                  {formatNumber(selected.stockQuantity, { language })}
+                  {formatQuantity(selected.stockQuantity, { language })}
                 </dd>
               </div>
               <hr className="rule-dotted my-1.5" />
@@ -666,7 +669,7 @@ export default function InventoryPage() {
                     afterQuantity < 0 ? 'text-danger-600' : 'text-ink-900',
                   )}
                 >
-                  {formatNumber(afterQuantity, { language })}
+                  {formatQuantity(afterQuantity, { language })}
                 </dd>
               </div>
             </dl>

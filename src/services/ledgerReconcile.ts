@@ -183,7 +183,7 @@ export function planFrom(s: State): ReconcileItem[] {
     const tenders = (sale.payments ?? []).map((p) => `${p.method} ${(p.amountH / 100).toFixed(2)}`).join(' + ');
     items.push({ kind: 'relink', document: sale.invoiceNumber, amountH: sale.totalH, date: sale.soldAt, entryId: entry.id,
       detail: `${entry.reference} (${entry.kind}, entry id ${entry.id}) now names ${entry.sourceReference}${entry.sourceId ? ` / id ${entry.sourceId}` : ' (no id)'} → invoice ${sale.invoiceNumber} / id ${sale.id}. `
-        + `Posted ${entry.postedAt.slice(0, 19)}Z, sold ${sale.soldAt.slice(0, 19)}Z (${gapS}s apart); amount ${(entryTotalH(entry) / 100).toFixed(2)} = invoice ${(sale.totalH / 100).toFixed(2)}; tenders ${tenders || '—'}.`
+        + `Posted ${entry.postedAt.slice(0, 19)}Z, sold ${sale.soldAt.slice(0, 19)}Z (${gapS}s apart); entry revenue + VAT ${((sumOf(entry, '4100', 'creditH') + sumOf(entry, '2100', 'creditH')) / 100).toFixed(2)} = invoice total ${(sale.totalH / 100).toFixed(2)} (the entry's debit total also carries cost of goods, so it is not compared); tenders ${tenders || '—'}. Its money is already in the ledger: only the reference changes.`
         + [' Matched by the immutable sale id.', ' Matched within seconds by net, VAT and tender.', ' Matched within 15 minutes by net, VAT and tender, and the entry names this invoice.',
            ' Matched within 15 minutes by net, VAT and tender: the closest, with no equal alternative.', ' Matched on the same day by net, VAT and tender: the only candidate both ways.'][tierOf.get(entry.id) ?? 3] });
   }

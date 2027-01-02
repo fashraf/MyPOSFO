@@ -23,6 +23,14 @@ function downloadPlan(plan: ReconcileItem[] | null) {
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 }
 
+/* R-04: say what kind of problem it is. A link correction is a reference fix — the money is already posted — and must
+   not read as "not reflected in the ledger"; only cancellations and returns never posted change the money. */
+function headline(items: { kind: string }[], t: (key: TranslationKey, vars?: Record<string, string | number>) => string): string {
+  const links = items.filter((i) => i.kind === 'relink').length;
+  const unposted = items.filter((i) => i.kind === 'void' || i.kind === 'return').length;
+  return [links > 0 ? t('reconcile.foundLinks', { count: links }) : '', unposted > 0 ? t('reconcile.foundUnposted', { count: unposted }) : ''].filter(Boolean).join(' ');
+}
+
 export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () => void }) {
   const { t, language } = useTranslation();
   const toast = useToast();
@@ -67,7 +75,7 @@ export function ReconcileLedger({ actor, onDone }: { actor: string; onDone: () =
         onClose={() => setPlan(null)}
         size="lg"
         title={t('reconcile.title')}
-        description={actionable.length > 0 ? t('reconcile.found', { count: actionable.length }) : undefined}
+        description={actionable.length > 0 ? headline(actionable, t) : undefined}
         footer={actionable.length > 0 ? (
           <>
             <Button variant="outline" onClick={() => downloadPlan(plan)} data-testid="ledger-reconcile-export">{t('reconcile.exportPreview')}</Button>

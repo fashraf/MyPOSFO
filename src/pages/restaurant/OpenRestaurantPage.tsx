@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { toMinorUnits } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import { restaurantSessionService, safeCall } from '@/services';
-import { businessDateOf } from '@/types/restaurantSession';
+import { businessDayOf } from '@/types/restaurantSession';
 import {
   NoBranch,
   NoPermission,
@@ -39,7 +39,8 @@ export default function OpenRestaurantPage() {
 
   const initial = useMemo(() => riyadhLocal(new Date()), []);
   const [openedLocal, setOpenedLocal] = useState(initial);
-  const [businessDate, setBusinessDate] = useState(initial.slice(0, 10));
+  /* R-07: the same 05:00 rule as the server and the quick-open dialog — 04:59 still belongs to the previous day. */
+  const [businessDate, setBusinessDate] = useState(() => businessDayOf(new Date(`${initial}:00+03:00`)));
   const [dateTouched, setDateTouched] = useState(false);
   const [cash, setCash] = useState('');
   const [notes, setNotes] = useState('');
@@ -133,7 +134,7 @@ export default function OpenRestaurantPage() {
                 value={openedLocal}
                 onChange={(e) => {
                   setOpenedLocal(e.target.value);
-                  if (!dateTouched && e.target.value) setBusinessDate(businessDateOf(new Date(`${e.target.value}:00+03:00`)));
+                  if (!dateTouched && e.target.value) setBusinessDate(businessDayOf(new Date(`${e.target.value}:00+03:00`)));
                 }}
                 className={cn(inputBaseClasses, 'h-10')}
               />

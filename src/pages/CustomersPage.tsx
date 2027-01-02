@@ -40,7 +40,7 @@ import type { Customer, StatementEntry } from '@/types/sales';
 type FilterValue = 'all' | 'owing' | 'settled' | 'overLimit';
 
 export default function CustomersPage() {
-  const { can } = useSession();
+  const { can, activeBranch } = useSession();
   const { t } = useTranslation();
   const { language } = useI18n();
   const actorName = useActorName();
@@ -149,10 +149,24 @@ export default function CustomersPage() {
     }
   }
 
+  /* R-10: authorised refund of credit the customer holds — its own receipt, explicit tender, once through the drawer. */
+  async function handleRefund(input: { amountH: number; method: 'cash' | 'card'; note: string; cashTo?: 'drawer' | 'cash_box' }): Promise<boolean> {
+    if (!selected) return false;
+    const result = await safeCall(() => customerService.refundCredit({ ...input, customerId: selected.id, receivedBy: actorName, branchId: activeBranch?.id ?? null }));
+    if (!result.ok) { toast.error(t('customers.toast.failed'), result.error.message); return false; }
+    toast.success(t('customers.refund.done', { receipt: result.data.receiptNumber }));
+    await load();
+    const [refreshed, statementResult] = await Promise.all([safeCall(() => customerService.get(selected.id)), safeCall(() => customerService.statement(selected.id))]);
+    if (refreshed.ok) setSelected(refreshed.data);
+    if (statementResult.ok) setStatement(statementResult.data);
+    return true;
+  }
+
   async function handlePayment(input: {
     amountH: number;
     method: 'cash' | 'card';
     note: string;
+    cashTo?: 'drawer' | 'cash_box';
   }): Promise<boolean> {
     if (!selected) return false;
 
@@ -161,6 +175,7 @@ export default function CustomersPage() {
         ...input,
         customerId: selected.id,
         receivedBy: actorName,
+        branchId: activeBranch?.id ?? null,
       }),
     );
 
@@ -460,6 +475,7 @@ export default function CustomersPage() {
         statement={statement}
         loading={statementLoading}
         onRecordPayment={handlePayment}
+          onRefundCredit={can('customers.credit') ? handleRefund : undefined}
       />
     </div>
   );
