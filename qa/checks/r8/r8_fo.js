@@ -6,7 +6,8 @@ async () => {
   const out = {};
   const safe = async (k, fn) => { try { out[k] = await fn(); } catch (e) { out[k] = { error: String((e && e.message) || e) }; } };
   const Pay = await import('/src/services/payrollService.ts');
-  const K = (await import('/src/services/kitchenService.ts')).kitchenService;
+  /* The app's own instance (a direct import can be a second copy of the module after a hot reload). */
+  const K = P.kitchenService;
   const C = Pay.commissionService;
   const tag = String(Date.now()).slice(-6);
   const me = await P.userService.current();
@@ -57,12 +58,14 @@ async () => {
   await safe('tickets', async () => {
     const pendingBefore = (await P.restaurantSessionService.summary(session.id)).pendingOrders;
     const full = await sell(2); await ticketFor(full); await returnAll(full);
+    const pendingFull = (await P.restaurantSessionService.summary(session.id)).pendingOrders;
     const part = await sell(2); await ticketFor(part); await returnAll(part, 1);
     const list = await K.list();
     const tf = list.find((t) => t.orderNumber === full.invoiceNumber);
     const tp = list.find((t) => t.orderNumber === part.invoiceNumber);
     const pendingAfter = (await P.restaurantSessionService.summary(session.id)).pendingOrders;
-    return { full: tf && [tf.status, tf.cancelReason], partQty: tp && tp.items.map((i) => i.quantity), pendingAdded: pendingAfter - pendingBefore };
+    /* Fully returned: nothing left to do (+0). Partly returned: 1 still to hand over, so it still counts (+1). */
+    return { full: tf && [tf.status, tf.cancelReason], partQty: tp && tp.items.map((i) => i.quantity), fullAdded: pendingFull - pendingBefore, partAdded: pendingAfter - pendingFull };
   });
 
   /* R8-MAJ-05: a saved draft whose commission was reversed afterwards is flagged and cannot be paid. */
