@@ -1,4 +1,4 @@
-import { salesSnapshot } from '@/services/salesService';
+import { invoiceDueH } from '@/services/salesService';
 import { CurrencyDisplay, RefreshButton } from '@/components/ui';
 import { useTicketScope } from '@/hooks/useTicketScope';
 import { newestOrderFirst } from '@/lib/orderSort';
@@ -29,8 +29,8 @@ type Tab = 'work' | 'ready' | 'done';
 
 /** V119-06: what is still to be collected at pickup for an order sold on account (credit) — never shown as paid. */
 function dueOnPickupH(orderNumber: string): number {
-  const sale = salesSnapshot().sales.find((x) => String(x.invoiceNumber) === String(orderNumber));
-  return sale ? sale.payments.filter((p) => p.method === 'credit').reduce((n, p) => n + p.amountH, 0) : 0;
+  /* What is still owed now (collections, returns and cancellations applied) — not what the invoice started with. */
+  return invoiceDueH(orderNumber);
 }
 const TYPE_ICON: Record<OrderType, LucideIcon> = { dine_in: Utensils, takeaway: ShoppingBag, delivery: Bike, drive_thru: Car, other: Package };
 const POLL_MS = 5000;

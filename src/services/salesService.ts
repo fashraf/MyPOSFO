@@ -1391,6 +1391,33 @@ function ledgerH(id: string): number {
   return total;
 }
 
+/**
+ * V119-06 (v1.20 retest): what is still to collect on one credit invoice. Payments are taken against the customer's
+ * account, not an invoice, so the invoice's own credit payment is only what it started with. What the customer still
+ * owes (their live balance — payments, returns, cancellations and refunds already in it) is spread over their open
+ * credit invoices newest first: pay the full balance → 0 due everywhere; 40 owed, 10 paid → 30 on the newest.
+ * Cancelled invoices owe nothing. Read-only.
+ */
+export function invoiceDueH(invoiceNumber: string): number {
+  const sale = sales.find((x) => String(x.invoiceNumber) === String(invoiceNumber));
+  if (!sale || sale.status === 'voided' || !sale.customerId) return 0;
+  const onAccount = (x: Sale) => x.payments.filter((p) => p.method === 'credit').reduce((n, p) => n + p.amountH, 0);
+  if (onAccount(sale) <= 0) return 0;
+  const customer = customers.find((c) => c.id === sale.customerId);
+  if (!customer) return onAccount(sale);
+  let owed = Math.max(0, liveCustomer(customer).balanceH);
+  const open = sales
+    .filter((x) => x.customerId === sale.customerId && x.status !== 'voided' && onAccount(x) > 0)
+    .sort((a, b) => String(b.soldAt).localeCompare(String(a.soldAt)));
+  for (const x of open) {
+    const returned = creditNotes.filter((n) => n.saleId === x.id).reduce((n, note) => n + note.totalH, 0);
+    const due = Math.min(owed, Math.max(0, onAccount(x) - returned));
+    if (x.id === sale.id) return due;
+    owed -= due;
+  }
+  return 0;
+}
+
 export function liveCustomer(customer: Customer): Customer {
   const ledger = ledgerH(customer.id);
   /* Customers added before the opening balance was kept: what the stored copy holds beyond the statement is the opening. */
