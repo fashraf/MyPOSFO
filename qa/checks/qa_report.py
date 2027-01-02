@@ -360,8 +360,9 @@ issue("R8-MAJ-03", "Frontend", "Refund preview matches the posted refund (V119-0
       "labels say 'Amount to pay back' / 'Paid back as' / 'Cash comes from'",
       "0 / −5 / refund labels", "FO · features/customers/CustomerDetail.tsx · CashDestination.tsx", "build", SRC_R8)
 issue("R8-MAJ-04", "Frontend", "Returned orders leave the queue (V119-04)",
-      "Fully returned order: its ticket shows as cancelled (returned) and no longer counts as open at closing; partly returned 2 → 1 left to hand over",
-      "cancelled/returned; 1 left; +0 open", "FO · kitchenService.ts afterReturns (read-side, stored tickets untouched)", "build", SRC_R8)
+      "Fully returned order: its ticket shows as cancelled (returned) and does not count as open at closing (+0); partly returned 2 → 1 left "
+      "to hand over, and it still counts as open (+1)",
+      "cancelled/returned; 1 left; +0 / +1 open", "FO · kitchenService.ts afterReturns (read-side, stored tickets untouched)", "build", SRC_R8)
 issue("R8-MAJ-05", "Frontend", "Payroll never pays an out-of-date draft (V119-05)",
       "A draft built with SAR 5 commission that was reversed afterwards is flagged (5 → 0) and paying it is refused (draft_stale) until updated",
       "flagged; 409 draft_stale", "FO · payrollService.ts staleness/pay guard · PayrollPage.tsx", "build", SRC_R8)
@@ -1829,7 +1830,7 @@ class Run:
             r = page.evaluate((Path(__file__).parent / "r8" / "r8_fo.js").read_text())
             st, gr, cr, tk, pay, sts, cm = (r.get(k) or {} for k in ("staff", "gross", "credit", "tickets", "payroll", "states", "commission"))
             self.part("R8-MAJ-02", gr.get("moved") == 700, f"{gr}")
-            self.part("R8-MAJ-04", tk.get("full") == ["cancelled", "returned"] and tk.get("partQty") == [1] and tk.get("pendingAdded") == 0, f"{tk}")
+            self.part("R8-MAJ-04", tk.get("full") == ["cancelled", "returned"] and tk.get("partQty") == [1] and tk.get("fullAdded") == 0 and tk.get("partAdded") == 1, f"{tk}")
             nt = r.get("note") or {}
             self.part("R8-MAJ-08", nt.get("a") == [1000, 150] and nt.get("b") == [1000, 150] and nt.get("c") == [1000, 150], f"{nt}")
             self.part("R8-MAJ-05", pay.get("freshStale") == 0 and pay.get("stale") == [[500, 0]] and pay.get("refused") == "draft_stale", f"{pay}")
