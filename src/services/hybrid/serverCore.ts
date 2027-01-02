@@ -149,6 +149,16 @@ export function syncSessions(force = false): Promise<void> {
 
 /* ------------------------------------------------------------------ sales */
 
+/** V119 (found in testing): a return stored with only its total gets its net and VAT from its own VAT, else from the
+    sale's own ratio. Read-side only — the stored return is not changed. */
+export function completeNote<N extends Record<string, unknown>>(n: N, sale?: { totalH: number; taxH: number } | null): N {
+  if (n.subtotalH != null && Number.isFinite(Number(n.subtotalH))) return n;
+  const total = Number(n.totalH) || 0;
+  const tax = n.taxH != null && Number.isFinite(Number(n.taxH)) ? Number(n.taxH)
+    : sale && sale.totalH ? Math.round(total * (sale.taxH / sale.totalH)) : 0;
+  return { ...n, subtotalH: total - tax, taxH: tax, lines: (n.lines as unknown[]) ?? [] };
+}
+
 /* The full 90 days is loaded when the app starts, on Refresh and every 5 minutes; in between (every few seconds) only
    the newest page is fetched and merged by id, so a busy shop is not re-downloaded all day. */
 const FULL_SALES_MS = 5 * 60_000;
@@ -179,7 +189,12 @@ export function syncSales(force = false): Promise<void> {
       /* Orders still waiting on this device stay in the list (marked pending) until the server has them. */
       const keys = new Set(sales.map((x) => (x as Sale & { idempotencyKey?: string }).idempotencyKey).filter(Boolean));
       const waiting = pendingSales().filter((p) => !keys.has((p as Sale & { idempotencyKey?: string }).idempotencyKey));
-      return { ...current, sales: [...waiting, ...sales], creditNotes: notes };
+      /* A return made outside this screen (the app, the API) may be stored with only its total. Work out the net and
+         the VAT from its own VAT, else from the sale's own ratio, so no screen ever sums a missing value (it turned
+         the dashboard's gross profit into NaN). Read-side only: the stored return is not changed. */
+      const byId = new Map(sales.map((x) => [String(x.id), x]));
+      const creditNotes = (notes as Record<string, unknown>[]).map((n) => completeNote(n, byId.get(String(n.saleId))));
+      return { ...current, sales: [...waiting, ...sales], creditNotes };
     });
   });
 }

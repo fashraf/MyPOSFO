@@ -346,6 +346,37 @@ issue("R7-MAJ-11", "API", "Devices receive every sale and product, not just the 
       "in 90 days had incomplete totals, statements and reports on every device); page 2 continues where page 1 ended",
       "items = min(total, 2000); pages do not overlap", "API · Common/ApiResults.cs PageQuery.MaxPageSize · FO · hybrid/serverCore.ts allPages", "api", SRC_R7)
 
+# ------------------------------------------------------------------ Round 8 (v1.19 interim review, 2 Jan 2027)
+SRC_R8 = "Nazad v1.19 interim regression & baseline coverage (2 Jan 2027)"
+issue("R8-MAJ-01", "Frontend", "Editing one staff-file field alone is saved (V119-01)",
+      "Staff-only person: change only the address → the review lists Address and Save works; reopened, the new address is there; "
+      "the same for the job title alone",
+      "Address listed and kept; job title listed and kept", "FO · pages/access/UserFormPage.tsx changeRows (snapshot of the loaded form)", "build", SRC_R8)
+issue("R8-MAJ-02", "Frontend", "Dashboard gross profit uses the same cost basis as Profit and loss (V119-02)",
+      "Posting SAR 7 of waste lowers the dashboard's gross profit by exactly 7 (waste and write-offs counted once, as in P&L)",
+      "−7.00", "FO · ledgerService.ts wasteCostH (shared) · salesService.ts analytics · ProfitLossPage.tsx", "build", SRC_R8)
+issue("R8-MAJ-03", "Frontend", "Refund preview matches the posted refund (V119-03)",
+      "Customer holding SAR 10 credit: 'Pay back all the credit' previews the balance returning to 0 (not −20); paying back 5 previews −5; "
+      "labels say 'Amount to pay back' / 'Paid back as' / 'Cash comes from'",
+      "0 / −5 / refund labels", "FO · features/customers/CustomerDetail.tsx · CashDestination.tsx", "build", SRC_R8)
+issue("R8-MAJ-04", "Frontend", "Returned orders leave the queue (V119-04)",
+      "Fully returned order: its ticket shows as cancelled (returned) and no longer counts as open at closing; partly returned 2 → 1 left to hand over",
+      "cancelled/returned; 1 left; +0 open", "FO · kitchenService.ts afterReturns (read-side, stored tickets untouched)", "build", SRC_R8)
+issue("R8-MAJ-05", "Frontend", "Payroll never pays an out-of-date draft (V119-05)",
+      "A draft built with SAR 5 commission that was reversed afterwards is flagged (5 → 0) and paying it is refused (draft_stale) until updated",
+      "flagged; 409 draft_stale", "FO · payrollService.ts staleness/pay guard · PayrollPage.tsx", "build", SRC_R8)
+issue("R8-MAJ-06", "Frontend", "Order states don't overlap; on-account orders show what is due at pickup (V119-06)",
+      "Still active + fully returned + cancelled = orders; a credit order ready for pickup shows 'On account — collect at pickup' with its amount",
+      "sum equal; due badge shown", "FO · restaurantSessionService.ts · SessionBlocks.tsx · DispatchPage.tsx DueBadge · OrderTracker.tsx", "build", SRC_R8)
+issue("R8-MAJ-07", "Frontend", "Commission 'Invoices' counts distinct invoices; reversals counted apart (V119-07)",
+      "One invoice with two commission lines, then returned: Invoices 1, Reversals 2 (it used to read 4 'Sales')",
+      "1 / 2", "FO · pages/finance/CommissionSummaryPage.tsx", "build", SRC_R8)
+
+issue("R8-MAJ-08", "Frontend", "Returns saved with only a total never break totals (found while testing V119-02)",
+      "A return made by the app or the API with only its total gets its net and VAT (from its own VAT, else the sale's ratio); the dashboard "
+      "gross profit stayed NaN while 72 such returns existed",
+      "1000/150 · 1000/150 · unchanged", "FO · hybrid/serverCore.ts completeNote (read-side)", "build", SRC_R8)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -1782,6 +1813,65 @@ class Run:
             row = body[i:i + 60].replace("\n", " | ") if i >= 0 else ""
             self.part("R7-MAJ-03", i >= 0 and "6.00" in row and "Total cost of sales" in body, f"P&L row: {row or 'missing'}")
         self.guard("R7-MAJ-01", r7_front_end, page)
+
+        def r8_checks():
+            tag = time.strftime("%H%M%S")
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            ctx.add_init_script("localStorage.setItem('app.language','en')")
+            page = ctx.new_page()
+            self.sign_in(page)
+            try:
+                r8_steps(page, tag)
+            finally:
+                ctx.close()
+
+        def r8_steps(page, tag):
+            r = page.evaluate((Path(__file__).parent / "r8" / "r8_fo.js").read_text())
+            st, gr, cr, tk, pay, sts, cm = (r.get(k) or {} for k in ("staff", "gross", "credit", "tickets", "payroll", "states", "commission"))
+            self.part("R8-MAJ-02", gr.get("moved") == 700, f"{gr}")
+            self.part("R8-MAJ-04", tk.get("full") == ["cancelled", "returned"] and tk.get("partQty") == [1] and tk.get("pendingAdded") == 0, f"{tk}")
+            nt = r.get("note") or {}
+            self.part("R8-MAJ-08", nt.get("a") == [1000, 150] and nt.get("b") == [1000, 150] and nt.get("c") == [1000, 150], f"{nt}")
+            self.part("R8-MAJ-05", pay.get("freshStale") == 0 and pay.get("stale") == [[500, 0]] and pay.get("refused") == "draft_stale", f"{pay}")
+            # V119-01: one field at a time through the real form.
+            seen = []
+            for label, value in (("Address", f"New street {tag}"), ("Job title", f"Ironer {tag}")):
+                self.goto(page, f"/users/{st.get('id')}/edit", 2500)
+                page.get_by_label(re.compile(f"^{label}")).first.fill(value)
+                page.get_by_role("button", name=re.compile("^Save")).last.click(); page.wait_for_timeout(700)
+                dlg = page.locator("[role=dialog]")
+                listed = dlg.count() > 0 and label in dlg.last.inner_text()
+                if listed:
+                    dlg.get_by_role("button", name="Confirm and save").click(); page.wait_for_timeout(1500)
+                self.goto(page, f"/users/{st.get('id')}/edit", 2500)
+                kept = page.get_by_label(re.compile(f"^{label}")).first.input_value() == value
+                seen.append((label, listed, kept))
+            self.part("R8-MAJ-01", all(l and k for _, l, k in seen), f"(field, listed in review, kept after reopen): {seen}")
+            # V119-03: refund preview arithmetic and wording.
+            self.goto(page, f"/customers?q={cr.get('name', '').replace(' ', '%20')}", 2500)
+            page.locator(f"text={cr.get('name', '?')} >> visible=true").first.click(); page.wait_for_timeout(1500)
+            page.get_by_test_id("customer-refund-credit").click(); page.wait_for_timeout(600)
+            dlg = page.locator("[role=dialog]").last
+            dlg.get_by_role("button", name="Pay back all the credit").click(); page.wait_for_timeout(300)
+            full_txt = dlg.inner_text()
+            dlg.locator("input").first.fill("5"); page.wait_for_timeout(300)
+            after = page.get_by_test_id("payment-after").inner_text() if page.get_by_test_id("payment-after").count() else ""
+            labels_ok = all(x in full_txt for x in ("Amount to pay back", "Paid back as", "Cash comes from")) and "Amount received" not in full_txt
+            self.part("R8-MAJ-03", cr.get("balance") == -1000 and "All the credit is paid back" in full_txt and "5.00" in after and "15.00" not in after and labels_ok,
+                      f"credit {cr.get('balance')}; full → {'balance 0' if 'All the credit is paid back' in full_txt else 'no zero preview'}; 5 → '{after.strip()}'; labels {labels_ok}")
+            page.keyboard.press("Escape")
+            # V119-06: exclusive states + due badge on the ready card.
+            page.goto(self.build + "/collection"); page.wait_for_timeout(3000)
+            due = page.locator("[data-testid^=due-] >> visible=true")
+            due_ok = due.count() >= 1 and any(f"{sts.get('dueH', 0) / 100:.2f}" in due.nth(i).inner_text() and "collect at pickup" in due.nth(i).inner_text() for i in range(due.count()))
+            self.part("R8-MAJ-06", sts.get("orders") == sts.get("parts") and due_ok, f"orders {sts.get('orders')} = parts {sts.get('parts')}; due badge {due_ok}")
+            # V119-07: invoices vs reversals on the commission page.
+            page.goto(self.build + "/finance/commission"); page.wait_for_timeout(3000)
+            row = page.locator("tr", has_text=cm.get("userId", "?")).first
+            cells = [c.strip() for c in row.inner_text().split("\t")] if row.count() else []
+            inv, rev = (cells[1], cells[2]) if len(cells) > 2 else (None, None)
+            self.part("R8-MAJ-07", inv == "1" and rev == "2", f"invoices {inv}, reversals {rev}")
+        self.guard("R8-MAJ-01", r8_checks)
 
         def r5_dialog_typing():
             ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True)

@@ -1270,6 +1270,12 @@ export const ar: Dictionary = {
   },
   customers: {
     refund: {
+      amount: 'المبلغ المُعاد',
+      amountHelp: 'لا يمكن أن يتجاوز الرصيد الدائن للعميل.',
+      full: 'إعادة كامل الرصيد',
+      method: 'طريقة الإعادة',
+      after: 'الرصيد المتبقي بعد الإعادة',
+      settledHint: 'تمت إعادة كامل الرصيد؛ سيصبح الرصيد 0.',
       action: 'رد الرصيد',
       title: 'رد رصيد العميل',
       description: 'إعادة الرصيد الدائن للعميل. له إيصال خاص؛ ويخرج النقد من الدرج (أو من صندوق النقد).',
@@ -1338,6 +1344,8 @@ export const ar: Dictionary = {
     },
     payment: {
       cashTo: {
+        fromLabel: 'يخرج النقد من',
+        fromHelp: 'درج اليوم المفتوح: ينخفض النقد المتوقع بهذا المبلغ. اختر صندوق النقد إذا دُفع منه.',
         label: 'يذهب النقد إلى',
         help: 'درج اليوم المفتوح: يرتفع النقد المتوقع بهذا المبلغ. اختر صندوق النقد إذا كان يُحفظ منفصلًا.',
         noDay: 'لا يوجد يوم مفتوح في هذا الفرع، لذلك يُسجَّل النقد في صندوق النقد (وليس في درج).',
@@ -3158,6 +3166,12 @@ export const ar: Dictionary = {
     toast: { posted: 'تم تقييد الأرصدة الافتتاحية', failed: 'تعذّر التقييد' },
   },
   payroll: {
+    stale: {
+      title: 'تغيّرت العمولة منذ إنشاء هذه المسودة',
+      body: 'الدفع موقوف حتى تحديث المسودة.',
+      update: 'تحديث العمولة',
+      updated: 'تم تحديث العمولة',
+    },
     noProfile: 'لم يُحدد الراتب',
     remember: 'حفظ كراتب شهري',
     profileSaved: '{name}: تم حفظ الراتب الشهري',
@@ -3525,8 +3539,9 @@ export const ar: Dictionary = {
     outstanding: 'ما زال مستحقًا',
     outstandingHelp: 'استُحق ولم يُصرف بعد. هذا التزام عليك.',
     columns: {
+      reversals: 'عمليات العكس',
       employee: 'الموظف',
-      sales: 'المبيعات',
+      sales: 'الفواتير',
       earned: 'المستحق',
       paid: 'المصروف',
       outstanding: 'المتبقّي',
@@ -3716,6 +3731,7 @@ export const ar: Dictionary = {
     confirmSave: 'حفظ الطلب',
   },
   orderTrack: {
+    onAccount: 'على الحساب',
     paid: 'مدفوع',
     since: '{minutes} د',
     cancelled: 'هذا الطلب ملغى',
@@ -3804,6 +3820,7 @@ export const ar: Dictionary = {
     replaces: 'تحل محل {invoice} (طلب معدّل)',
     replacedBy: 'عُدّل — حلّ محله {invoice}',
     reasons: {
+      returned: 'أرجعه العميل',
       customer_changed_mind: 'العميل غيّر رأيه',
       wrong_items: 'أصناف مدخلة خطأ',
       duplicate_order: 'الطلب مدخل مرتين',
@@ -3978,6 +3995,7 @@ export const ar: Dictionary = {
     },
   },
   staff: {
+    documents: 'وثائق الهوية',
     dashboard: {
       title: '{count} وثائق موظفين تحتاج إجراء',
       more: 'و {count} أخرى',
@@ -4434,6 +4452,7 @@ export const ar: Dictionary = {
     minutes: '{n} د',
   },
   collect: {
+    onAccount: 'على الحساب — يُحصَّل عند الاستلام',
     workSubtitle: 'طلبات قيد التنفيذ وجاهزة للاستلام وتم تسليمها',
     workEmptyHint: 'تظهر الطلبات هنا فور استلامها عند نقطة البيع.',
     workWaitingTip: 'مدة الانتظار منذ تحديده جاهزًا',
@@ -4678,6 +4697,9 @@ export const ar: Dictionary = {
       cashCreate: 'تسجيل حركات النقد',
     },
     fields: {
+      ordersSplit: '{active} قائمة + {returned} مُرجعة بالكامل + {cancelled} ملغاة',
+      notRecorded: 'غير مسجّل للأيام المغلقة قبل الإصدار 1.19',
+      completedHint: 'الطلبات المدفوعة، بما فيها ما أُرجع لاحقًا',
       netSales: 'صافي المبيعات (شامل الضريبة)',
       returns: 'المرتجعات والإلغاءات اللاحقة',
       sessionId: 'الجلسة',

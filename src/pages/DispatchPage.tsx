@@ -1,4 +1,5 @@
-import { RefreshButton } from '@/components/ui';
+import { salesSnapshot } from '@/services/salesService';
+import { CurrencyDisplay, RefreshButton } from '@/components/ui';
 import { useTicketScope } from '@/hooks/useTicketScope';
 import { newestOrderFirst } from '@/lib/orderSort';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,6 +26,12 @@ import { useCheckoutRules, useWorkOrders } from '@/services/menuConfigService';
  */
 
 type Tab = 'work' | 'ready' | 'done';
+
+/** V119-06: what is still to be collected at pickup for an order sold on account (credit) — never shown as paid. */
+function dueOnPickupH(orderNumber: string): number {
+  const sale = salesSnapshot().sales.find((x) => String(x.invoiceNumber) === String(orderNumber));
+  return sale ? sale.payments.filter((p) => p.method === 'credit').reduce((n, p) => n + p.amountH, 0) : 0;
+}
 const TYPE_ICON: Record<OrderType, LucideIcon> = { dine_in: Utensils, takeaway: ShoppingBag, delivery: Bike, drive_thru: Car, other: Package };
 const POLL_MS = 5000;
 
@@ -121,6 +128,7 @@ export default function DispatchPage() {
               {showType && <><Icon className="h-4 w-4 text-ink-400" /> {t(`kitchen.orderType.${o.orderType}`)}</>}
               {o.customerName && <span className="truncate text-ink-400">· {o.customerName}</span>}
             </p>
+            <DueBadge orderNumber={o.orderNumber} />
           </div>
           <span className={cn('numeric rounded-full px-2 py-0.5 text-xs font-semibold', late ? 'bg-danger-50 text-danger-700' : 'bg-success-50 text-success-700')}
             data-tip={t(workMode ? 'collect.workWaitingTip' : 'collect.waitingTip')}>
@@ -183,6 +191,7 @@ export default function DispatchPage() {
               <article key={o.id} className="flex flex-col rounded-xl border border-ink-200 bg-surface p-3 shadow-xs" data-testid={`work-${o.orderNumber}`}>
                 <p className="numeric text-3xl font-bold leading-none text-ink-900">{ticketLabel(o)}</p>
                 {o.customerName && <p className="mt-1 truncate text-sm text-ink-500">{o.customerName}</p>}
+                <DueBadge orderNumber={o.orderNumber} />
                 <p className="mt-2 line-clamp-3 text-sm text-ink-600">{o.items.map((i) => `${i.quantity}× ${viewOf(i, language).name}`).join(' · ')}</p>
                 <button type="button" onClick={() => setConfirm({ order: o, to: 'ready', mark: true })} data-testid={`mark-ready-${o.orderNumber}`}
                   className="mt-3 flex h-11 items-center justify-center gap-2 rounded-lg bg-info-600 text-md font-semibold text-white hover:bg-info-700 touch:h-12">
@@ -257,5 +266,16 @@ export default function DispatchPage() {
         onCancel={() => setConfirm(null)}
       />
     </div>
+  );
+}
+
+function DueBadge({ orderNumber }: { orderNumber: string }) {
+  const { t } = useTranslation();
+  const due = dueOnPickupH(orderNumber);
+  if (due <= 0) return null;
+  return (
+    <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-700" data-testid={`due-${orderNumber}`}>
+      {t('collect.onAccount')} · <CurrencyDisplay amount={due} />
+    </p>
   );
 }

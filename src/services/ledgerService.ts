@@ -69,6 +69,24 @@ export interface PostInput {
 }
 
 /** Shorthand so callers read like an accountant would write it. */
+/**
+ * V119-02: the one rule for cost that the sales documents cannot show — waste on an order cancelled after it was made,
+ * stock write-offs — posted to cost of sales (5100) by its own entries. Sale, return and cancellation entries are left
+ * out because their cost is already counted from the documents. Used by Profit and loss AND the dashboard, so the two
+ * can never disagree again. `from`/`to` are inclusive ISO bounds on postedAt; branch null = every branch.
+ */
+export function wasteCostH(entries: JournalEntry[], from?: number, to?: number, branchId?: string | null): number {
+  const SALE_KINDS = new Set(['sale', 'return', 'void']);
+  return entries
+    .filter((entry) => !SALE_KINDS.has(entry.kind))
+    .filter((entry) => { const t = new Date(entry.postedAt).getTime(); return (from == null || t >= from) && (to == null || t <= to); })
+    .filter((entry) => !branchId || !entry.branchId || entry.branchId === branchId)
+    .flatMap((entry) => entry.lines ?? [])
+    .filter((line) => line && String(line.accountCode) === '5100')
+    /* A line synced without one side (only debit or only credit stored) counts that side as 0 — never NaN. */
+    .reduce((sum, line) => sum + (Number(line.debitH) || 0) - (Number(line.creditH) || 0), 0);
+}
+
 export function debit(accountCode: string, amountH: number, memo = ''): JournalLine {
   return { accountCode, debitH: amountH, creditH: 0, memo };
 }
