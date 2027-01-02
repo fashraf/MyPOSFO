@@ -139,9 +139,11 @@ export default function RestaurantDashboardPage() {
                 <Figure label={r('fields.net')} value={money(summary?.netH)} />
                 <Figure label={r('fields.vat')} value={money(summary?.vatH)} />
                 <Figure label={r('fields.orders')} value={summary?.orders ?? '—'} testId="orders-count" />
-                <Figure label={r('fields.completed')} value={summary?.completed ?? '—'} />
-                <Figure label={r('fields.fullyReturned')} value={summary?.fullyReturned ?? 0} />
-                <Figure label={r('fields.cancelled')} value={summary?.cancelled ?? '—'} />
+                {/* V119-06 (v1.20 retest): final states only, and they never overlap — still active + fully returned +
+                    cancelled = orders. "Completed (paid)" also counted the returned order, so 2 orders read as 3. */}
+                <Figure label={r('fields.activeOrders')} value={summary ? (summary.activeOrders ?? summary.completed) : '—'} testId="orders-active" />
+                <Figure label={r('fields.fullyReturned')} value={summary?.fullyReturned ?? 0} testId="orders-returned" />
+                <Figure label={r('fields.cancelled')} value={summary?.cancelled ?? '—'} testId="orders-cancelled" />
               </div>
             </Panel>
 

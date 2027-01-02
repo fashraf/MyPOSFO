@@ -4699,7 +4699,7 @@ export const ar: Dictionary = {
     fields: {
       ordersSplit: '{active} قائمة + {returned} مُرجعة بالكامل + {cancelled} ملغاة',
       notRecorded: 'غير مسجّل للأيام المغلقة قبل الإصدار 1.19',
-      completedHint: 'الطلبات المدفوعة، بما فيها ما أُرجع لاحقًا',
+      completedHint: 'أحداث دفع وليست حالة: تشمل الطلبات التي أُرجعت لاحقًا',
       netSales: 'صافي المبيعات (شامل الضريبة)',
       returns: 'المرتجعات والإلغاءات اللاحقة',
       sessionId: 'الجلسة',
@@ -4719,7 +4719,7 @@ export const ar: Dictionary = {
       net: 'الصافي بعد المرتجعات (بدون الضريبة)',
       vat: 'الضريبة بعد المرتجعات',
       orders: 'الطلبات',
-      completed: 'مكتملة (مدفوعة)',
+      completed: 'مدفوعات عند نقطة البيع',
       cancelled: 'ملغاة (خارج المبيعات)',
       refunded: 'مستندات الإرجاع',
       pendingOrders: 'في المطبخ',

@@ -4730,7 +4730,7 @@ export const en = {
     fields: {
       ordersSplit: '{active} still active + {returned} fully returned + {cancelled} cancelled',
       notRecorded: 'Not recorded for days closed before v1.19',
-      completedHint: 'Paid orders, including ones later returned',
+      completedHint: 'Payment events, not a status: includes orders later returned',
       netSales: 'Net sales (incl. tax)',
       returns: 'Returns and late cancellations',
       sessionId: 'Session',
@@ -4750,7 +4750,7 @@ export const en = {
       net: 'Net after returns (excl. tax)',
       vat: 'Tax after returns',
       orders: 'Orders',
-      completed: 'Completed (paid)',
+      completed: 'Payments taken at the till',
       cancelled: 'Cancelled (not in sales)',
       refunded: 'Return documents',
       pendingOrders: 'In kitchen',

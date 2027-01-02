@@ -378,6 +378,17 @@ issue("R8-MAJ-08", "Frontend", "Returns saved with only a total never break tota
       "gross profit stayed NaN while 72 such returns existed",
       "1000/150 · 1000/150 · unchanged", "FO · hybrid/serverCore.ts completeNote (read-side)", "build", SRC_R8)
 
+# ------------------------------------------------------------------ Round 9 (v1.20.0 handoff, 2 Jan 2027)
+SRC_R9 = "Nazad v1.20.0 regression developer handoff (2 Jan 2027)"
+issue("R9-MAJ-01", "Frontend", "Amount due at pickup follows collections (V119-06 B)",
+      "Credit invoice: due = its total; after collecting 10 → total − 10; after collecting the rest → 0 and the Collection card stops asking "
+      "for money (after a reload too); a cancelled credit invoice → 0",
+      "total → total−10 → 0; no badge; cancelled 0", "FO · salesService.ts invoiceDueH · DispatchPage.tsx · SaleDetail.tsx", "build", SRC_R9)
+issue("R9-MAJ-02", "Frontend", "Business day shows final states only, never overlapping (V119-06 A)",
+      "One order fully returned + one cancelled: still active +0, fully returned +1, cancelled +1, orders +2; the business-day screen's "
+      "Orders = Still active + Fully returned + Cancelled; payments taken at the till are labelled as payment events",
+      "0 / 1 / 1 / 2; sum equal", "FO · RestaurantDashboardPage.tsx · SessionBlocks.tsx · restaurantSessionService.ts", "build", SRC_R9)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -1873,6 +1884,32 @@ class Run:
             inv, rev = (cells[1], cells[2]) if len(cells) > 2 else (None, None)
             self.part("R8-MAJ-07", inv == "1" and rev == "2", f"invoices {inv}, reversals {rev}")
         self.guard("R8-MAJ-01", r8_checks)
+
+        def r9_checks():
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            ctx.add_init_script("localStorage.setItem('app.language','en')")
+            pg = ctx.new_page()
+            self.sign_in(pg)
+            try:
+                r = pg.evaluate((Path(__file__).parent / "r9" / "r9_fo.js").read_text())
+                d, st = r.get("due") or {}, r.get("states") or {}
+                # Reload, then the Collection card for the fully paid invoice must not ask for money.
+                pg.goto(self.build + "/collection"); pg.wait_for_timeout(3500)
+                badges = pg.locator("[data-testid^=due-] >> visible=true")
+                stale = [badges.nth(i).get_attribute("data-testid") for i in range(badges.count())
+                         if badges.nth(i).get_attribute("data-testid") == f"due-{d.get('paidInvoice')}"]
+                self.part("R9-MAJ-01", d.get("start") == d.get("total") and d.get("partial") == d.get("total", 0) - 1000 and d.get("full") == 0
+                          and d.get("cancelled") == 0 and not stale, f"{d}; badge still shown after full collection: {bool(stale)}")
+                pg.goto(self.build + "/restaurant"); pg.wait_for_timeout(3500)
+                num = lambda tid: int(re.sub(r"[^0-9]", "", pg.get_by_test_id(tid).first.inner_text() or "") or -1) if pg.get_by_test_id(tid).count() else None
+                o, a, rt, c = num("orders-count"), num("orders-active"), num("orders-returned"), num("orders-cancelled")
+                screen_ok = None not in (o, a, rt, c) and o == a + rt + c
+                self.part("R9-MAJ-02", st.get("orders") == 2 and st.get("active") == 0 and st.get("returned") == 1 and st.get("cancelled") == 1
+                          and st.get("totals", [0, 1])[0] == st.get("totals", [0, 1])[1] and screen_ok,
+                          f"{st}; screen orders {o} = active {a} + returned {rt} + cancelled {c}: {screen_ok}")
+            finally:
+                ctx.close()
+        self.guard("R9-MAJ-01", r9_checks)
 
         def r5_dialog_typing():
             ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True)
