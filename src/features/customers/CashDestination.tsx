@@ -9,11 +9,12 @@ export type CashTo = 'drawer' | 'cash_box';
  * drawer's expected cash rises by exactly this amount, once); "Cash box" keeps it apart (safe / back office), shown
  * separately on the receipt and the ledger line. Without an open day, cash can only go to the cash box.
  */
-export function CashDestination({ value, onChange }: { value: CashTo; onChange: (next: CashTo) => void }) {
+export function CashDestination({ value, onChange, outgoing = false }: { value: CashTo; onChange: (next: CashTo) => void; outgoing?: boolean }) {
   const { t } = useTranslation();
   const { open } = useBranchSession();
   return (
-    <FormField label={t('customers.payment.cashTo.label')} help={open ? t('customers.payment.cashTo.help') : t('customers.payment.cashTo.noDay')}>
+    <FormField label={outgoing ? t('customers.payment.cashTo.fromLabel') : t('customers.payment.cashTo.label')}
+      help={open ? (outgoing ? t('customers.payment.cashTo.fromHelp') : t('customers.payment.cashTo.help')) : t('customers.payment.cashTo.noDay')}>
       <Select
         value={open ? value : 'cash_box'}
         onChange={(next) => onChange(next as CashTo)}

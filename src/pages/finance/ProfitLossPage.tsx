@@ -1,3 +1,4 @@
+import { wasteCostH } from '@/services/ledgerService';
 import { recentMonths as recentMonthsOf } from '@/lib/months';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { saveTextFile } from '@/lib/saveFile';
@@ -162,12 +163,7 @@ export default function ProfitLossPage() {
     /* R-03: cost the sales list cannot see — food cancelled as waste, write-offs — is posted to 5100 by its own entries.
        Sale, return and cancellation entries are already counted above from the documents, so only the others are added
        here: each cost counted exactly once, and the statement agrees with the ledger's 5100 balance. */
-    const SALE_KINDS = new Set(['sale', 'return', 'void']);
-    const wasteH = inMonth
-      .filter((entry) => !SALE_KINDS.has(entry.kind))
-      .flatMap((entry) => entry.lines)
-      .filter((line) => line.accountCode === '5100')
-      .reduce((sum, line) => sum + line.debitH - line.creditH, 0);
+    const wasteH = wasteCostH(inMonth);
     const goodsCostH = soldCostH - returnedCostH;
     const cogsH = goodsCostH + wasteH;
     const grossProfitH = netRevenueH - cogsH;

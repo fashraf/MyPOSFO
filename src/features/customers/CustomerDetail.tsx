@@ -91,18 +91,16 @@ export function CustomerDetail({
   const cashOnly = customer.creditLimitH === 0;
 
   const amountH = toMinorUnits(amount || '0');
-  const afterH = customer.balanceH - amountH;
+  /* V119-03: a refund pays credit back, so the balance moves up towards zero (−40 + 40 = 0) — the same arithmetic
+     the posted receipt uses; a payment moves it down. */
+  const afterH = refunding ? customer.balanceH + amountH : customer.balanceH - amountH;
   const settlesFully = amountH > 0 && afterH === 0;
   const creditH = Math.max(0, -customer.balanceH);
   const tooMuch = refunding ? amountH > creditH : amountH > customer.balanceH;
 
   async function submitPayment() {
-    if (amountH <= 0) {
-      setError(t('customers.payment.amountHelp'));
-      return;
-    }
-    if (tooMuch) {
-      setError(t('customers.payment.amountHelp'));
+    if (amountH <= 0 || tooMuch) {
+      setError(refunding ? t('customers.refund.amountHelp') : t('customers.payment.amountHelp'));
       return;
     }
 
@@ -297,10 +295,10 @@ export function CustomerDetail({
           </div>
 
           <FormField
-            label={t('customers.payment.amount')}
+            label={refunding ? t('customers.refund.amount') : t('customers.payment.amount')}
             required
             error={error ?? undefined}
-            help={t('customers.payment.amountHelp')}
+            help={refunding ? t('customers.refund.amountHelp') : t('customers.payment.amountHelp')}
           >
             <PriceInput
               inputSize="lg"
@@ -320,11 +318,11 @@ export function CustomerDetail({
             size="sm"
             onClick={() => setAmount(fromMinorUnits(refunding ? creditH : customer.balanceH))}
           >
-            {t('customers.payment.payFull')}
+            {refunding ? t('customers.refund.full') : t('customers.payment.payFull')}
           </Button>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label={t('customers.payment.method')}>
+            <FormField label={refunding ? t('customers.refund.method') : t('customers.payment.method')}>
               <Select
                 value={method}
                 onChange={(value) => setMethod(value as 'cash' | 'card')}
@@ -334,7 +332,7 @@ export function CustomerDetail({
                 ]}
               />
             </FormField>
-            {method === 'cash' && <CashDestination value={cashTo} onChange={setCashTo} />}
+            {method === 'cash' && <CashDestination value={cashTo} onChange={setCashTo} outgoing={refunding} />}
 
             <FormField label={t('customers.payment.note')} showOptional>
               <Textarea
@@ -349,10 +347,10 @@ export function CustomerDetail({
           {amountH > 0 && !tooMuch && (
             <Alert tone={settlesFully ? 'success' : 'tip'} compact>
               {settlesFully ? (
-                t('customers.payment.settledHint')
+                refunding ? t('customers.refund.settledHint') : t('customers.payment.settledHint')
               ) : (
-                <span className="flex items-center gap-1.5">
-                  {t('customers.payment.afterPayment')}:{' '}
+                <span className="flex items-center gap-1.5" data-testid="payment-after">
+                  {refunding ? t('customers.refund.after') : t('customers.payment.afterPayment')}:{' '}
                   <CurrencyDisplay amount={afterH} className="font-semibold" />
                 </span>
               )}

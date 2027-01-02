@@ -35,6 +35,41 @@ export function onKitchenOrderCompleted(listener: (order: KitchenOrder) => void)
   return () => completedListeners.delete(listener);
 }
 
+/**
+ * V119-04: a ticket shows what is still owed to the customer. A sale returned in full is no longer work (it shows as
+ * cancelled — "returned" — and leaves Kitchen, Collection and the close-day check); a partial return lowers the
+ * quantities still to make or hand over. Worked out when the board is read, so stored tickets (and live data) are
+ * never rewritten. Tickets already handed over stay as they are (history).
+ */
+async function afterReturns(rows: KitchenOrder[]): Promise<KitchenOrder[]> {
+  const { salesSnapshot } = await import('./salesService');
+  const { sales, creditNotes } = salesSnapshot();
+  if (creditNotes.length === 0) return rows;
+  const byInvoice = new Map(sales.map((sale) => [String(sale.invoiceNumber), sale]));
+  return rows.map((ticket) => {
+    if (!['open', 'preparing', 'ready'].includes(ticket.status)) return ticket;
+    const sale = byInvoice.get(String(ticket.orderNumber));
+    if (!sale) return ticket;
+    const notes = creditNotes.filter((note) => note.saleId === sale.id);
+    if (notes.length === 0) return ticket;
+    if (notes.reduce((n, note) => n + note.totalH, 0) >= sale.totalH) {
+      return { ...ticket, status: 'cancelled', cancelReason: 'returned', cancelledAt: notes[notes.length - 1].issuedAt };
+    }
+    const backByItem = new Map<string, number>();
+    for (const back of notes.flatMap((note) => note.lines)) {
+      const line = sale.lines.find((l) => l.id === back.saleLineId);
+      if (line) backByItem.set(line.itemId, (backByItem.get(line.itemId) ?? 0) + back.quantity);
+    }
+    const items = ticket.items.map((item) => {
+      const back = Math.min(item.quantity, backByItem.get(item.productId) ?? 0);
+      if (back > 0) backByItem.set(item.productId, (backByItem.get(item.productId) ?? 0) - back);
+      const quantity = item.quantity - back;
+      return { ...item, quantity, completedQuantity: Math.min(item.completedQuantity, quantity) };
+    }).filter((item) => item.quantity > 0);
+    return items.length === 0 ? { ...ticket, status: 'cancelled', cancelReason: 'returned' } : { ...ticket, items };
+  });
+}
+
 const baseKitchenService = {
   async list(): Promise<KitchenOrder[]> {
     if (!USE_MOCKS) {
@@ -45,7 +80,7 @@ const baseKitchenService = {
     }
 
     await delay(160);
-    return [...orders].sort(newestOrderFirst);
+    return afterReturns([...orders]).then((rows) => rows.sort(newestOrderFirst));
   },
 
   async setStatus(id: string, status: KitchenOrderStatus): Promise<KitchenOrder> {
@@ -145,8 +180,9 @@ const baseKitchenService = {
       return rows.find((order) => order.orderNumber === orderNumber) ?? null;
     }
     await delay(80);
-    return orders.find((order) => order.orderNumber === orderNumber && order.status !== 'cancelled')
+    const found = orders.find((order) => order.orderNumber === orderNumber && order.status !== 'cancelled')
       ?? orders.find((order) => order.orderNumber === orderNumber) ?? null;
+    return found ? (await afterReturns([found]))[0] : null;
   },
 
   /**

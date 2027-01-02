@@ -23,12 +23,15 @@ export function OrderTracker({
   paidAt,
   ticket,
   orderType,
+  onAccountH = 0,
 }: {
   stage: FulfilmentStage;
   paidAt: string;
   ticket: KitchenOrder | null;
   /** OPS-P1-11: a delivery is dispatched to a driver, not "collected by the customer". */
   orderType?: string | null;
+  /** V119-06: sold on account — the first step says so instead of "Paid". */
+  onAccountH?: number;
 }) {
   const delivery = orderType === 'delivery';
   const stageKey = (s: FulfilmentStage) => (delivery && s === 'collected' ? 'collectedDelivery' : delivery && s === 'ready' ? 'readyDelivery' : s) as FulfilmentStage;
@@ -77,7 +80,7 @@ export function OrderTracker({
           <span className="grid h-8 w-8 place-items-center rounded-full bg-ink-900 text-ink-50">
             <CreditCard className="h-4 w-4" />
           </span>
-          <span className="text-2xs font-medium text-ink-700">{t('orderTrack.paid')}</span>
+          <span className="text-2xs font-medium text-ink-700">{onAccountH > 0 ? t('orderTrack.onAccount') : t('orderTrack.paid')}</span>
           <span className="numeric text-[10px] text-ink-400">{formatDate(paidAt, { language, withTime: true }).split(',').pop()}</span>
         </li>
         {FLOW.map((step, index) => {

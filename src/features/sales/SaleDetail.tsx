@@ -301,7 +301,7 @@ export function SaleDetail({
             </div>
           )}
 
-          {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} orderType={sale.orderType} />}
+          {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} orderType={sale.orderType} onAccountH={sale.payments.filter((p) => p.method === 'credit').reduce((n, p) => n + p.amountH, 0)} />}
           {/* R-05: where a delivery goes and who takes it. */}
           {sale.orderType === 'delivery' && sale.delivery && (
             <div className="rounded-md border border-ink-200 px-3 py-2 text-sm" data-testid="sale-delivery">

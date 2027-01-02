@@ -37,6 +37,8 @@ interface Row {
   userId: string;
   name: string;
   sales: number;
+  /** V119-07: reversal events (returns, cancellations, corrections) — counted apart, never as sales. */
+  reversals: number;
   earnedH: number;
   paidH: number;
   outstandingH: number;
@@ -80,6 +82,7 @@ export default function CommissionSummaryPage() {
 
   const rows = useMemo<Row[]>(() => {
     const byUser = new Map<string, Row>();
+    const invoices = new Map<string, Set<string>>();
 
     for (const entry of entries) {
       const member = staff.find((candidate) => candidate.id === entry.userId);
@@ -90,12 +93,21 @@ export default function CommissionSummaryPage() {
           userId: entry.userId,
           name: member ? nameOf(member) : entry.userId,
           sales: 0,
+          reversals: 0,
           earnedH: 0,
           paidH: 0,
           outstandingH: 0,
         } as Row);
 
-      current.sales += 1;
+      /* V119-07: "Sales" = distinct invoices this person earned on. It counted every commission line and every
+         reversal, so six legacy corrections turned 9 sales into 15 without a single new sale. */
+      if (entry.amountH < 0 || entry.reversesEntryId) current.reversals += 1;
+      else {
+        const seen = invoices.get(entry.userId) ?? new Set<string>();
+        seen.add(String(entry.invoiceNumber || entry.saleId));
+        invoices.set(entry.userId, seen);
+        current.sales = seen.size;
+      }
       current.earnedH += entry.amountH;
 
       /* Paid is decided by whether a payroll run claimed it, not by a date. */
@@ -120,6 +132,7 @@ export default function CommissionSummaryPage() {
   const exportRows = rows.map((row) => ({
     employee: row.name,
     sales: row.sales,
+    reversals: row.reversals,
     earned: fromMinorUnits(row.earnedH),
     paid: fromMinorUnits(row.paidH),
     outstanding: fromMinorUnits(row.outstandingH),
@@ -141,7 +154,7 @@ export default function CommissionSummaryPage() {
             />
             <DataTools
               rows={exportRows}
-              columns={['employee', 'sales', 'earned', 'paid', 'outstanding']}
+              columns={['employee', 'sales', 'reversals', 'earned', 'paid', 'outstanding']}
               filename="commission"
             />
             <Button
@@ -205,6 +218,7 @@ export default function CommissionSummaryPage() {
               <TableRow>
                 <TableHeaderCell>{t('commissionPage.columns.employee')}</TableHeaderCell>
                 <TableHeaderCell numeric>{t('commissionPage.columns.sales')}</TableHeaderCell>
+                <TableHeaderCell numeric>{t('commissionPage.columns.reversals')}</TableHeaderCell>
                 <TableHeaderCell numeric>{t('commissionPage.columns.earned')}</TableHeaderCell>
                 <TableHeaderCell numeric>{t('commissionPage.columns.paid')}</TableHeaderCell>
                 <TableHeaderCell numeric>
@@ -218,7 +232,7 @@ export default function CommissionSummaryPage() {
 
             <TableBody>
               {rows.length === 0 ? (
-                <TableEmptyRow colSpan={6}>
+                <TableEmptyRow colSpan={7}>
                   <EmptyState
                     icon={<Percent />}
                     title={t('commissionPage.empty.title')}
@@ -230,8 +244,11 @@ export default function CommissionSummaryPage() {
                   <TableRow key={row.userId}>
                     <TableCell className="font-medium text-ink-900">{row.name}</TableCell>
 
-                    <TableCell numeric className="text-ink-600">
+                    <TableCell numeric className="text-ink-600" data-testid={`commission-sales-${row.userId}`}>
                       {formatNumber(row.sales, { language })}
+                    </TableCell>
+                    <TableCell numeric className="numeric text-ink-500" data-testid={`commission-reversals-${row.userId}`}>
+                      {formatNumber(row.reversals, { language })}
                     </TableCell>
 
                     <TableCell numeric>

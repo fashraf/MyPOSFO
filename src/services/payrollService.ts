@@ -617,6 +617,18 @@ export const payrollService = {
   },
 
   /** Post the run: salaries and commission become an expense, cash goes out. */
+  /**
+   * V119-05: what a saved draft says each person earned in commission vs. what they are owed now (returns and
+   * cancellations reverse commission after the draft was built). Empty = the draft is current.
+   */
+  async staleness(period: string, lines: PayrollLine[]): Promise<{ userId: string; draftH: number; nowH: number }[]> {
+    const now = await commissionService.unpaidFor(period);
+    const users = new Set([...lines.map((l) => l.userId), ...Object.keys(now).filter((u) => (now[u] ?? 0) !== 0)]);
+    return [...users]
+      .map((userId) => ({ userId, draftH: lines.find((l) => l.userId === userId)?.commissionH ?? 0, nowH: now[userId] ?? 0 }))
+      .filter((row) => row.draftH !== row.nowH);
+  },
+
   async pay(input: {
     period: string;
     lines: PayrollLine[];
@@ -642,6 +654,16 @@ export const payrollService = {
     }
 
     await delay(460);
+
+    /* V119-05: never pay from an out-of-date draft — commission may have been reversed since it was built. */
+    const stale = await payrollService.staleness(input.period, input.lines);
+    if (stale.length > 0) {
+      throw new HttpError({
+        status: 409,
+        code: 'draft_stale',
+        message: 'Commission changed since this draft was built. Update the draft before paying.',
+      });
+    }
 
     if (runs.some((run) => run.period === input.period && run.status === 'paid')) {
       throw new HttpError({

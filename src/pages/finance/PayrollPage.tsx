@@ -27,6 +27,7 @@ import { ScopeBanner } from '@/features/finance/ScopeBanner';
 import { useSession } from '@/contexts/SessionContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useI18n, useTranslation } from '@/i18n';
+import { formatCurrency } from '@/lib/format';
 import { formatDate, fromMinorUnits, toMinorUnits } from '@/lib/format';
 import { commissionService, payrollService, safeCall, userService } from '@/services';
 import { netPayH } from '@/types/finance';
@@ -52,6 +53,8 @@ export default function PayrollPage() {
 
   const [period, setPeriod] = useState<string | null>(new Date().toISOString().slice(0, 7));
   const [lines, setLines] = useState<PayrollLine[]>([]);
+  /** V119-05: commission changed since the saved draft was built — shown, and paying is blocked until updated. */
+  const [stale, setStale] = useState<{ userId: string; draftH: number; nowH: number }[]>([]);
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
   const [confirming, setConfirming] = useState(false);
@@ -112,7 +115,25 @@ export default function PayrollPage() {
     if (!period) return;
     const saved = payrollService.savedDraft(period);
     setLines(saved ? saved.lines : []);
+    setStale([]);
+    if (saved) void payrollService.staleness(period, saved.lines).then(setStale);
   }, [period]);
+
+  /* Bring each person's commission up to date; salaries, allowances and deductions typed in the draft are kept. */
+  async function refreshCommission() {
+    if (!period) return;
+    const now = await commissionService.unpaidFor(period);
+    setLines((current) => {
+      const next = current.map((line) => {
+        const merged = { ...line, commissionH: now[line.userId] ?? 0 };
+        return { ...merged, netPayH: netPayH(merged) };
+      });
+      void payrollService.saveDraft(period, next, actor);
+      return next;
+    });
+    setStale([]);
+    toast.success(t('payroll.stale.updated'));
+  }
 
   async function rememberSalary(line: PayrollLine) {
     const result = await safeCall(() => payrollService.setProfile(line.userId, {
@@ -196,7 +217,7 @@ export default function PayrollPage() {
               {t('payroll.generate')}
             </Button>
             {lines.length > 0 && (
-              <Button onClick={() => setConfirming(true)} disabled={totals.net <= 0}>
+              <Button onClick={() => setConfirming(true)} disabled={totals.net <= 0 || stale.length > 0} data-testid="payroll-pay">
                 {t('payroll.pay')}
               </Button>
             )}
@@ -207,6 +228,17 @@ export default function PayrollPage() {
       <FinanceTabs />
 
       <ScopeBanner />
+
+      {stale.length > 0 && !alreadyPaid && (
+        <div data-testid="payroll-stale"><Alert tone="warning" compact title={t('payroll.stale.title')}
+          action={<Button size="sm" onClick={refreshCommission} data-testid="payroll-stale-update">{t('payroll.stale.update')}</Button>}>
+          {stale.map((row) => {
+            const line = lines.find((l) => l.userId === row.userId);
+            return `${line ? nameOf(line) : row.userId}: ${formatCurrency(row.draftH, { language })} → ${formatCurrency(row.nowH, { language })}`;
+          }).join(' · ')}
+          {' — '}{t('payroll.stale.body')}
+        </Alert></div>
+      )}
 
       {alreadyPaid && (
         <Alert tone="success" compact>

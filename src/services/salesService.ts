@@ -39,7 +39,7 @@ import { ingredientService } from './ingredientService';
 import { catalogService, registerItemUse } from './catalogService';
 import { pointsFor } from './loyaltyService';
 import { phoneOk } from '@/lib/validation';
-import { credit, debit, ledgerService } from './ledgerService';
+import { credit, debit, ledgerService, wasteCostH } from './ledgerService';
 import { reverseLines, type JournalLine } from '@/types/finance';
 import { commissionService } from './payrollService';
 import { seedFor } from './mock/seed';
@@ -891,7 +891,9 @@ const baseSalesService = {
           return time >= previousStart && time < start;
         });
 
-    const measure = (group: Sale[]) => {
+    /* V119-02: the same cost basis as Profit and loss — waste and write-offs posted in the period count too. */
+    const journal = await ledgerService.everything().catch(() => []);
+    const measure = (group: Sale[], from?: number, to?: number) => {
       const grossSalesH = group.reduce((sum, sale) => sum + sale.totalH, 0);
       const costH = group.reduce(
         (sum, sale) =>
@@ -927,7 +929,7 @@ const baseSalesService = {
         averageH: kept.length === 0 ? 0 : Math.round(salesH / kept.length),
         /* Profit is measured on the net figure: VAT is collected on behalf of
            the authority and was never the shop's money. */
-        grossProfitH: netH - (costH - returnedCostH),
+        grossProfitH: netH - (costH - returnedCostH) - wasteCostH(journal, from, to, branchId),
       };
     };
 
@@ -983,8 +985,8 @@ const baseSalesService = {
     }, {});
 
     return {
-      ...measure(inWindow),
-      previous: measure(inPrevious),
+      ...measure(inWindow, window ? new Date(window.start).getTime() : start, now),
+      previous: measure(inPrevious, previousStart, start - 1),
       daily,
       byMethod: Object.entries(methodTotals).map(([method, amountH]) => ({ method, amountH })),
 

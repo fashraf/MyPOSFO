@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NATIONALITIES } from '@/lib/staffDocs';
+import type { TranslationKey } from '@/i18n';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, Minus, Plus, Save, ShieldAlert } from 'lucide-react';
 import {
@@ -145,6 +147,8 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const [roles, setRoles] = useState<Role[]>([]);
   const [commissionRules, setCommissionRules] = useState<CommissionRule[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  /** The form as loaded for an edit: what "changed" is measured against (V119-01). */
+  const [initial, setInitial] = useState<FormState | null>(null);
   const [existing, setExisting] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -171,7 +175,7 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
       if (userResult.ok) {
         const user = userResult.data;
         setExisting(user);
-        setForm({
+        const loaded: FormState = {
           ...EMPTY,
           name: user.nameEn || user.nameAr || `${user.firstName} ${user.lastName}`.trim(),
           username: user.username,
@@ -195,7 +199,9 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
             joinedAt: user.joinedAt ? user.joinedAt.slice(0, 10) : '',
             documents: user.documents ?? [],
           },
-        });
+        };
+        setForm(loaded);
+        setInitial(loaded);
       } else {
         setLoadError(userResult.error.message);
       }
@@ -348,9 +354,12 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
     void commitSave();
   }
 
-  /** What Save will change on an existing person: label, from, to. Passwords and the passkey show only "changed". */
+  /** What Save will change on an existing person: label, from, to. Passwords and the passkey show only "changed".
+      V119-01: compared against the form exactly as it was loaded, field by field, including the staff file (address,
+      nationality, job title, joining date, documents) and sign-in settings — those were missing, so a change to only
+      them read as "Nothing has changed" and was never saved, and a mixed change listed only the name. */
   function changeRows(): [string, string, string][] {
-    if (!existing) return [];
+    if (!existing || !initial) return [];
     const roleName = (rid: string) => { const r = roles.find((x) => x.id === rid); return r ? (language === 'ar' ? r.nameAr : r.nameEn) : rid; };
     const branchNames = (ids: string[]) => ids.map((b) => { const x = branches.find((y) => y.id === b); return x ? (language === 'ar' ? x.nameAr : x.nameEn) : b; }).join(', ');
     const rows: [string, string, string][] = [
@@ -363,6 +372,21 @@ export default function UserFormPage({ mode }: { mode: 'create' | 'edit' }) {
       [t('users.fields.branch'), branchNames(existing.branchIds), branchNames(form.branchIds)],
       [t('users.fields.status'), t(`users.status.${existing.status}`), t(`users.status.${form.status}`)],
     ];
+    const yesNo = (v: boolean) => (v ? t('common.yes') : t('common.no'));
+    const docs = (list: FormState['staff']['documents']) => list.map((d) => `${t(`staff.docs.${d.kind}.short` as TranslationKey)} ${d.number ?? ''} ${d.expiresAt ?? ''}`.trim()).join(' · ');
+    const natName = (code: string) => { const n = NATIONALITIES.find((x) => x.code === code); return n ? (language === 'ar' ? n.ar : n.en) : code; };
+    rows.push(
+      [t('users.fields.address'), initial.address, form.address],
+      [t('staff.nationality'), natName(initial.staff.nationality), natName(form.staff.nationality)],
+      [t('staff.jobTitle'), initial.staff.jobTitle, form.staff.jobTitle],
+      [t('staff.joinedAt'), initial.staff.joinedAt, form.staff.joinedAt],
+      [t('staff.documents'), docs(initial.staff.documents), docs(form.staff.documents)],
+      [t('users.fields.defaultBranch'), branchNames(initial.defaultBranchId ? [initial.defaultBranchId] : []), branchNames(form.defaultBranchId ? [form.defaultBranchId] : [])],
+      [t('users.fields.expiry'), initial.accessExpiresAt, form.accessExpiresAt],
+      [t('users.fields.ticket'), initial.ticketReference, form.ticketReference],
+      [t('users.loginEnabled.label'), yesNo(initial.loginEnabled), yesNo(form.loginEnabled)],
+      [t('staff.password.mustChange'), yesNo(initial.mustChangePassword), yesNo(form.mustChangePassword)],
+    );
     const out = rows.filter(([, a, b]) => (a ?? '').trim() !== (b ?? '').trim());
     if (form.password) out.push([t('users.review.password'), '••••', t('users.review.changed')]);
     if (form.passkey) out.push([t('users.review.passkey'), '••••', t('users.review.changed')]);

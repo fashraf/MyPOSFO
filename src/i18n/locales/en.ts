@@ -1275,6 +1275,12 @@ export const en = {
   },
   customers: {
     refund: {
+      amount: 'Amount to pay back',
+      amountHelp: 'Cannot be more than the credit the customer holds.',
+      full: 'Pay back all the credit',
+      method: 'Paid back as',
+      after: 'Credit left after the refund',
+      settledHint: 'All the credit is paid back; the balance will be 0.',
       action: 'Refund credit',
       title: 'Refund the customer\'s credit',
       description: 'Pay back credit the customer holds. It gets its own receipt; cash comes out of the drawer (or the cash box).',
@@ -1344,6 +1350,8 @@ export const en = {
     },
     payment: {
       cashTo: {
+        fromLabel: 'Cash comes from',
+        fromHelp: 'The open day\'s drawer: its expected cash goes down by this amount. Choose the cash box if it is paid from there.',
         label: 'Cash goes to',
         help: 'The open day\'s drawer: its expected cash rises by this amount. Choose the cash box if it is kept apart.',
         noDay: 'No day is open in this branch, so the cash is recorded in the cash box (not a drawer).',
@@ -3185,6 +3193,12 @@ export const en = {
     toast: { posted: 'Opening balances posted', failed: 'Could not post' },
   },
   payroll: {
+    stale: {
+      title: 'Commission changed since this draft was built',
+      body: 'Paying is blocked until the draft is updated.',
+      update: 'Update commission',
+      updated: 'Commission brought up to date',
+    },
     noProfile: 'Salary not set',
     remember: 'Save as monthly pay',
     profileSaved: '{name}: monthly pay saved',
@@ -3555,8 +3569,9 @@ export const en = {
     outstanding: 'Still owed',
     outstandingHelp: 'Earned but not yet paid. This is a liability.',
     columns: {
+      reversals: 'Reversals',
       employee: 'Employee',
-      sales: 'Sales',
+      sales: 'Invoices',
       earned: 'Earned',
       paid: 'Paid',
       outstanding: 'Outstanding',
@@ -3747,6 +3762,7 @@ export const en = {
     confirmSave: 'Save order',
   },
   orderTrack: {
+    onAccount: 'On account',
     paid: 'Paid',
     since: '{minutes} min',
     cancelled: 'This order was cancelled',
@@ -3835,6 +3851,7 @@ export const en = {
     replaces: 'Replaces {invoice} (edited order)',
     replacedBy: 'Edited — replaced by {invoice}',
     reasons: {
+      returned: 'Returned by the customer',
       customer_changed_mind: 'Customer changed their mind',
       wrong_items: 'Wrong items entered',
       duplicate_order: 'Order entered twice',
@@ -4009,6 +4026,7 @@ export const en = {
     },
   },
   staff: {
+    documents: 'ID documents',
     dashboard: {
       title: '{count} staff documents need action',
       more: 'and {count} more',
@@ -4465,6 +4483,7 @@ export const en = {
     minutes: '{n} min',
   },
   collect: {
+    onAccount: 'On account — collect at pickup',
     workSubtitle: 'Orders in progress, ready for pickup and handed over',
     workEmptyHint: 'Orders appear here as soon as they are taken at the till.',
     workWaitingTip: 'How long it has been waiting since it was marked ready',
@@ -4709,6 +4728,9 @@ export const en = {
       cashCreate: 'record cash movements',
     },
     fields: {
+      ordersSplit: '{active} still active + {returned} fully returned + {cancelled} cancelled',
+      notRecorded: 'Not recorded for days closed before v1.19',
+      completedHint: 'Paid orders, including ones later returned',
       netSales: 'Net sales (incl. tax)',
       returns: 'Returns and late cancellations',
       sessionId: 'Session',
