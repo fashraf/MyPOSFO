@@ -118,6 +118,9 @@ export interface SessionTransaction {
 export interface SessionSummary {
   orders: number;
   completed: number;
+  /** R-08: completed orders later returned in full, and completed orders still standing (completed − fully returned). */
+  fullyReturned?: number;
+  activeOrders?: number;
   cancelled: number;
   refunded: number;
   grossH: number;
@@ -165,6 +168,19 @@ export function businessDateOf(at: Date | string, timeZone = RESTAURANT_TZ): str
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(at));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** R-07: the business day runs 05:00 → 05:00 Riyadh (the server uses the same rule): a night shift that opens at
+    04:59 still belongs to the previous day. One function, used by the open dialog, the saved day and every report. */
+export const BUSINESS_DAY_CUTOFF_HOUR = 5;
+
+export function businessDayOf(at: Date | string = new Date(), timeZone = RESTAURANT_TZ): string {
+  return businessDateOf(new Date(new Date(at).getTime() - BUSINESS_DAY_CUTOFF_HOUR * 3_600_000), timeZone);
+}
+
+/** True when the clock is past midnight but before the cutoff, so the calendar date and the business day differ. */
+export function beforeCutoff(at: Date | string = new Date(), timeZone = RESTAURANT_TZ): boolean {
+  return businessDayOf(at, timeZone) !== businessDateOf(at, timeZone);
 }
 
 /** Picked from a list (with "other" + note) so reports can group them. */

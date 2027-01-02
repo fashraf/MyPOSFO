@@ -95,8 +95,11 @@ with sync_playwright() as p:
     has_rows = pg.get_by_test_id("ledger-reconcile-confirm").count() > 0
     if has_rows: pg.get_by_test_id("ledger-reconcile-confirm").click(); pg.wait_for_timeout(1500)
     pg.get_by_test_id("ledger-reconcile").click(); pg.wait_for_timeout(1500)
-    clean = pg.get_by_test_id("ledger-reconcile-clean").count() > 0
-    check("WEB-01 Ledger 'Check against documents' finds the old return, posts it, then is clean", has_rows and clean, f"found={has_rows} clean_after={clean}")
+    # Idempotent: after posting, a second check proposes nothing more. Older demo documents may still be listed for
+    # review (NQA-02: never posted twice), so "clean" is "nothing left to post", not "nothing listed at all".
+    clean = pg.get_by_test_id("ledger-reconcile-confirm").count() == 0 and (
+        pg.get_by_test_id("ledger-reconcile-clean").count() > 0 or pg.get_by_test_id("ledger-reconcile-review").count() > 0)
+    check("WEB-01 Ledger 'Check against documents' finds the old return, posts it, then has nothing left to post", has_rows and clean, f"found={has_rows} nothing_left={clean}")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
 
     # WEB-04: headline is the same on page 1 and page 2.

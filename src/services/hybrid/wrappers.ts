@@ -74,6 +74,17 @@ export function hybridSessions<T extends AnyService>(base: T): T {
       );
     },
 
+    async customerCash(input: any, actorName: string): Promise<CashMovement> {
+      await syncSessions(true);
+      return serverBacked(
+        () => base.customerCash(input, actorName),
+        () => api.post<CashMovement>(`/api/restaurant-sessions/${encodeURIComponent(input.sessionId)}/customer-cash`, {
+          receipt: input.receipt, amountH: input.amountH, direction: input.direction, customer: input.customer, createdBy: actorName,
+        }),
+        () => syncSessions(true),
+      );
+    },
+
     /* One source of truth for the drawer: the server's own expected cash (sales, returns, cancels, movements). */
     async summary(id: string): Promise<any> {
       await both();

@@ -17,7 +17,7 @@ import {
   TableRow,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatNumber, formatPercent } from '@/lib/format';
+import { formatPercent, formatQuantity } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
 import { isCombo, isProduct, isService, marginOf, stockLevelOf } from '@/types/catalog';
 import { useFoodService } from '@/services/menuConfigService';
@@ -207,7 +207,7 @@ export function CatalogTable({
                     ) : (
                       <span className="flex items-center gap-2">
                         <span className="numeric font-medium text-ink-900">
-                          {formatNumber(isProduct(item) ? item.stockQuantity : 0, { language })}
+                          {formatQuantity(isProduct(item) ? item.stockQuantity : 0, { language })}
                         </span>
                         <Badge tone={STOCK_TONES[level]} dot>
                           {t(STOCK_LABEL_KEYS[level])}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CashDestination, type CashTo } from '@/features/customers/CashDestination';
 import { useNavigate, useParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import {
@@ -43,7 +44,7 @@ interface OpenInvoice {
 export default function CollectionPage() {
   const { t } = useTranslation();
   const { language } = useI18n();
-  const { user } = useSession();
+  const { user, activeBranch } = useSession();
   const toast = useToast();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -54,6 +55,7 @@ export default function CollectionPage() {
 
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'cash' | 'card'>('cash');
+  const [cashTo, setCashTo] = useState<CashTo>('drawer');
   const [receivedOn, setReceivedOn] = useState(new Date().toISOString().slice(0, 10));
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -145,6 +147,8 @@ export default function CollectionPage() {
         method,
         note: [reference.trim(), note.trim()].filter(Boolean).join(' — '),
         receivedBy: actor,
+        cashTo,
+        branchId: activeBranch?.id ?? null,
       }),
     );
 
@@ -350,6 +354,7 @@ export default function CollectionPage() {
                 ]}
               />
             </FormField>
+            {method === 'cash' && <CashDestination value={cashTo} onChange={setCashTo} />}
 
             <FormField label={t('collection.receivedOn')}>
               <DatePicker

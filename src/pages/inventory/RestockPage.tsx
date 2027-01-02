@@ -21,7 +21,7 @@ import {
 import { useToast } from '@/contexts/ToastContext';
 import { useI18n, useTranslation } from '@/i18n';
 import { cn } from '@/lib/cn';
-import { formatNumber, toMinorUnits } from '@/lib/format';
+import { formatNumber, toMinorUnits, formatQuantity } from '@/lib/format';
 import { ROUTES } from '@/routes/paths';
 import { catalogService, purchaseService, safeCall, vendorService } from '@/services';
 import { isProduct } from '@/types/catalog';
@@ -397,7 +397,7 @@ export default function RestockPage() {
 
                   <MobileLabel label={t('restock.columns.current')}>
                   <span className="numeric text-end text-sm text-ink-500">
-                    {entry.item ? formatNumber(entry.item.stockQuantity, { language }) : '—'}
+                    {entry.item ? formatQuantity(entry.item.stockQuantity, { language }) : '—'}
                   </span>
                   </MobileLabel>
 
@@ -427,7 +427,7 @@ export default function RestockPage() {
                     )}
                   >
                     {entry.item
-                      ? formatNumber(
+                      ? formatQuantity(
                           entry.item.stockQuantity + (Number(entry.line.quantity) || 0),
                           { language },
                         )
@@ -506,10 +506,10 @@ export default function RestockPage() {
                           {nameOf(entry.item!)}
                         </p>
                         <p className="numeric text-2xs text-ink-500">
-                          {formatNumber(entry.item!.stockQuantity, { language })} +{' '}
-                          {formatNumber(entry.quantity, { language })} ={' '}
+                          {formatQuantity(entry.item!.stockQuantity, { language })} +{' '}
+                          {formatQuantity(entry.quantity, { language })} ={' '}
                           <span className="font-semibold text-ink-900">
-                            {formatNumber(entry.newStock, { language })}
+                            {formatQuantity(entry.newStock, { language })}
                           </span>
                         </p>
                         {entry.newCostH !== null && entry.newCostH !== entry.item!.costH && (
@@ -529,7 +529,7 @@ export default function RestockPage() {
                   <div className="flex justify-between">
                     <dt className="text-ink-500">{t('restock.totalUnits')}</dt>
                     <dd className="numeric font-medium text-ink-700">
-                      {formatNumber(totalUnits, { language })}
+                      {formatQuantity(totalUnits, { language })}
                     </dd>
                   </div>
                   <div className="flex justify-between">
@@ -568,7 +568,7 @@ export default function RestockPage() {
         open={confirming}
         title={t('restock.confirmTitle')}
         description={t('restock.confirmDescription', {
-          units: formatNumber(totalUnits, { language }),
+          units: formatQuantity(totalUnits, { language }),
           products: formatNumber(validLines.length, { language }),
         })}
         confirmLabel={t('restock.confirm')}

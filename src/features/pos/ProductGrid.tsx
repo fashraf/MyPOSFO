@@ -1,7 +1,7 @@
 import { Box, Layers, PackageOpen, SlidersHorizontal, Wrench } from 'lucide-react';
 import { Badge, Button, EmptyState, LoadingState } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatCurrency, formatQuantity } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
 import { isCombo, isCustomisable, isProduct, stockLevelOf } from '@/types/catalog';
 import { comboSavingH } from '@/lib/combo';
@@ -132,7 +132,7 @@ export function ProductGrid({
                     {low && isProduct(item) && (
                       <Badge tone="warning">
                         {t('pos.grid.lowStock', {
-                          count: formatNumber(item.stockQuantity, { language }),
+                          count: formatQuantity(item.stockQuantity, { language }),
                         })}
                       </Badge>
                     )}

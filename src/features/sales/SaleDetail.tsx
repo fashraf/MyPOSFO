@@ -25,7 +25,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
+import { formatCurrency, formatDate, formatQuantity } from '@/lib/format';
 import { useI18n, useTranslation } from '@/i18n';
 import { allocateRefund, computeReturnTotals, isDivisibleUnit, lineGrossH, normaliseQuantity, refundableByMethod, type RefundPart } from '@/types/sales';
 import type {
@@ -302,6 +302,15 @@ export function SaleDetail({
           )}
 
           {(food || ticket) && <OrderTracker stage={stage} paidAt={sale.soldAt} ticket={ticket} orderType={sale.orderType} />}
+          {/* R-05: where a delivery goes and who takes it. */}
+          {sale.orderType === 'delivery' && sale.delivery && (
+            <div className="rounded-md border border-ink-200 px-3 py-2 text-sm" data-testid="sale-delivery">
+              <span className="font-medium text-ink-800">{t(`checkout.delivery.by.${sale.delivery.by}`)}</span>
+              {sale.delivery.by === 'own' && (
+                <span className="text-ink-600"> · <span dir="ltr">{sale.delivery.phone}</span> · {sale.delivery.address}{sale.delivery.driver ? ` · ${sale.delivery.driver}` : ''}</span>
+              )}
+            </div>
+          )}
 
           {canEdit && !isVoided && kitchenStarted && (
             <p className="text-xs text-ink-500">{t('cancelOrder.editLocked')}</p>
@@ -429,12 +438,12 @@ export function SaleDetail({
                             <p className="text-xs text-warning-600">
                               {t('sales.detail.returnedQty')}:{' '}
                               <span className="numeric">
-                                {formatNumber(returned, { language })}
+                                {formatQuantity(returned, { language })}
                               </span>
                             </p>
                           )}
                         </TableCell>
-                        <TableCell numeric>{formatNumber(line.quantity, { language })}</TableCell>
+                        <TableCell numeric>{formatQuantity(line.quantity, { language, unit: line.unit })}</TableCell>
                         <TableCell numeric>
                           <CurrencyDisplay amount={line.unitPriceH} />
                         </TableCell>
@@ -579,7 +588,7 @@ export function SaleDetail({
                   <div className="min-w-0">
                     <p className="truncate text-base font-medium text-ink-900">{nameOf(line)}</p>
                     <p className="numeric text-xs text-ink-400">
-                      {formatNumber(max, { language })} / {formatNumber(line.quantity, { language })}
+                      {formatQuantity(max, { language })} / {formatQuantity(line.quantity, { language, unit: line.unit })}
                     </p>
                   </div>
 
@@ -587,15 +596,17 @@ export function SaleDetail({
                     type="number"
                     min="0"
                     max={max}
-                    step={isDivisibleUnit(line.unit) ? '0.001' : '1'}
-                    inputMode={isDivisibleUnit(line.unit) ? 'decimal' : 'numeric'}
+                    step={isDivisibleUnit(line.unit) || !Number.isInteger(line.quantity) ? '0.001' : '1'}
+                    inputMode={isDivisibleUnit(line.unit) || !Number.isInteger(line.quantity) ? 'decimal' : 'numeric'}
                     dir="ltr"
                     disabled={max === 0}
                     value={value === 0 ? '' : value}
                     placeholder="0"
                     onChange={(event) => {
                       /* OPS-P0-06: 0.5 kg back is a real return; whole units stay whole. */
-                      const next = Math.min(max, normaliseQuantity(Number(event.target.value.replace(',', '.')) || 0, line.unit));
+                      /* R-02: a line sold by weight keeps decimals even if it was sold before the unit was recorded. */
+                      const unit = line.unit ?? (Number.isInteger(line.quantity) ? undefined : 'kg');
+                      const next = Math.min(max, normaliseQuantity(Number(event.target.value.replace(',', '.')) || 0, unit));
                       setQuantities((current) => ({ ...current, [line.id]: next }));
                       setFormError(null);
                     }}

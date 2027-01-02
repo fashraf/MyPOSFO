@@ -15,7 +15,7 @@ import { salesSnapshot } from './salesService';
 import type { PermissionKey } from '@/types/permissions';
 import { refundParts, type CreditNote, type Sale } from '@/types/sales';
 import {
-  businessDateOf,
+  businessDayOf,
   expectedCash,
   type CashBreakdown,
   type CashMovement,
@@ -131,10 +131,7 @@ function shiftDate(date: string, days: number): string {
 
 /** Today's business date: before 05:00 Riyadh the night still belongs to yesterday. */
 function currentBusinessDate(): string {
-  const now = new Date();
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', hour12: false }).format(now));
-  const today = businessDateOf(now);
-  return hour < 5 ? shiftDate(today, -1) : today;
+  return businessDayOf(new Date());
 }
 
 function seed(tenantId: string): void {
@@ -376,9 +373,16 @@ async function computeSummary(s: RestaurantSession): Promise<SessionSummary> {
     ).length;
   }
 
+  /* R-08: a completed order that was then fully returned is no longer an active sale; counts say which is which. */
+  const returnedBySale = new Map<string, number>();
+  for (const note of creditNotes) returnedBySale.set(note.saleId, (returnedBySale.get(note.saleId) ?? 0) + note.totalH);
+  const fullyReturned = counted.filter((sale) => sale.totalH > 0 && (returnedBySale.get(sale.id) ?? 0) >= sale.totalH).length;
+
   return {
     orders: counted.length + cancelledHere.length,
     completed: counted.length,
+    fullyReturned,
+    activeOrders: counted.length - fullyReturned,
     cancelled: cancelledHere.length,
     refunded: notes.length + lateVoids.length,
     grossH,
@@ -580,7 +584,7 @@ const baseRestaurantSessionService = {
       number: String(1000 + sequence++),
       branchId: input.branchId,
       registerId,
-      businessDate: input.businessDate || businessDateOf(openedAt),
+      businessDate: input.businessDate || businessDayOf(openedAt),
       status: 'open',
       openedAt,
       openedBy: actor.name,
@@ -625,6 +629,25 @@ const baseRestaurantSessionService = {
       sessionId: s.id, action: 'cash_movement',
       description: `${input.type}: ${input.description.trim()}`, newValue: String(input.amountH), userName: actor.name,
     });
+    return clone(movement);
+  },
+
+  /** R-06 / R-10: customer cash through the open drawer — in for a collection, out for a credit refund. Once per receipt. */
+  async customerCash(input: { sessionId: string; receipt: string; amountH: number; direction: 'in' | 'out'; customer?: string }, actorName: string): Promise<CashMovement> {
+    if (!USE_MOCKS) return api.post(`/api/restaurant-sessions/${input.sessionId}/customer-cash`, { receipt: input.receipt, amountH: input.amountH, direction: input.direction, customer: input.customer, createdBy: actorName });
+    await delay(60);
+    const s = sessions.find((x) => x.id === input.sessionId);
+    if (!s) fail(404, 'SESSION_NOT_FOUND', 'That session does not exist.');
+    if (s.status !== 'open') fail(409, 'SESSION_CLOSED', 'This day is already closed.');
+    const prefix = input.direction === 'out' ? `Customer credit refunded — receipt ${input.receipt}` : `Customer collection — receipt ${input.receipt}`;
+    const existing = movements.find((m) => m.sessionId === s.id && m.description.startsWith(prefix));
+    if (existing) return clone(existing);
+    const movement: CashMovement = {
+      id: nextId('rcm'), sessionId: s.id, type: input.direction === 'out' ? 'withdrawal' : 'addition', amountH: input.amountH,
+      description: input.customer ? `${prefix} (${input.customer})` : prefix, createdBy: actorName, createdAt: timestamp(),
+    };
+    movements.push(movement);
+    logAudit({ sessionId: s.id, action: 'cash_movement', description: `${movement.type}: ${movement.description}`, newValue: String(input.amountH), userName: actorName });
     return clone(movement);
   },
 

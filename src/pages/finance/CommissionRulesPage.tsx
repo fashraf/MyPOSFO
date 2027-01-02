@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Percent, Plus, Power, Trash2 } from 'lucide-react';
+import { History, Pencil, Percent, Plus, Power, Trash2 } from 'lucide-react';
 import { useActorName, useSession } from '@/contexts/SessionContext';
 import {
   Alert,
@@ -27,7 +27,9 @@ import { ScopeBanner } from '@/features/finance/ScopeBanner';
 import { useToast } from '@/contexts/ToastContext';
 import { useI18n, useTranslation } from '@/i18n';
 import { formatCurrency, toMinorUnits } from '@/lib/format';
-import { catalogService, commissionService, safeCall, userService } from '@/services';
+import { catalogService, commissionService, safeCall, salesService, userService } from '@/services';
+import { salesSnapshot } from '@/services/salesService';
+import type { LegacyCommissionFix } from '@/services/payrollService';
 import { isService } from '@/types/catalog';
 import { commissionForH } from '@/types/finance';
 import type { CommissionBasis, CommissionRule } from '@/types/finance';
@@ -49,6 +51,27 @@ export default function CommissionRulesPage() {
 
   const [rules, setRules] = useState<CommissionRule[]>([]);
   const [staff, setStaff] = useState<User[]>([]);
+  /* R-01: commission on sales returned or cancelled before v1.18, found and proposed for the owner to confirm. */
+  const [legacy, setLegacy] = useState<LegacyCommissionFix[] | null>(null);
+  const [legacyBusy, setLegacyBusy] = useState(false);
+  async function checkLegacy() {
+    setLegacyBusy(true);
+    try {
+      const listed = await safeCall(() => salesService.list({ page: 1, pageSize: 5000, branchId: null }));
+      const snap = salesSnapshot();
+      const all = new Map([...snap.sales, ...(listed.ok ? listed.data.items : [])].map((sale) => [String(sale.id), sale]));
+      setLegacy(commissionService.planLegacy([...all.values()], snap.creditNotes));
+    } finally { setLegacyBusy(false); }
+  }
+  async function applyLegacy() {
+    if (!legacy) return;
+    setLegacyBusy(true);
+    try {
+      const done = await commissionService.applyLegacy(legacy, actorName);
+      toast.success(t('commissionRules.legacy.done', { count: done.length }));
+      setLegacy(null);
+    } finally { setLegacyBusy(false); }
+  }
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -188,18 +211,70 @@ export default function CommissionRulesPage() {
         title={t('commissionRules.title')}
         description={t('commissionRules.description')}
         actions={
-          <Button leadingIcon={<Plus />} onClick={() => {
-              setEditingId(null);
-              setCreating(true);
-            }}>
-            {t('commissionRules.add')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {mayEdit && (
+              <Button variant="outline" leadingIcon={<History />} loading={legacyBusy && legacy === null} onClick={checkLegacy} data-testid="commission-legacy-check">
+                {t('commissionRules.legacy.check')}
+              </Button>
+            )}
+            <Button leadingIcon={<Plus />} onClick={() => {
+                setEditingId(null);
+                setCreating(true);
+              }}>
+              {t('commissionRules.add')}
+            </Button>
+          </div>
         }
       />
 
       <FinanceTabs />
 
       <ScopeBanner />
+
+      <Modal
+        open={legacy !== null}
+        onClose={() => setLegacy(null)}
+        size="lg"
+        title={t('commissionRules.legacy.title')}
+        description={legacy && legacy.length > 0 ? t('commissionRules.legacy.found', { count: legacy.length }) : t('commissionRules.legacy.clean')}
+        footer={legacy && legacy.length > 0 ? (
+          <>
+            <Button variant="outline" onClick={() => setLegacy(null)}>{t('common.cancel')}</Button>
+            <Button onClick={applyLegacy} loading={legacyBusy} data-testid="commission-legacy-confirm">{t('commissionRules.legacy.confirm', { count: legacy.length })}</Button>
+          </>
+        ) : undefined}
+      >
+        {legacy && legacy.length > 0 && (
+          <div className="space-y-3" data-testid="commission-legacy-list">
+            <p className="text-sm text-ink-600">{t('commissionRules.legacy.explain')}</p>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>{t('commissionRules.legacy.invoice')}</TableHeaderCell>
+                  <TableHeaderCell>{t('commissionRules.legacy.person')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t('commissionRules.legacy.earned')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t('commissionRules.legacy.back')}</TableHeaderCell>
+                  <TableHeaderCell>{t('commissionRules.legacy.why')}</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {legacy.map((fix) => {
+                  const member = staff.find((candidate) => candidate.id === fix.userId);
+                  return (
+                    <TableRow key={fix.entryId}>
+                      <TableCell className="numeric">{fix.invoiceNumber}</TableCell>
+                      <TableCell>{member ? nameOf(member) : fix.userId}</TableCell>
+                      <TableCell numeric>{formatCurrency(fix.earnedH, { language })}</TableCell>
+                      <TableCell numeric>{formatCurrency(fix.backH, { language })}</TableCell>
+                      <TableCell className="text-xs text-ink-500">{fix.why}{fix.paid ? ` · ${t('commissionRules.legacy.paid')}` : ''} · {fix.proof}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Modal>
 
       {/* HR-P0-02: commission is the owner's choice for the whole business, with who changed it and when. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-200 bg-surface p-3" data-testid="commission-switch">

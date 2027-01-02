@@ -19,6 +19,7 @@ import {
   PriceInput,
   SearchableSelect,
   Switch,
+  Input,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatCurrency, fromMinorUnits, toMinorUnits } from '@/lib/format';
@@ -32,7 +33,7 @@ export type PaymentMode = 'cash' | 'card' | 'mixed' | 'credit';
 
 import { ReceiptChoice, type ReceiptSelection } from '@/features/printing/ReceiptChoice';
 import { OrderTypeCards } from './OrderTypeCards';
-import type { SaleOrderType } from '@/types/sales';
+import type { SaleDelivery, SaleOrderType } from '@/types/sales';
 
 export interface CheckoutResult {
   mode: PaymentMode;
@@ -45,6 +46,7 @@ export interface CheckoutResult {
    * "Served by" is only the default for lines nobody was picked for.
    */
   lineProviders?: Record<string, { userId: string; name: string }>;
+  delivery?: SaleDelivery | null;
   cashH: number;
   cardH: number;
   creditH: number;
@@ -133,6 +135,11 @@ export function CheckoutModal({
   const [customerTab, setCustomerTab] = useState<'walkin' | 'customer'>('walkin');
   const [servedById, setServedById] = useState<string | null>(null);
   const [lineProvider, setLineProvider] = useState<Record<string, string | null>>({});
+  /* R-05: delivery by our driver needs someone to call and somewhere to go; a delivery app handles its own destination. */
+  const [deliveryBy, setDeliveryBy] = useState<'own' | 'app'>('app');
+  const [deliveryPhone, setDeliveryPhone] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryDriver, setDeliveryDriver] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [print, setPrint] = useState<ReceiptSelection>({ kind: 'receipt', printerId: null });
@@ -242,6 +249,16 @@ export function CheckoutModal({
   }, [mode, customer, dueH, t, language]);
 
   const customerBlocker = customerRule === 'required' && !customer ? t('checkout.customer.required') : null;
+  const isDelivery = orderType === 'delivery';
+  const deliveryMode = settings?.deliveryBy ?? 'ask';
+  const effectiveDeliveryBy: 'own' | 'app' = deliveryMode === 'own' ? 'own' : deliveryMode === 'app' ? 'app' : deliveryBy;
+  useEffect(() => {
+    if (!isDelivery || !customer) return;
+    setDeliveryPhone((p) => p || customer.phone || '');
+    setDeliveryAddress((a) => a || [customer.street, customer.buildingNumber, customer.district, customer.city].filter(Boolean).join(', '));
+  }, [isDelivery, customer]);
+  const deliveryBlocker = isDelivery && effectiveDeliveryBy === 'own' && (!/\d{7,}/.test(deliveryPhone.replace(/\D/g, '')) || deliveryAddress.trim().length < 5)
+    ? t('checkout.delivery.required') : null;
 
   /* HR-P0-03/04, OPS-P1-14: only services are performed by someone. A basket of products alone never asks for a
      provider, even where "Served by" is required; where it is required, every service line needs one (its own pick,
@@ -259,6 +276,7 @@ export function CheckoutModal({
     !creditBlocker &&
     !servedByBlocker &&
     !customerBlocker &&
+    !deliveryBlocker &&
     (mode === 'credit' || shortfallH === 0) &&
     !submitting;
 
@@ -277,6 +295,11 @@ export function CheckoutModal({
       })),
       tenderedH: null as number | null,
       changeH: 0,
+      delivery: isDelivery
+        ? (effectiveDeliveryBy === 'own'
+          ? { by: 'own' as const, phone: deliveryPhone.trim(), address: deliveryAddress.trim(), ...(deliveryDriver.trim() ? { driver: deliveryDriver.trim() } : {}) }
+          : { by: 'app' as const })
+        : null,
     };
 
     switch (mode) {
@@ -439,6 +462,29 @@ export function CheckoutModal({
                 receiptTiming={settings.receiptTiming}
                 defaultType={settings.defaultOrderType}
               />
+            )}
+
+            {isDelivery && (
+              <div className="space-y-2 rounded-lg border border-ink-200 p-2.5" data-testid="delivery-details">
+                {deliveryMode === 'ask' ? (
+                  <div className="flex gap-1 rounded-md bg-ink-100 p-0.5 text-xs font-medium" role="radiogroup">
+                    {(['own', 'app'] as const).map((by) => (
+                      <button key={by} type="button" role="radio" aria-checked={deliveryBy === by} data-testid={`delivery-by-${by}`} onClick={() => setDeliveryBy(by)}
+                        className={`flex-1 rounded px-2 py-1 ${deliveryBy === by ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500'}`}>
+                        {t(`checkout.delivery.by.${by}`)}
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-xs text-ink-500">{t(`checkout.delivery.by.${deliveryMode}`)}</p>}
+                {effectiveDeliveryBy === 'own' ? (
+                  <>
+                    <Input inputSize="sm" dir="ltr" inputMode="tel" placeholder={t('checkout.delivery.phone')} value={deliveryPhone} onChange={(e) => setDeliveryPhone(e.target.value)} data-testid="delivery-phone" />
+                    <Input inputSize="sm" placeholder={t('checkout.delivery.address')} value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} data-testid="delivery-address" />
+                    <Input inputSize="sm" placeholder={t('checkout.delivery.driver')} value={deliveryDriver} onChange={(e) => setDeliveryDriver(e.target.value)} data-testid="delivery-driver" />
+                    {deliveryBlocker && <p className="text-2xs text-danger-600" data-testid="delivery-blocker">{deliveryBlocker}</p>}
+                  </>
+                ) : <p className="text-2xs text-ink-500">{t('checkout.delivery.appHint')}</p>}
+              </div>
             )}
 
             {/* Two tabs rather than a dropdown with a blank option: a walk-in

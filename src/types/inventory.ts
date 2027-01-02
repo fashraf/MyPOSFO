@@ -9,6 +9,9 @@ import type { ID, Timestamped } from './common';
  * has an answer.
  */
 export type MovementKind =
+  | 'void'
+  | 'write_off'
+  | 'transfer'
   | 'purchase'
   | 'sale'
   | 'return'

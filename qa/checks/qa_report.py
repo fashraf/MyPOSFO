@@ -303,6 +303,49 @@ issue("R6-MAJ-13", "Frontend", "Cancelled credit invoice stays on the customer s
       "collection, and the cancel dialog shows money back only for what was paid (cash/card)",
       "invoice + cancellation; balance back to where it was", "FO · salesService.ts statement · SaleDetail.tsx void dialog", "build", SRC_R6)
 
+# ------------------------------------------------------------------ Round 7 (v1.18 regression review, 2 Jan 2027)
+SRC_R7 = "Nazad v1.18 regression review (2 Jan 2027)"
+issue("R7-MAJ-01", "Frontend", "Commission on sales returned/cancelled before v1.18 is taken back once (R-01)",
+      "An entry kept under the till's own id, on an invoice later cancelled, is proposed (proved by invoice, item and time), reversed once on "
+      "confirmation, and a second check finds nothing; net commission 0",
+      "1 proposed, 1 applied, 0 again, net 0", "FO · payrollService.ts planLegacy/applyLegacy · CommissionRulesPage.tsx", "build", SRC_R7)
+issue("R7-MAJ-02", "Frontend", "Decimal quantities shown as they are (R-02)",
+      "0.5 kg shows '0.5 kg' (not 1), 9.5 on hand shows 9.5 (not 10); write-off and cancelled-sale movements have labels",
+      "0.5 kg / 9.5 / labels", "FO · lib/format.ts formatQuantity · Inventory, Sale detail, Return, Restock, Catalog", "build", SRC_R7)
+issue("R7-MAJ-03", "Frontend", "P&L includes waste and write-offs posted to cost of sales (R-03)",
+      "A SAR 6 waste entry (cancelled after it was made) appears as 'Waste and write-offs' and in total cost of sales",
+      "Waste and write-offs −6.00", "FO · pages/finance/ProfitLossPage.tsx", "build", SRC_R7)
+issue("R7-MAJ-04", "Frontend", "Reconciliation: link corrections are not called missing money; amounts compare revenue + VAT (R-04)",
+      "An entry with the old id and COGS lines is proposed as a link; its row says the money is already in the ledger and compares "
+      "revenue + VAT 50.00 with the invoice 50.00 (not the debit total)",
+      "relink; 'already in the ledger'; 50.00 = 50.00", "FO · ledgerReconcile.ts · ReconcileLedger.tsx", "build", SRC_R7)
+issue("R7-MAJ-05", "API", "Delivery by our own driver needs a phone and an address (R-05)",
+      "Server refuses a delivery marked 'our driver' without phone/address (422 delivery_contact_required); accepts it with them, accepts a "
+      "delivery-app order without, and accepts an older till that sends no delivery block",
+      "422 / 200 / 200 / 200", "API · Sales/SaleGuards.cs · FO · CheckoutModal.tsx, OrderRoutingPanel.tsx", "api", SRC_R7)
+issue("R7-MAJ-06", "API", "Customer cash goes through the open drawer exactly once (R-06 / R-10)",
+      "Recording a collection into the drawer twice with the same receipt adds one movement: expected drawer cash rises once; a credit "
+      "refund takes it out once",
+      "+X once; −Y once", "API · RestaurantSessionEndpoints.cs customer-cash · FO · salesService.ts recordPayment/refundCredit", "api", SRC_R7)
+issue("R7-MAJ-07", "Frontend", "One business-day rule on screen and on the server (R-07)",
+      "04:59 Riyadh on 2 Jan belongs to 1 Jan and the open dialog says so; 05:00 belongs to 2 Jan",
+      "2027-01-01 / 2027-01-02", "FO · types/restaurantSession.ts businessDayOf · QuickDialogs.tsx · API RiyadhBusinessDate", "build", SRC_R7)
+issue("R7-MAJ-08", "Frontend", "Business day separates completed, fully returned and still-active orders (R-08)",
+      "A sale then fully returned: completed +1, fully returned +1, still active +0, net sales +0",
+      "+1 / +1 / 0 / 0", "FO · restaurantSessionService.ts computeSummary · SessionBlocks.tsx · RestaurantDashboardPage.tsx", "build", SRC_R7)
+issue("R7-MAJ-09", "Frontend", "Laundry: owner chooses the provider policy; Collection does not mention a kitchen (R-09)",
+      "Laundry provider rule is owner-configurable (optional by default, Off/Optional/Required in Settings); Collection wording has no 'kitchen'",
+      "optional; no 'kitchen'", "FO · config/menuByType.ts · DispatchPage.tsx", "build", SRC_R7)
+issue("R7-MAJ-10", "Frontend", "Cash collection into the drawer and refund of customer credit (R-06 / R-10)",
+      "Cash collection with a day open goes to the drawer (+10 expected); cancelling the credit invoice leaves 10 credit; refunding 11 is refused; "
+      "refunding 10 posts a 'refund' statement row, takes 10 out of the drawer and returns the balance to 0",
+      "drawer +10 / refused / refund row / drawer −10 / balance 0", "FO · salesService.ts refundCredit · CustomerDetail.tsx · CashDestination.tsx", "build", SRC_R7)
+
+issue("R7-MAJ-11", "API", "Devices receive every sale and product, not just the newest 200",
+      "/api/sales and /api/catalog/items return up to 2000 per page (they were silently cut to 200, so a shop with more than 200 sales "
+      "in 90 days had incomplete totals, statements and reports on every device); page 2 continues where page 1 ended",
+      "items = min(total, 2000); pages do not overlap", "API · Common/ApiResults.cs PageQuery.MaxPageSize · FO · hybrid/serverCore.ts allPages", "api", SRC_R7)
+
 C = {cid: c for cid, (c, _k, _s) in REG.items()}
 
 
@@ -1059,6 +1102,53 @@ class Run:
             self.part("R6-MAJ-07", seen == [10, 9, 9, 8, 8, 7, 8], f"stock {seen} (start, sold, damaged return, sold, cancel after made, sold, ordinary cancel).")
         self.guard("R6-MAJ-07", r6_stock_disposition)
 
+        # ---------------- Round 7
+        def r7_delivery():
+            it = item(f"QA R7 delivery {tag}", 2000, sku=f"QA-R7D-{tag}")
+            def go(delivery):
+                b = sale_body([ln(it)]); b["sale"]["orderType"] = "delivery"
+                if delivery is not None: b["sale"]["delivery"] = delivery
+                st, r = api.call("POST", "/api/sales", b)
+                return st, (r or {}).get("code")
+            a = go({"by": "own"}); b2 = go({"by": "own", "phone": "0551234567", "address": "King Fahd Rd, Olaya, Riyadh"})
+            c = go({"by": "app"}); d = go(None)
+            ok = a == (422, "delivery_contact_required") and b2[0] == 200 and c[0] == 200 and d[0] == 200
+            self.part("R7-MAJ-05", ok, f"our driver without contact {a}; with contact {b2[0]}; delivery app {c[0]}; older till (no block) {d[0]}.")
+        self.guard("R7-MAJ-05", r7_delivery)
+
+        def r7_customer_cash():
+            s_, stt = api.call("GET", f"/api/restaurant-sessions/status?branchId={branch}")
+            sid = ((stt or {}).get("session") or {}).get("id")
+            if not sid:
+                self.part("R7-MAJ-06", False, f"no open day on the QA branch ({s_})"); return
+            expect = lambda: num((api.call("GET", f"/api/restaurant-sessions/{sid}/closing-preview")[1] or {}).get("expectedH"))
+            e0 = expect()
+            rc = f"QA{tag}"
+            a = api.call("POST", f"/api/restaurant-sessions/{sid}/customer-cash", {"receipt": rc, "amountH": 2000, "direction": "in", "customer": "QA"})[0]
+            b = api.call("POST", f"/api/restaurant-sessions/{sid}/customer-cash", {"receipt": rc, "amountH": 2000, "direction": "in", "customer": "QA"})[0]
+            e1 = expect()
+            c = api.call("POST", f"/api/restaurant-sessions/{sid}/customer-cash", {"receipt": rc + "R", "amountH": 500, "direction": "out", "customer": "QA"})[0]
+            e2 = expect()
+            ok = a == 200 and b == 200 and e1 - e0 == 2000 and c == 200 and e1 - e2 == 500
+            self.part("R7-MAJ-06", ok, f"collection {a}, same receipt again {b}: drawer {e0} → {e1} (+{e1 - e0}, once); credit refund {c}: → {e2} (−{e1 - e2}).")
+        self.guard("R7-MAJ-06", r7_customer_cash)
+
+        def r7_full_lists():
+            out = []
+            ok = True
+            for path in ("/api/sales", "/api/catalog/items"):
+                st, p1 = api.call("GET", f"{path}?page=1&pageSize=2000")
+                total = (p1 or {}).get("totalCount", 0); n1 = len((p1 or {}).get("items") or [])
+                good = st == 200 and n1 == min(total, 2000)
+                st2, p2 = api.call("GET", f"{path}?page=2&pageSize=150")
+                st1b, p1b = api.call("GET", f"{path}?page=1&pageSize=150")
+                ids1 = {str(x.get("id")) for x in (p1b or {}).get("items") or []}; ids2 = {str(x.get("id")) for x in (p2 or {}).get("items") or []}
+                good = good and not (ids1 & ids2)
+                ok = ok and good
+                out.append(f"{path}: total {total}, page of 2000 → {n1}, pages 1/2 overlap {len(ids1 & ids2)}")
+            self.part("R7-MAJ-11", ok, "; ".join(out))
+        self.guard("R7-MAJ-11", r7_full_lists)
+
     # ================================================================== build half (demo build of this commit)
     def sign_in(self, page: Page, email="owner@lazeez.sa"):
         page.goto(self.build + "/login"); page.wait_for_timeout(1200)
@@ -1674,6 +1764,24 @@ class Run:
                   and any(k == f"cancellation:-{st.get('total')}" for k in kinds) and st.get("before") == st.get("after"))
             self.part("R6-MAJ-13", ok, f"statement rows for the cancelled invoice {kinds}; balance {st.get('before')} → {st.get('after')} {st.get('error', '')}")
         self.guard("R6-MAJ-12", r6_laundry_and_statement, page)
+
+        def r7_front_end():
+            r = page.evaluate((Path(__file__).parent / "r7" / "r7_fo.js").read_text())
+            lg, q, rc, d, ct, ca, ld = (r.get(k) or {} for k in ("legacy", "qty", "recon", "day", "counts", "cash", "laundry"))
+            self.part("R7-MAJ-01", lg.get("proposed", 0) >= 1 and lg.get("applied") == lg.get("proposed") and lg.get("again") == 0 and lg.get("net") == 0, f"{lg}")
+            self.part("R7-MAJ-02", q.get("half") == "0.5 kg" and q.get("onHand") == "9.5" and q.get("whole") == "3" and bool(q.get("writeOff")) and bool(q.get("voidLabel")), f"{q}")
+            self.part("R7-MAJ-04", rc.get("kinds") == ["relink"] and rc.get("saysInLedger") and rc.get("comparesRevenue") and "already in the ledger" in str(rc.get("headline")), f"{rc}")
+            self.part("R7-MAJ-07", d.get("at0459") == "2027-01-01" and d.get("at0500") == "2027-01-02" and d.get("early") is True and d.get("late") is False and bool(d.get("note")), f"{d}")
+            self.part("R7-MAJ-08", ct.get("completed") == 1 and ct.get("fullyReturned") == 1 and ct.get("active") == 0 and ct.get("net") == 0, f"{ct}")
+            self.part("R7-MAJ-09", ld.get("servedBy") == "optional" and "kitchen" not in (ld.get("subtitle", "") + ld.get("hint", "")).lower() and bool(ld.get("subtitle")), f"{ld}")
+            self.part("R7-MAJ-10", ca.get("collectedTo") == "drawer" and ca.get("drawerIn") == 1000 and ca.get("credit") == 1000 and ca.get("tooMuch") == "more_than_credit"
+                      and ca.get("refundRows") == ["refund:1000"] and ca.get("drawerOut") == 1000 and ca.get("balanceBack") == 0, f"{ca}")
+            self.goto(page, "/finance/profit-loss", 3500)
+            body = page.inner_text("body")
+            i = body.find("Waste and write-offs")
+            row = body[i:i + 60].replace("\n", " | ") if i >= 0 else ""
+            self.part("R7-MAJ-03", i >= 0 and "6.00" in row and "Total cost of sales" in body, f"P&L row: {row or 'missing'}")
+        self.guard("R7-MAJ-01", r7_front_end, page)
 
         def r5_dialog_typing():
             ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True)

@@ -119,6 +119,21 @@ export function OrderRoutingPanel({
             );
           })}
         </div>}
+        {(settings.enabledOrderTypes ?? []).includes('delivery') && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ink-200 p-2.5" data-testid="delivery-by-setting">
+            <span className="text-sm font-medium text-ink-800">{t('orders.deliveryBy.label')}</span>
+            <div className="flex gap-1 rounded-md bg-ink-100 p-0.5" role="radiogroup">
+              {(['ask', 'own', 'app'] as const).map((by) => (
+                <button key={by} type="button" role="radio" aria-checked={(settings.deliveryBy ?? 'ask') === by} data-testid={`delivery-setting-${by}`}
+                  onClick={() => onChange({ deliveryBy: by })}
+                  className={cn('rounded px-2.5 py-1 text-xs font-medium', (settings.deliveryBy ?? 'ask') === by ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800')}>
+                  {t(`orders.deliveryBy.${by}`)}
+                </button>
+              ))}
+            </div>
+            <p className="w-full text-xs text-ink-500">{t('orders.deliveryBy.help')}</p>
+          </div>
+        )}
         <ul className="space-y-0.5 text-xs text-ink-500">
           <li><b className="text-ink-700">{t('orders.bill.on_payment')}:</b> {t('orders.billHelp.on_payment')}</li>
           <li><b className="text-ink-700">{t('orders.bill.on_completion')}:</b> {t('orders.billHelp.on_completion')}</li>

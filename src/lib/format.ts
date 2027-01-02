@@ -87,6 +87,21 @@ export function formatNumber(
   }).format(value);
 }
 
+/** R-02: a quantity keeps its decimals (0.5 kg, 9.5 kg, 1.25 m) — formatNumber rounds to whole numbers, which turned
+    a 0.5 kg sale into "1" and 9.5 kg on hand into "10". Optional unit for weighed/measured goods. */
+export function formatQuantity(
+  value: number,
+  options: { language?: Language; unit?: string | null } = {},
+): string {
+  const { language = 'en', unit } = options;
+  const number = new Intl.NumberFormat(localeFor(language), { maximumFractionDigits: 3, numberingSystem: 'latn' }).format(value);
+  if (!unit || unit === 'piece' || unit === 'each') return number;
+  const label: Record<string, { ar: string; en: string }> = {
+    kg: { ar: 'كجم', en: 'kg' }, g: { ar: 'جم', en: 'g' }, litre: { ar: 'لتر', en: 'L' }, ml: { ar: 'مل', en: 'ml' }, metre: { ar: 'م', en: 'm' },
+  };
+  return `${number} ${label[unit]?.[language === 'ar' ? 'ar' : 'en'] ?? unit}`;
+}
+
 /** Format a ratio (0.125) as a percentage string ("12.5%"). */
 export function formatPercent(
   ratio: number,

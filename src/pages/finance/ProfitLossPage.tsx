@@ -159,7 +159,17 @@ export default function ProfitLossPage() {
         return saleLine?.kind === 'product' ? lineSum + (saleLine.unitCostH ?? 0) * line.quantity : lineSum;
       }, 0);
     }, 0);
-    const cogsH = soldCostH - returnedCostH;
+    /* R-03: cost the sales list cannot see — food cancelled as waste, write-offs — is posted to 5100 by its own entries.
+       Sale, return and cancellation entries are already counted above from the documents, so only the others are added
+       here: each cost counted exactly once, and the statement agrees with the ledger's 5100 balance. */
+    const SALE_KINDS = new Set(['sale', 'return', 'void']);
+    const wasteH = inMonth
+      .filter((entry) => !SALE_KINDS.has(entry.kind))
+      .flatMap((entry) => entry.lines)
+      .filter((line) => line.accountCode === '5100')
+      .reduce((sum, line) => sum + line.debitH - line.creditH, 0);
+    const goodsCostH = soldCostH - returnedCostH;
+    const cogsH = goodsCostH + wasteH;
     const grossProfitH = netRevenueH - cogsH;
 
     const operating = [
@@ -177,6 +187,8 @@ export default function ProfitLossPage() {
       returnsH,
       netRevenueH,
       cogsH,
+      goodsCostH,
+      wasteH,
       grossProfitH,
       operating,
       operatingH,
@@ -195,7 +207,9 @@ export default function ProfitLossPage() {
       { line: 'Sales (net of VAT)', amount: sar(statement.salesH) },
       { line: 'Returns', amount: sar(-statement.returnsH) },
       { line: 'Net revenue', amount: sar(statement.netRevenueH) },
-      { line: 'Cost of goods sold', amount: sar(-statement.cogsH) },
+      { line: 'Cost of goods sold', amount: sar(-statement.goodsCostH) },
+      { line: 'Waste and write-offs', amount: sar(-statement.wasteH) },
+      { line: 'Total cost of sales', amount: sar(-statement.cogsH) },
       { line: 'Gross profit', amount: sar(statement.grossProfitH) },
       ...statement.operating.map((o) => ({ line: `Operating expense ${o.code}`, amount: sar(-o.amountH) })),
       { line: 'Net profit', amount: sar(statement.netProfitH) },
@@ -284,7 +298,13 @@ export default function ProfitLossPage() {
               />
 
               <StatementSection label={t('pnl.cogs')} />
-              <StatementRow label={t('pnl.cogs')} amountH={-statement.cogsH} negative />
+              <StatementRow label={t('pnl.cogs')} amountH={-statement.goodsCostH} negative />
+              {statement.wasteH !== 0 && (
+                <>
+                  <StatementRow label={t('pnl.waste')} amountH={-statement.wasteH} negative />
+                  <StatementRow label={t('pnl.totalCost')} amountH={-statement.cogsH} level="subtotal" />
+                </>
+              )}
               <StatementRow
                 label={t('pnl.grossProfit')}
                 amountH={statement.grossProfitH}

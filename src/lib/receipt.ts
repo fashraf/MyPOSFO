@@ -134,6 +134,7 @@ export async function renderDocument(kind: PrintKind, ctx: PrintContext): Promis
     <div class="row"><span>${L.date}</span><span>${when}</span></div>
     <div class="row"><span>${L.cashier}</span><span>${esc(sale.cashierName)}</span></div>
     ${sale.servedByName ? `<div class="row"><span>${L.servedBy}</span><span>${esc(sale.servedByName)}</span></div>` : ''}
+    ${sale.orderType === 'delivery' && sale.delivery?.by === 'own' ? `<div class="row"><span>${language === 'ar' ? 'التوصيل' : 'Deliver to'}</span><span>${esc(sale.delivery.address ?? '')} · <span dir="ltr">${esc(sale.delivery.phone ?? '')}</span></span></div>` : ''}
     ${kind !== 'a4' && ctx.customer ? `<div class="row"><span>${L.customer}</span><span>${name(ctx.customer)}</span></div>` : ''}
     ${sale.replacesInvoice ? `<div class="row"><span>${L.replaces}</span><span>${esc(sale.replacesInvoice)}</span></div>` : ''}
     ${kind === 'a4' && ctx.customer ? `<div class="row"><span>${L.buyer}</span><span>${name(ctx.customer)}</span></div>` : ''}`;
